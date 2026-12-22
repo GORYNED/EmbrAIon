@@ -36,7 +36,10 @@ def protected_patterns(project: Path | None) -> list[str]:
     if not path.is_file():
         return []
     data = read_yaml(path)
-    sources = data.get("sources") if isinstance(data, dict) else None
+    if data is not None and not isinstance(data, dict):
+        # Reading it as "nothing is protected" would remove the installed protection.
+        raise RuntimeError("Invalid .embraion/policy.yaml: expected a mapping.")
+    sources = (data or {}).get("sources")
     if sources is None:
         return []
     if not isinstance(sources, dict):

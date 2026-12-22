@@ -1350,7 +1350,9 @@ def _print_local_check(record: dict, *, as_json: bool) -> int:
             print(f"  {finding}")
         if item["id"] == "protected-sources" and item["status"] == "failed":
             print("  These files are protected. Without the owner's approval of this change, revert them.")
-    print("PASS" if record["passed"] else "FAIL")
+    not_run = [item["id"] for item in record["checks"] if item["status"] == "not-run"]
+    result = "PASS" if record["passed"] else "FAIL"
+    print(f"{result} (not run: {', '.join(not_run)})" if not_run else result)
     return 0 if record["passed"] else 1
 
 
@@ -3248,6 +3250,9 @@ def main(argv: list[str] | None = None) -> int:
         return int(args.func(args))
     except (RuntimeError, ValueError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
+        return 2
+    except yaml.YAMLError as error:
+        print(f"ERROR: Invalid YAML: {error}", file=sys.stderr)
         return 2
     except subprocess.CalledProcessError as error:
         print(f"ERROR: {_subprocess_error_message(error)}", file=sys.stderr)

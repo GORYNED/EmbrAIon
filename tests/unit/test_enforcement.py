@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from embraion import __version__
-from embraion.cli import main
+from embraion.cli import _print_local_check, main
 from embraion.common import read_yaml, write_yaml
 from embraion.enforcement import (
     GITHUB_ACTIONS_PATH,
@@ -385,6 +385,36 @@ class LocalCheckTests(_Repository):
             check = check_local_changes(project=project)["checks"][0]
             self.assertEqual("failed", check["status"])
             self.assertEqual(["vendor/lib"], check["changed-paths"])
+
+    def test_an_ignored_submodule_change_is_found(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            self._project(project, "vendor/lib/**")
+            module = project / "vendor/lib"
+            module.mkdir(parents=True)
+            self._git(module, "init", "-b", "main")
+            (module / "a.txt").write_text("one\n", encoding="utf-8")
+            self._git(module, "add", "-A")
+            self._git(module, "-c", "user.name=T", "-c", "user.email=t@example.invalid", "commit", "-m", "one")
+            commit = self._git(module, "rev-parse", "HEAD").strip()
+            (project / ".gitmodules").write_text(
+                '[submodule "lib"]\n\tpath = vendor/lib\n\turl = ./lib\n\tignore = all\n', encoding="utf-8")
+            self._git(project, "add", ".gitmodules")
+            self._git(project, "update-index", "--add", "--cacheinfo", f"160000,{commit},vendor/lib")
+            self._git(project, "-c", "user.name=T", "-c", "user.email=t@example.invalid", "commit", "-m", "submodule")
+            self.assertEqual("passed", check_local_changes(project=project)["checks"][0]["status"])
+            (module / "a.txt").write_text("two\n", encoding="utf-8")
+            check = check_local_changes(project=project)["checks"][0]
+            self.assertEqual(("failed", ["vendor/lib"]), (check["status"], check["changed-paths"]))
+
+    def test_the_last_line_names_checks_that_did_not_run(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            self._project(project, "typo/**")
+            output = io.StringIO()
+            with redirect_stdout(output):
+                self.assertEqual(0, _print_local_check(check_local_changes(project=project), as_json=False))
+            self.assertEqual("PASS (not run: protected-sources, validation)", output.getvalue().splitlines()[-1])
 
     def test_staged_change_reverted_in_the_working_tree_is_found(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

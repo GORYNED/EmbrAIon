@@ -169,6 +169,20 @@ class ProtectedPathsTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "sources.protected"):
             protected_patterns(self.project)
 
+    def test_an_unreadable_policy_stops_the_installation_and_keeps_the_protection(self) -> None:
+        self.protect("billing/**")
+        install("claude-code", self.project)
+        settings = self.settings.read_bytes()
+        for content, message in (("- x\n", "expected a mapping"), ("a: [unclosed\n", "policy.yaml")):
+            with self.subTest(content=content):
+                (self.project / ".embraion/policy.yaml").write_text(content, encoding="utf-8")
+                output = io.StringIO()
+                with patch("embraion.cli.resolve_project_runtime", return_value=None), \
+                        redirect_stdout(output), redirect_stderr(output):
+                    self.assertEqual(2, main(["install", "--host", "claude-code", "--destination", str(self.project)]))
+                self.assertIn(message, output.getvalue())
+                self.assertEqual(settings, self.settings.read_bytes())
+
 
 class ClaudeRuleTranslationTests(unittest.TestCase):
     def test_wildcards_that_cross_folders_are_widened(self) -> None:

@@ -105,7 +105,12 @@ def project_root(start: Path | None = None) -> Path:
 
 
 def read_yaml(path: Path) -> Any:
-    return yaml.safe_load(path.read_text(encoding="utf-8"))
+    try:
+        return yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.MarkedYAMLError as error:
+        if error.problem_mark is not None:
+            error.problem_mark.name = str(path)
+        raise
 
 
 def atomic_write_bytes(path: Path, content: bytes, *, mode: int | None = None) -> None:
