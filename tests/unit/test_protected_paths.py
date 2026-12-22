@@ -11,7 +11,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from embraion.cli import main
+from embraion.cli import _project_setup_state, main
 from embraion.common import framework_root, read_json, read_yaml, write_json, write_yaml
 from embraion.policy import path_matches
 from embraion.project import (
@@ -234,6 +234,32 @@ class ProjectSetupHintTests(unittest.TestCase):
             write_yaml(path, validation)
             self.assertNotIn("not finished", self.install(project, "claude-code"))
             self.assertIn("Everything looks good.", self.doctor(project))
+
+    def test_unreadable_or_missing_configuration_is_reported_and_never_crashes(self) -> None:
+        cases = ((".embraion/knowledge.yaml", "a: [unclosed\n"), (".embraion/validation.yaml", "a: [unclosed\n"),
+                 (".embraion/knowledge.yaml", "slots: 5\n"))
+        for name, content in cases:
+            with self.subTest(name=name, content=content), tempfile.TemporaryDirectory() as temporary:
+                project = Path(temporary).resolve()
+                init_project(project, name="Consumer")
+                (project / name).write_text(content, encoding="utf-8")
+                self.assertNotIn("Project setup", self.install(project, "claude-code"))
+                self.assertEqual("unknown", _project_setup_state(project))
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary).resolve()
+            self.assertEqual("not-installed", _project_setup_state(project))
+            text = self.doctor(project)
+            self.assertIn("EmbrAIon is not installed in this project", text)
+            self.assertNotIn("Everything looks good.", text)
+
+    def test_doctor_reports_malformed_configuration_instead_of_crashing(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary).resolve()
+            init_project(project, name="Consumer")
+            (project / ".embraion/validation.yaml").write_text("a: [unclosed\n", encoding="utf-8")
+            text = self.doctor(project)
+            self.assertIn("Project setup: unknown", text)
+            self.assertNotIn("Everything looks good.", text)
 
     def test_public_setup_page_sends_an_agent_to_the_bootstrap_procedure(self) -> None:
         for name in ("README.md", "README.ru.md", "docs/getting-started/first-project.md",

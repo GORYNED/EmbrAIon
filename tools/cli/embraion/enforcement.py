@@ -408,9 +408,11 @@ def check_local_changes(*, base_ref: str | None = None, project: Path | None = N
     protected_check["findings"] += [
         f"Protected entry matches no file that Git tracks or would add: {item}. Check its spelling and case; "
         "write a literal '[' as '[[]'." for item in unmatched]
-    if unmatched and len(unmatched) == len(protected):
+    if unmatched and not changes:
+        # A pass would claim that every declared path was checked.
         protected_check["status"] = "not-run"
-        protected_check["reason"] = "No protected entry matches a file."
+        protected_check["reason"] = "No protected entry matches a file." if len(unmatched) == len(protected) else (
+            "Some protected entries match no file; no change was found under the others.")
     checks = [protected_check, validation]
     if policy["enforcement"].get("require-review", False):
         checks.append({"id": "review", "status": "not-run",

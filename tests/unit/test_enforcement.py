@@ -366,6 +366,26 @@ class LocalCheckTests(_Repository):
                 self.assertEqual("not-run", check["status"])
                 self.assertIn(pattern, check["findings"][0])
 
+    def test_one_unmatched_entry_is_not_hidden_by_a_matching_one(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            self._project(project, "Protected-typo/**", "src/**")
+            check = check_local_changes(project=project)["checks"][0]
+            self.assertEqual("not-run", check["status"])
+            self.assertIn("Protected-typo/**", check["findings"][0])
+            (project / "src/app.py").write_text("print('changed')\n", encoding="utf-8")
+            self.assertEqual("failed", check_local_changes(project=project)["checks"][0]["status"])
+
+    def test_a_changed_submodule_in_a_protected_folder_is_found(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            self._project(project, "vendor/lib/**")
+            commit = self._git(project, "rev-parse", "HEAD")
+            self._git(project, "update-index", "--add", "--cacheinfo", f"160000,{commit},vendor/lib")
+            check = check_local_changes(project=project)["checks"][0]
+            self.assertEqual("failed", check["status"])
+            self.assertEqual(["vendor/lib"], check["changed-paths"])
+
     def test_staged_change_reverted_in_the_working_tree_is_found(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             project = Path(temporary)

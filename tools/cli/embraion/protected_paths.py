@@ -89,6 +89,9 @@ def local_match_patterns(patterns: list[str]) -> list[str]:
         result.append(path)
         if not path.endswith("**"):
             result.append(f"{path}/**")
+        elif path.endswith("/**"):
+            # Git reports a changed submodule, or a file that replaced the folder, as the folder itself.
+            result.append(path[:-3])
     return list(dict.fromkeys(result))
 
 

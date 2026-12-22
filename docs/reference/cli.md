@@ -265,7 +265,7 @@ embraion execution health --json
 
 ### `embraion doctor`
 
-Run framework and project diagnostics. While the project has no knowledge bindings, validation commands, or protected paths, the report says that project setup is not finished and names the remaining step (`project-setup: not-configured` in JSON); the exit code does not change.
+Run framework and project diagnostics. While the project has no knowledge bindings, validation commands, or protected paths, the report says that project setup is not finished and names the remaining step (`project-setup` in JSON: `configured`, `not-configured`, `not-installed`, or `unknown` when a project file cannot be read); the exit code does not change.
 
 ```bash
 embraion doctor

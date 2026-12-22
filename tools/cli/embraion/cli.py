@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 from . import __version__
 from .capabilities import diagnose_external_capabilities
 from .checkpoints import create_checkpoint, resume_checkpoint
@@ -389,14 +391,18 @@ def _cmd_install(args: argparse.Namespace) -> int:
     return 0
 
 
-def _project_unconfigured(root: Path) -> bool:
-    """Tell whether the project has no knowledge, checks, or protected paths; unreadable files are not judged here."""
+def _project_setup_state(root: Path) -> str:
+    """Return configured, not-configured, not-installed, or unknown when the project files cannot be read."""
+    if not (root / ".embraion" / "project.yaml").is_file():
+        return "not-installed"
     try:
         slots = (read_knowledge_config(root).get("slots") or {}).values()
         policy = effective_policy(root)
-    except (OSError, RuntimeError, ValueError):
-        return False
-    return not (any(slots) or any(policy["validation"]["profiles"].values()) or policy["sources"].get("protected"))
+    except (OSError, RuntimeError, ValueError, AttributeError, yaml.YAMLError):
+        return "unknown"
+    if any(slots) or any(policy["validation"]["profiles"].values()) or policy["sources"].get("protected"):
+        return "configured"
+    return "not-configured"
 
 
 def _setup_status(skill: Path | None) -> str:
@@ -413,7 +419,7 @@ def _project_setup_hint(host: str, destination: Path, components: list[str]) -> 
     """Return the setup status while the installed project is still unconfigured."""
     if host not in HOST_SKILL_DIRECTORIES or "skills" not in components:
         return None
-    if not _project_unconfigured(project_root(destination)):
+    if _project_setup_state(project_root(destination)) != "not-configured":
         return None
     return _setup_status(destination.resolve() / HOST_SKILL_DIRECTORIES[host] / "project-bootstrap" / "SKILL.md")
 
@@ -2023,8 +2029,16 @@ def _print_doctor_report(
         print(f"[INFO] {name}: {status}")
     for message in report.get("project-control-errors", []):
         print(f"[ERROR] {message}")
-    unfinished = report.get("project-setup") == "not-configured"
-    if unfinished:
+    setup = report.get("project-setup")
+    unfinished = setup in {"not-configured", "not-installed"}
+    if setup == "not-installed":
+        print()
+        print("[TODO] Project setup: EmbrAIon is not installed in this project. Start with 'embraion init'.")
+    elif setup == "unknown":
+        print()
+        print("[WARN] Project setup: unknown, because a file in .embraion cannot be read. "
+              "Run 'embraion validate --strict'.")
+    elif unfinished:
         skills = (Path(project) / directory / "project-bootstrap" / "SKILL.md"
                   for directory in HOST_SKILL_DIRECTORIES.values())
         print()
@@ -2032,7 +2046,7 @@ def _print_doctor_report(
     print()
     if validation_errors or high_security or report.get("project-control-errors"):
         print("Doctor found issues that need attention.")
-    elif validation_warnings or security:
+    elif validation_warnings or security or setup == "unknown":
         print("Doctor completed with warnings.")
     elif unfinished:
         print("No problems found, but project setup is not finished.")
@@ -2086,8 +2100,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         "project-controls": project_controls,
         "project-control-errors": control_errors,
         "project-diagnostics": "enabled" if project is not None else "skipped-no-project",
-        "project-setup": None if project is None else (
-            "not-configured" if _project_unconfigured(project) else "configured"),
+        "project-setup": None if project is None else _project_setup_state(project),
         "validation-errors": sum(
             1 for item in validation if item["severity"] == "error"
         ),

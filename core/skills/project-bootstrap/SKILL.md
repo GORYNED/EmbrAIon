@@ -32,7 +32,10 @@ Do not wait for file or command names. A standing limit on files in ordinary wor
 such as "do not touch the migrations without asking me", is itself a request for the
 `protect-paths` entry. Record it now, in the same turn, without asking whether to: it only
 tightens the policy, and a promise in the chat ends with the session while other sessions
-and agents never see it. Then say what was recorded and how to undo it. Read
+and agents never see it. Then say what was recorded and how to undo it. A limit that
+belongs to the current task, such as "fix this bug, but leave the migrations alone", is
+obeyed in that task and not recorded; when it is unclear which one is meant, obey it and
+ask whether to make it permanent. Read
 `references/configuration-matrix.yaml`, pick the entry whose `intents` match the
 request, load the skill it names, and follow that skill's recipe for the entry.
 The entry lists what to discover from the repository, the few things to ask, the
@@ -171,7 +174,7 @@ privacy, review or validation to accommodate tooling or a selected model.
 Do not enable deterministic enforcement without project policy or user intent.
 Other policy keys (merge mode, privacy sources, ceilings, check options, projection
 checks) change only on request; see `references/policy-recipes.md`. A path the user
-explicitly asks to protect, or not to change without them, is evidence enough for that
+explicitly asks to protect, or states a standing limit for, is evidence enough for that
 path and is such a request. Protected paths take
 effect only after `embraion install` runs again for every installed host.
 
