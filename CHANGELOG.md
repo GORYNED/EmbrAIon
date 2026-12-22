@@ -10,6 +10,7 @@
 ### Fixed
 
 - Protected paths reach every host. They were stored only in `.embraion/policy.yaml`, so a new session could edit them without asking. They are now part of the startup rules for Claude Code, Codex, and Copilot, and of the writable Codex agent profiles. The `protect-paths` recipe reinstalls the host projections.
+- The Claude Code guidance matches current host behavior: `AGENTS.md` loads by itself when no `CLAUDE.md` applies, and `Agent` can accept a per-call `effort`. Routing and `dispatch` are unchanged.
 - One setup request now covers the whole setup. The README, the getting-started pages, and the output of `embraion install` direct the installing agent to continue with the Project Bootstrap procedure in the same session.
 
 ### Upgrade notes

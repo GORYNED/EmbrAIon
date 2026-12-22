@@ -2,7 +2,7 @@
 
 For an engineering request, read `.claude/skills/orchestration/SKILL.md` before choosing the work plan. It contains the canonical Lead contract and Claude adapter guidance. Load other skills only when relevant. Concrete routing decisions belong to `.embraion/`; this rule does not define model choices.
 
-Read the repository's `AGENTS.md` and applicable nested `AGENTS.md` files before working in their scope. Preserve any existing `CLAUDE.md` imports and project instructions. Do not assume Claude discovers `AGENTS.md` automatically.
+Read the repository's `AGENTS.md` and applicable nested `AGENTS.md` files before working in their scope. Preserve any existing `CLAUDE.md` imports and project instructions. Claude Code loads `AGENTS.md` by itself only when no `CLAUDE.md` applies, so open it unless it is already in context.
 
 At the start of a new Thread, after resuming, or when the assignment changes, establish the working directory, applicable instructions, project configuration, and current execution surface again. A Project overview, another Thread, or a previous agent's settings do not establish this Thread's routing state. Resolve every delegated assignment through the loaded orchestration contract before dispatch, including review and follow-up assignments.
 
