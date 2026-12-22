@@ -19,6 +19,7 @@ from .policy import (
     read_policy_config,
 )
 from .project_validation import run_validation_profile
+from .protected_paths import local_match_patterns
 from .protected_sources import (
     BASE_TREE_MODE,
     NAME_MODE,
@@ -325,12 +326,22 @@ def _local_base(root: Path, base_ref: str | None) -> tuple[str, str]:
         merge_base = git("merge-base", commit, "HEAD")
         if merge_base:
             return candidate, merge_base
-        if base_ref:
-            raise RuntimeError(f"No common commit exists between '{base_ref}' and HEAD.")
+        # Falling back to another branch here could compare HEAD with itself and pass.
+        raise RuntimeError(f"No common commit exists between '{candidate}' and HEAD. "
+                           "Fetch the full history or name another base with --base-ref.")
     raise RuntimeError(
         f"Cannot resolve the base ref '{base_ref}'." if base_ref else
         "Cannot find the default branch to compare with. Name it with --base-ref."
     )
+
+
+def _staged_paths(root: Path) -> list[str]:
+    """Return staged changes, which a later working-tree revert hides from `git diff HEAD`."""
+    result = subprocess.run(["git", "-C", str(root), "diff", "--cached", "--name-only", "-z", "--no-renames", "HEAD"],
+                            capture_output=True, env=child_environment(), check=False)
+    if result.returncode != 0:
+        raise RuntimeError("Could not inspect staged changes: " + result.stderr.decode("utf-8", "replace").strip())
+    return [os.fsdecode(item) for item in result.stdout.split(b"\0") if item]
 
 
 def check_local_changes(*, base_ref: str | None = None, project: Path | None = None) -> dict[str, Any]:
@@ -347,7 +358,7 @@ def check_local_changes(*, base_ref: str | None = None, project: Path | None = N
     # An entry removed in this change still protects its files here.
     protected = list(dict.fromkeys([*before, *current]))
 
-    changed_paths = _git_changed_paths(root, merge_base)
+    changed_paths = {*_git_changed_paths(root, merge_base), *_staged_paths(root)}
     profile = str(policy["enforcement"].get("validation-profile") or "").strip()
     validation: dict[str, Any] = {"id": "validation", "profile": profile or None}
     if profile:
@@ -364,9 +375,10 @@ def check_local_changes(*, base_ref: str | None = None, project: Path | None = N
         validation["reason"] = f"The validation profile '{profile}' ran no passing command." if profile else (
             "No validation profile is configured.")
     # Validation commands can change files too.
-    changed_paths = sorted(set(changed_paths) | set(_git_changed_paths(root, merge_base)))
+    changed_paths = sorted({*changed_paths, *_git_changed_paths(root, merge_base), *_staged_paths(root)})
 
-    changes = [path for path in changed_paths if path_matches(path, protected)]
+    match_patterns = local_match_patterns(protected)
+    changes = [path for path in changed_paths if path_matches(path, match_patterns)]
     protected_check: dict[str, Any] = {
         "id": "protected-sources",
         "status": "failed" if changes else "passed" if protected else "not-run",

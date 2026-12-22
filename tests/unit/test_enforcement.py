@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 from embraion import __version__
 from embraion.cli import main
@@ -343,6 +344,42 @@ class LocalCheckTests(_Repository):
             self.assertEqual(["protected/contract.txt"], record["checks"][0]["changed-paths"])
             self.assertIn("protected/**", record["checks"][0]["findings"][0])
 
+    def test_every_spelling_of_a_protected_folder_is_checked(self) -> None:
+        for pattern in ("protected", "protected/", "./protected/**", "/protected/**", "protected\\**", "protected/*"):
+            with self.subTest(pattern=pattern), tempfile.TemporaryDirectory() as temporary:
+                project = Path(temporary)
+                self._project(project, pattern)
+                self.assertTrue(check_local_changes(project=project)["passed"])
+                (project / "protected/contract.txt").write_text("changed\n", encoding="utf-8")
+                record = check_local_changes(project=project)
+                self.assertFalse(record["passed"])
+                self.assertEqual(["protected/contract.txt"], record["checks"][0]["changed-paths"])
+
+    def test_staged_change_reverted_in_the_working_tree_is_found(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            self._project(project, "protected/**")
+            path = project / "protected/contract.txt"
+            before = path.read_bytes()
+            path.write_text("changed\n", encoding="utf-8")
+            self._git(project, "add", "protected/contract.txt")
+            path.write_bytes(before)
+            record = check_local_changes(project=project)
+            self.assertFalse(record["passed"])
+            self.assertEqual(["protected/contract.txt"], record["checks"][0]["changed-paths"])
+
+    def test_unrelated_default_branch_is_an_error_not_a_fallback(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            self._project(project, "protected/**")
+            tree = self._git(project, "rev-parse", "HEAD^{tree}").strip()
+            unrelated = self._git(project, "commit-tree", tree, "-m", "unrelated").strip()
+            self._git(project, "update-ref", "refs/remotes/origin/main", unrelated)
+            (project / "protected/contract.txt").write_text("changed\n", encoding="utf-8")
+            self._git(project, "commit", "-am", "protected change on main")
+            with self.assertRaisesRegex(RuntimeError, "No common commit"):
+                check_local_changes(project=project)
+
     def test_failing_validation_fails_and_unknown_base_is_never_a_pass(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             project = Path(temporary)
@@ -362,7 +399,8 @@ class LocalCheckTests(_Repository):
 
     def test_command_needs_a_base_only_without_local(self) -> None:
         errors = io.StringIO()
-        with redirect_stderr(errors), redirect_stdout(io.StringIO()):
+        with patch("embraion.cli.resolve_project_runtime", return_value=None), \
+                redirect_stderr(errors), redirect_stdout(io.StringIO()):
             self.assertEqual(2, main(["enforcement", "check"]))
             self.assertEqual(2, main(["enforcement", "check", "--local", "--external-review-gate"]))
         self.assertIn("--base-ref is required", errors.getvalue())

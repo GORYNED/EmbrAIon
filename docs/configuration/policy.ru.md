@@ -208,7 +208,7 @@ projection:
     components: [agents, skills, scoped-agents, hooks]
 ```
 
-Объявленные Claude Code `scoped-agents` и `hooks` также заставляют `embraion check` требовать их через `claude-native status --require`.
+Claude Code поддерживает и компонент `permissions`: если есть защищённые пути, объявите его здесь, чтобы `embraion check` проверял созданные правила. Объявленные Claude Code `scoped-agents` и `hooks` также заставляют `embraion check` требовать их через `claude-native status --require`.
 
 ## Параметры check
 

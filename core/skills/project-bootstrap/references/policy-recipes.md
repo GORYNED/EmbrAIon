@@ -119,7 +119,7 @@ Verify: `embraion policy show`, `embraion check`.
 
 Fills `projection.<host>.components`, and for Codex also `config-mode`, `strict-root`, `forbidden-root-keys`, `allowed-root-keys`. `embraion check` verifies the declared components.
 
-- Discover: installed hosts and components from `embraion status` and the host folders. Components: Codex `config`, `agents`, `skills`; Copilot `agents`, `skills`; Claude Code `agents`, `skills`, `scoped-agents`, `hooks`.
+- Discover: installed hosts and components from `embraion status` and the host folders. Components: Codex `config`, `agents`, `skills`; Copilot `agents`, `skills`; Claude Code `agents`, `skills`, `scoped-agents`, `hooks`, `permissions` (with protected paths).
 - Declare only components that are actually installed, or `embraion check` fails.
 - Codex `config-mode` is `replace` (default) or `merge`; `merge` keeps user-owned config. `forbidden-root-keys` only adds to the Core defaults.
 

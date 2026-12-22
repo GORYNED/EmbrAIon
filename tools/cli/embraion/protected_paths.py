@@ -7,6 +7,7 @@ Every host gets the paths in its always-loaded instructions. Claude Code also ge
 from __future__ import annotations
 
 import json
+import re
 from copy import deepcopy
 from itertools import product
 from pathlib import Path
@@ -74,6 +75,23 @@ def protected_paths_section(patterns: list[str]) -> str:
     ])
 
 
+def local_match_patterns(patterns: list[str]) -> list[str]:
+    """Return patterns for the local check that cover what the instructions and ask rules promise.
+
+    The gate matches the declared text literally, so `billing`, `billing/`, `./billing/**` and
+    `/billing/**` match no file in the folder there. The author's check must not pass those.
+    """
+    result = []
+    for pattern in patterns:
+        path = "/".join(item for item in normalize_project_path(pattern).split("/") if item not in ("", "."))
+        if not path:
+            path = "**"
+        result.append(path)
+        if not path.endswith("**"):
+            result.append(f"{path}/**")
+    return list(dict.fromkeys(result))
+
+
 def claude_edit_rules(patterns: list[str]) -> list[str]:
     """Translate policy patterns into Claude Code `Edit(...)` rules anchored at the project root.
 
@@ -88,7 +106,10 @@ def claude_edit_rules(patterns: list[str]) -> list[str]:
 
 
 def _claude_paths(pattern: str) -> list[str]:
-    segments = [item for item in normalize_project_path(pattern).split("/") if item]
+    # In a policy pattern `?` and a negated class also match `/`; in a Claude rule they do not.
+    pattern = re.sub(r"\[!?\]?[^\]]*\]|\?",
+                     lambda match: "*" if match[0].startswith(("?", "[!")) else match[0], pattern)
+    segments = [item for item in normalize_project_path(pattern).split("/") if item not in ("", ".")]
     if not segments:
         return ["**"]
     split_wildcards = sum(1 for item in segments

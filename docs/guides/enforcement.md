@@ -24,7 +24,7 @@ The permission rule does not cover every shell command or script, and Codex and 
 embraion enforcement check --local
 ```
 
-It works while enforcement is disabled and adds no file to the repository. It compares with the default branch (`origin/HEAD`, `origin/main`, `origin/master`, `main`, `master`, in that order) and prints the base it used; name another with `--base-ref`. Run it on a branch: without a remote, commits made directly on `main` have nothing to be compared with, so only uncommitted files are checked. An entry removed from the protected list in the same change still counts. Without a usable validation profile the validation is reported as `not-run`, never as passed. An approved change to a protected file is still listed; the check cannot see approvals.
+It works while enforcement is disabled and adds no file to the repository. It compares with the default branch (`origin/HEAD`, `origin/main`, `origin/master`, `main`, `master`, in that order) and prints the base it used; name another with `--base-ref`. Run it on a branch: without a remote, commits made directly on `main` have nothing to be compared with, so only uncommitted files are checked. An entry removed from the protected list in the same change still counts. Without a usable validation profile the validation is reported as `not-run`, never as passed. Files that Git ignores are not checked. A folder written as `billing`, `billing/`, or `/billing/**` is checked with everything in it; the CI gate matches the pattern literally, so write `billing/**`. An approved change to a protected file is still listed; the check cannot see approvals.
 
 ## Before enabling enforcement
 

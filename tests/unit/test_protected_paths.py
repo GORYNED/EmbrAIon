@@ -9,6 +9,7 @@ import tomllib
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 from embraion.cli import main
 from embraion.common import framework_root, read_json, read_yaml, write_json, write_yaml
@@ -180,6 +181,10 @@ class ClaudeRuleTranslationTests(unittest.TestCase):
             "app/(auth)/**": ["app/(auth)/**"],
             "db/v*-final.sql": ["db/v*-final.sql", "db/v*/**/*-final.sql"],
             "db/a*b*c*d*e": ["db/**"],
+            "/billing/": ["billing"],
+            "db?x": ["db*x", "db*/**/*x"],
+            "db/a[!0-9]b": ["db/a*b", "db/a*/**/*b"],
+            "db/v[0-9]": ["db/v[0-9]"],
         }
         for pattern, expected in cases.items():
             with self.subTest(pattern=pattern):
@@ -189,7 +194,8 @@ class ClaudeRuleTranslationTests(unittest.TestCase):
     def test_the_policy_really_lets_a_wildcard_cross_folders(self) -> None:
         # The widening above exists only because of this policy behavior.
         for path, pattern in (("a/b.sql", "*.sql"), ("src/a/b.py", "src/*.py"),
-                              ("db/v1/x-final.sql", "db/v*-final.sql"), ("assets1/x/raw", "assets*/raw")):
+                              ("db/v1/x-final.sql", "db/v*-final.sql"), ("assets1/x/raw", "assets*/raw"),
+                              ("db/x", "db?x"), ("db/a/b", "db/a[!0-9]b")):
             with self.subTest(pattern=pattern):
                 self.assertTrue(path_matches(path, [pattern]))
 
@@ -197,7 +203,8 @@ class ClaudeRuleTranslationTests(unittest.TestCase):
 class ProjectSetupHintTests(unittest.TestCase):
     def install(self, project: Path, host: str) -> str:
         output = io.StringIO()
-        with redirect_stdout(output), redirect_stderr(output):
+        with patch("embraion.cli.resolve_project_runtime", return_value=None), \
+                redirect_stdout(output), redirect_stderr(output):
             self.assertEqual(0, main(["install", "--host", host, "--destination", str(project)]))
         return output.getvalue()
 
