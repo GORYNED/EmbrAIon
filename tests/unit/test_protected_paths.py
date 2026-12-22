@@ -173,7 +173,8 @@ class ProtectedPathsTests(unittest.TestCase):
         self.protect("billing/**")
         install("claude-code", self.project)
         settings = self.settings.read_bytes()
-        for content, message in (("- x\n", "expected a mapping"), ("a: [unclosed\n", "policy.yaml")):
+        for content, message in (("- x\n", "expected a mapping"), ("", "expected a mapping"),
+                                 ("a: [unclosed\n", "policy.yaml")):
             with self.subTest(content=content):
                 (self.project / ".embraion/policy.yaml").write_text(content, encoding="utf-8")
                 output = io.StringIO()

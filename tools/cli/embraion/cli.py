@@ -366,15 +366,19 @@ def _print_projection_plan(plan: dict[str, object]) -> None:
 
 
 def _cmd_install(args: argparse.Namespace) -> int:
-    plan = install(
-        args.host,
-        Path(args.destination or "."),
-        force=args.force,
-        dry_run=args.dry_run,
-        prune=args.prune,
-        components=args.component,
-        config_mode=args.config_mode,
-    )
+    try:
+        plan = install(
+            args.host,
+            Path(args.destination or "."),
+            force=args.force,
+            dry_run=args.dry_run,
+            prune=args.prune,
+            components=args.component,
+            config_mode=args.config_mode,
+        )
+    except yaml.YAMLError as error:
+        # Not in main(): exit code 2 of a Claude hook command would block the tool call.
+        raise RuntimeError(f"Invalid YAML: {error}") from error
     if args.json:
         _print_json(plan)
     elif args.dry_run:
@@ -3250,9 +3254,6 @@ def main(argv: list[str] | None = None) -> int:
         return int(args.func(args))
     except (RuntimeError, ValueError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
-        return 2
-    except yaml.YAMLError as error:
-        print(f"ERROR: Invalid YAML: {error}", file=sys.stderr)
         return 2
     except subprocess.CalledProcessError as error:
         print(f"ERROR: {_subprocess_error_message(error)}", file=sys.stderr)
