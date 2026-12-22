@@ -1,16 +1,20 @@
 from __future__ import annotations
 
+import io
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 from embraion import __version__
+from embraion.cli import main
 from embraion.common import read_yaml, write_yaml
 from embraion.enforcement import (
     GITHUB_ACTIONS_PATH,
     check_enforcement,
+    check_local_changes,
     enforcement_status,
     install_enforcement_surface,
 )
@@ -18,7 +22,7 @@ from embraion.evidence import start_run, complete_run, read_run
 from embraion.project import init_project
 
 
-class EnforcementTests(unittest.TestCase):
+class _Repository(unittest.TestCase):
     def _git(self, project: Path, *args: str) -> str:
         result = subprocess.run(
             ["git", "-C", str(project), *args],
@@ -39,6 +43,8 @@ class EnforcementTests(unittest.TestCase):
         self._git(project, "add", ".")
         self._git(project, "commit", "-m", "baseline")
 
+
+class EnforcementTests(_Repository):
     def _enable(self, project: Path, *, require_review: bool = False) -> None:
         policy_path = project / ".embraion" / "policy.yaml"
         policy = read_yaml(policy_path)
@@ -285,6 +291,81 @@ class EnforcementTests(unittest.TestCase):
                     install_enforcement_surface(surface="github-actions", project=project)
                 self.assertFalse((project / GITHUB_ACTIONS_PATH).exists())
                 self.assertEqual(policy, (project / ".embraion/policy.yaml").read_bytes())
+
+
+class LocalCheckTests(_Repository):
+    """The author's check works right after setup, without the opt-in enforcement gate."""
+
+    def _project(self, project: Path, *protected: str) -> None:
+        init_project(project, name="Consumer")
+        policy_path = project / ".embraion/policy.yaml"
+        policy = read_yaml(policy_path)
+        policy["sources"]["protected"] = list(protected)
+        write_yaml(policy_path, policy)
+        self._git(project, "init", "-b", "main")
+        self._repo(project)
+
+    def _statuses(self, record: dict) -> dict[str, str]:
+        return {item["id"]: item["status"] for item in record["checks"]}
+
+    def test_disabled_enforcement_still_reports_protected_changes(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            self._project(project, "protected/**")
+            (project / "src/app.py").write_text("print('changed')\n", encoding="utf-8")
+            clean = check_local_changes(project=project)
+            self.assertTrue(clean["passed"])
+            # Missing validation is stated, not hidden and not a failure.
+            self.assertEqual({"protected-sources": "passed", "validation": "not-run"}, self._statuses(clean))
+
+            (project / "protected/contract.txt").write_text("changed\n", encoding="utf-8")
+            (project / "protected/new.txt").write_text("new\n", encoding="utf-8")
+            blocked = check_local_changes(project=project)
+            self.assertFalse(blocked["passed"])
+            self.assertEqual(["protected/contract.txt", "protected/new.txt"], blocked["checks"][0]["changed-paths"])
+            with self.assertRaisesRegex(RuntimeError, "enforcement is disabled"):
+                check_enforcement(base_ref="main", project=project)
+
+    def test_committed_branch_changes_and_a_removed_entry_are_found(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            self._project(project, "protected/**")
+            self._git(project, "checkout", "-b", "feature")
+            (project / "protected/contract.txt").write_text("changed\n", encoding="utf-8")
+            policy_path = project / ".embraion/policy.yaml"
+            policy = read_yaml(policy_path)
+            policy["sources"]["protected"] = []
+            write_yaml(policy_path, policy)
+            self._git(project, "commit", "-am", "bypass")
+            record = check_local_changes(project=project)
+            self.assertFalse(record["passed"])
+            self.assertEqual("main", record["base-ref"])
+            self.assertEqual(["protected/contract.txt"], record["checks"][0]["changed-paths"])
+            self.assertIn("protected/**", record["checks"][0]["findings"][0])
+
+    def test_failing_validation_fails_and_unknown_base_is_never_a_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            self._project(project, "protected/**")
+            path = project / ".embraion/validation.yaml"
+            validation = read_yaml(path)
+            validation["profiles"]["affected"] = [f'"{sys.executable}" -c "raise SystemExit(3)"']
+            write_yaml(path, validation)
+            record = check_local_changes(project=project)
+            self.assertFalse(record["passed"])
+            self.assertEqual("failed", self._statuses(record)["validation"])
+            with self.assertRaisesRegex(RuntimeError, "Cannot resolve the base ref"):
+                check_local_changes(base_ref="missing", project=project)
+            self._git(project, "branch", "-m", "main", "trunk")
+            with self.assertRaisesRegex(RuntimeError, "--base-ref"):
+                check_local_changes(project=project)
+
+    def test_command_needs_a_base_only_without_local(self) -> None:
+        errors = io.StringIO()
+        with redirect_stderr(errors), redirect_stdout(io.StringIO()):
+            self.assertEqual(2, main(["enforcement", "check"]))
+            self.assertEqual(2, main(["enforcement", "check", "--local", "--external-review-gate"]))
+        self.assertIn("--base-ref is required", errors.getvalue())
 
 
 if __name__ == "__main__":

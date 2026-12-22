@@ -22,7 +22,10 @@ sources:
   external: [third-party/**]
 ```
 
-Verify: `embraion policy show` (pattern counts), then `embraion check`. A protected path is enforced in CI only after the enforcement recipe has run.
+- Deliver: protected paths are written into the startup rules of each host. After the edit, run `embraion status` to list installed hosts, then `embraion install --host <host> --destination .` for each. For Claude Code this also adds rules to `.claude/settings.json` that make it ask the user before editing a protected path; tell the user about that file. Without this step new sessions do not know about the protection.
+- Tell the user what holds the protection: every host gets the rule as an instruction; Claude Code also asks before its editing tools touch the path; a shell command or script can still get past both, and `embraion enforcement check --local` finds such a change afterwards. Blocking a pull request needs the enforcement recipe. A running session may need a restart to load the new rules.
+
+Verify: `embraion policy show` (pattern counts), `embraion projection verify --host <host> --destination .` for each installed host, then `embraion check`.
 
 ## classify-privacy
 
@@ -55,6 +58,7 @@ Fills `enforcement.enabled`, `enforcement.validation-profile`, `enforcement.requ
 - Run `embraion enforcement install --surface github-actions --validation-profile <profile>` and add `--require-review` when asked. It refuses to replace different workflow content; never add `--force` on your own. It needs an exact framework pin.
 - `protected-sources` is `name` (default; matches changed file names) or `base-tree`. `base-tree` reads the protected list at the merge base and compares protected paths by Git object ID, so editing the list or moving a folder in the same change does not bypass it. Once the base branch has the mode, the merge-base policy pins it and a change cannot turn it off; the first pull request that enables it relies on the head policy. The generated workflow passes the flag when the policy sets the mode. Ask whether the user wants that stronger mode; it needs full Git history in CI. Set it in the policy, or run `embraion enforcement check --base-ref <base> --protected-sources base-tree`.
 - Making the check a required status check is a repository setting only the owner can change; say so.
+- A request to check the current changes does not need this recipe: run `embraion enforcement check --local`. It needs no enabled enforcement and adds no file to the repository.
 
 Verify: `embraion enforcement status`, `embraion policy show`, `embraion enforcement check --base-ref <base>`.
 

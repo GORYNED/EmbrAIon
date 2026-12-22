@@ -54,6 +54,13 @@ not need to type commands or edit YAML. If the host has not yet loaded the
 `project-bootstrap` skill, it must first discover the official installation
 procedure. File checks alone do not prove that a host loaded the new skill.
 
+**If you are the AI agent asked to set up EmbrAIon, installing it is only half of the
+request.** After the install, continue in the same session without waiting for another
+message: read the installed `project-bootstrap/SKILL.md` (`.claude/skills/` for Claude Code,
+`.agents/skills/` for Codex, `.github/skills/` for Copilot) and follow it to study and
+configure this project. Then tell the owner what you found and changed, and suggest a new
+session, because the host loads the new rules when a session starts.
+
 The equivalent manual command remains available:
 
 ```bash

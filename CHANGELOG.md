@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Added
+
+- `embraion enforcement check --local` checks the author's own changes, committed or not, against protected paths and the validation profile without enabling the enforcement gate or adding a file to the repository. A missing validation profile is reported as not run. The gate used by CI is unchanged.
+- Claude Code projection component `permissions`: with declared protected paths, `embraion install --host claude-code` merges `permissions.ask` rules into `.claude/settings.json`, so Claude Code asks before editing them. Other settings are preserved, and rules are removed when a path is no longer protected.
+
+### Fixed
+
+- Protected paths reach every host. They were stored only in `.embraion/policy.yaml`, so a new session could edit them without asking. They are now part of the startup rules for Claude Code, Codex, and Copilot, and of the writable Codex agent profiles. The `protect-paths` recipe reinstalls the host projections.
+- One setup request now covers the whole setup. The README, the getting-started pages, and the output of `embraion install` direct the installing agent to continue with the Project Bootstrap procedure in the same session.
+
+### Upgrade notes
+
+- A project that already declares `sources.protected` gets the new rules on its next `embraion install`. Claude Code then asks before editing those paths, `.embraion/policy.yaml`, and `.claude/settings.json`; non-interactive runs without a permission handler have such edits refused. Projects without protected paths get the same files as before.
+
 ## 0.33.4 - 2026-10-08
 
 ### Fixed

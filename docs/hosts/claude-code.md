@@ -68,6 +68,12 @@ embraion install --host claude-code --destination . --component skills
 embraion install --host claude-code --destination . --component agents --component skills
 ```
 
+## Protected paths
+
+When `.embraion/policy.yaml` declares `sources.protected`, the default installation also selects the `permissions` component. It merges `permissions.ask` rules such as `Edit(/billing/**)` into `.claude/settings.json`, so Claude Code asks before its editing tools change a protected file. The same rules cover `.embraion/policy.yaml` and `.claude/settings.json`, because editing either could remove the protection. In non-interactive runs without a permission handler nobody can answer, so the edit is refused.
+
+Other settings and rules stay as they are. EmbrAIon records the rules it manages and removes them when a path is no longer protected; a rule of your own with exactly the same text is treated as managed. `*` in a policy pattern also crosses folders, so such patterns become slightly wider rules. Malformed settings stop the installation and are not changed. The component works only at the project root. See [what each layer covers](../guides/enforcement.md#what-protects-a-path-right-after-setup).
+
 ## Startup scoped agents
 
 To make an explicit route available in the desktop Thread's native Agent registry, configure `.embraion/claude-native.yaml` before starting that Thread. For a project whose existing Claude reviewer route already selects an eligible deployment:

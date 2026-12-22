@@ -23,6 +23,7 @@ from .protected_sources import (
     BASE_TREE_MODE,
     NAME_MODE,
     PROTECTED_SOURCE_MODES,
+    base_protected_patterns,
     base_policy_mode,
     check_base_tree,
 )
@@ -301,6 +302,98 @@ def check_enforcement(
             "run-id": run_id,
         },
     )
+    return record
+
+
+_LOCAL_BASE_REFS = ("origin/HEAD", "origin/main", "origin/master", "main", "master")
+
+
+def _local_base(root: Path, base_ref: str | None) -> tuple[str, str]:
+    """Return the base name and its merge base with HEAD; an unknown base is an error, never a pass."""
+    def git(*args: str) -> str | None:
+        result = subprocess.run(["git", "-C", str(root), *args], capture_output=True,
+                                text=True, encoding="utf-8", errors="replace",
+                                env=child_environment(), check=False)
+        return result.stdout.strip() if result.returncode == 0 else None
+
+    if git("rev-parse", "--verify", "--quiet", "HEAD^{commit}") is None:
+        raise RuntimeError("The local check compares changes with a commit. Create a Git commit first.")
+    for candidate in ([base_ref] if base_ref else _LOCAL_BASE_REFS):
+        commit = git("rev-parse", "--verify", "--quiet", "--end-of-options", f"{candidate}^{{commit}}")
+        if not commit:
+            continue
+        merge_base = git("merge-base", commit, "HEAD")
+        if merge_base:
+            return candidate, merge_base
+        if base_ref:
+            raise RuntimeError(f"No common commit exists between '{base_ref}' and HEAD.")
+    raise RuntimeError(
+        f"Cannot resolve the base ref '{base_ref}'." if base_ref else
+        "Cannot find the default branch to compare with. Name it with --base-ref."
+    )
+
+
+def check_local_changes(*, base_ref: str | None = None, project: Path | None = None) -> dict[str, Any]:
+    """Check protected paths and validation for the author, without the opt-in enforcement gate.
+
+    It writes only ignored evidence and needs no enforcement surface. It never replaces the
+    gate: missing validation is reported as not run instead of failing the check.
+    """
+    root = project_root(project)
+    policy = effective_policy(root)
+    base, merge_base = _local_base(root, base_ref)
+    before = base_protected_patterns(root, merge_base)
+    current = list(policy["sources"].get("protected") or [])
+    # An entry removed in this change still protects its files here.
+    protected = list(dict.fromkeys([*before, *current]))
+
+    changed_paths = _git_changed_paths(root, merge_base)
+    profile = str(policy["enforcement"].get("validation-profile") or "").strip()
+    validation: dict[str, Any] = {"id": "validation", "profile": profile or None}
+    if profile:
+        result = run_validation_profile(profile, project=root, fail_fast=False)
+        status = result["status"]
+        validation.update({
+            "status": {"passed": "passed", "skipped": "not-run"}.get(status, "failed"),
+            "validation-status": status,
+            "evidence-path": result["evidence-path"],
+        })
+    else:
+        validation["status"] = "not-run"
+    if validation["status"] == "not-run":
+        validation["reason"] = f"The validation profile '{profile}' ran no passing command." if profile else (
+            "No validation profile is configured.")
+    # Validation commands can change files too.
+    changed_paths = sorted(set(changed_paths) | set(_git_changed_paths(root, merge_base)))
+
+    changes = [path for path in changed_paths if path_matches(path, protected)]
+    protected_check: dict[str, Any] = {
+        "id": "protected-sources",
+        "status": "failed" if changes else "passed" if protected else "not-run",
+        "changed-paths": changes,
+        "findings": [f"Protected entry removed in this change: {item}" for item in before if item not in current],
+    }
+    if not protected:
+        protected_check["reason"] = "No protected paths are declared."
+    checks = [protected_check, validation]
+    if policy["enforcement"].get("require-review", False):
+        checks.append({"id": "review", "status": "not-run",
+                       "reason": "The enforcement gate checks the required review."})
+
+    evidence_id = f"local-{uuid.uuid4().hex[:12]}"
+    record = redact_value({
+        "schema-version": 1,
+        "mode": "local",
+        "evidence-id": evidence_id,
+        "evidence-path": f".embraion/state/enforcement/{evidence_id}.json",
+        "base-ref": base,
+        "merge-base": merge_base,
+        "changed-paths": changed_paths,
+        "checks": checks,
+        "passed": all(item["status"] != "failed" for item in checks),
+        "created-utc": datetime.now(timezone.utc).isoformat(),
+    })
+    write_json(_enforcement_path(root, evidence_id), record)
     return record
 
 

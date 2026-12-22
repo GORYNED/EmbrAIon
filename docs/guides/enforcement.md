@@ -6,6 +6,26 @@ Policy can exist without installing executable CI. Enforcement is explicit and o
 
 ![Validation and enforcement](../assets/diagrams/en/06-enforcement.svg){ loading=lazy }
 
+## What protects a path right after setup
+
+Declaring a path in `sources.protected` and running `embraion install` gives three layers without any CI file:
+
+| Layer | Where | What it does |
+| --- | --- | --- |
+| Startup rule | every host | The agent knows the paths in each session, names the files, and asks before it changes them. |
+| Permission rule | Claude Code | `permissions.ask` in `.claude/settings.json` makes Claude Code ask you before its editing tools touch a protected path, even when edits are accepted automatically. |
+| Local check | any host, on request | `embraion enforcement check --local` lists protected files changed since the default branch, including uncommitted ones. |
+
+The permission rule does not cover every shell command or script, and Codex and Copilot have only the instruction. Such changes are found by the local check, and blocked at merge only by the opt-in gate below.
+
+### Check your changes locally
+
+```bash
+embraion enforcement check --local
+```
+
+It works while enforcement is disabled and adds no file to the repository. It compares with the default branch (`origin/HEAD`, `origin/main`, `origin/master`, `main`, `master`, in that order) and prints the base it used; name another with `--base-ref`. Run it on a branch: without a remote, commits made directly on `main` have nothing to be compared with, so only uncommitted files are checked. An entry removed from the protected list in the same change still counts. Without a usable validation profile the validation is reported as `not-run`, never as passed. An approved change to a protected file is still listed; the check cannot see approvals.
+
 ## Before enabling enforcement
 
 First make sure these are trustworthy:
@@ -166,6 +186,6 @@ This separation is intentional: repository administration remains an explicit hu
 
 ## What EmbrAIon does not do silently
 
-`embraion init`, host `install`, and `harness audit` do not silently install executable hooks or enforcement workflows.
+`embraion init`, host `install`, and `harness audit` do not silently install executable hooks or enforcement workflows. With declared protected paths, host `install` for Claude Code adds permission rules, which run no code, and nothing else to `.claude/settings.json`.
 
 `harness audit` reports available surfaces; it is not an installer.

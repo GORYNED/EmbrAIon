@@ -28,6 +28,7 @@ from .evidence import complete_run, read_run, start_run
 from .execution import execute
 from .enforcement import (
     check_enforcement,
+    check_local_changes,
     enforcement_status,
     install_enforcement_surface,
 )
@@ -37,6 +38,7 @@ from .learning import observe, transition
 from .policy import effective_policy, read_knowledge_config
 from .pricing import calculate_cost, pricing_status, refresh_pricing, verify_pricing_fixtures
 from .project import (
+    HOST_SKILL_DIRECTORIES,
     init_project,
     install,
     projection_is_verified,
@@ -381,7 +383,30 @@ def _cmd_install(args: argparse.Namespace) -> int:
             f"Created {len(plan['create'])}, updated {len(plan['update'])}, "
             f"unchanged {len(plan['unchanged'])}."
         )
+        if next_step := _project_setup_hint(args.host, Path(args.destination or "."), plan["components"]):
+            print()
+            print(next_step)
     return 0
+
+
+def _project_setup_hint(host: str, destination: Path, components: list[str]) -> str | None:
+    """Point the installing agent at the setup procedure while the project is still unconfigured."""
+    root = project_root(destination)
+    if host not in HOST_SKILL_DIRECTORIES or "skills" not in components:
+        return None
+    try:
+        slots = (read_knowledge_config(root).get("slots") or {}).values()
+        policy = effective_policy(root)
+    except (OSError, RuntimeError, ValueError):
+        return None
+    if any(slots) or any(policy["validation"]["profiles"].values()) or policy["sources"].get("protected"):
+        return None
+    skill = destination.resolve() / HOST_SKILL_DIRECTORIES[host] / "project-bootstrap" / "SKILL.md"
+    return (
+        "Next: EmbrAIon does not know this project yet. An AI agent that was asked to set up EmbrAIon "
+        "continues now, in this session, without waiting for another request:\n"
+        f"read {skill} and follow it for this project."
+    )
 
 
 def _cmd_projection_diff(args: argparse.Namespace) -> int:
@@ -1263,6 +1288,12 @@ def _cmd_enforcement_status(args: argparse.Namespace) -> int:
 
 
 def _cmd_enforcement_check(args: argparse.Namespace) -> int:
+    if args.local:
+        if args.run_id or args.external_review_gate or args.protected_sources:
+            raise RuntimeError("--local accepts only --base-ref and --json.")
+        return _print_local_check(check_local_changes(base_ref=args.base_ref), as_json=args.json)
+    if not args.base_ref:
+        raise RuntimeError("--base-ref is required unless --local is used.")
     record = check_enforcement(
         base_ref=args.base_ref,
         run_id=args.run_id,
@@ -1284,6 +1315,27 @@ def _cmd_enforcement_check(args: argparse.Namespace) -> int:
                 print(f"  {finding}")
         print(f"Evidence: {record['evidence-path']}")
         print("PASS" if record["passed"] else "FAIL")
+    return 0 if record["passed"] else 1
+
+
+def _print_local_check(record: dict, *, as_json: bool) -> int:
+    if as_json:
+        _print_json(record)
+        return 0 if record["passed"] else 1
+    print("EmbrAIon Local Check")
+    print()
+    print(f"Compared with: {record['base-ref']} ({record['merge-base'][:12]}), including uncommitted files")
+    print(f"Changed files: {len(record['changed-paths'])}")
+    for item in record["checks"]:
+        reason = f" ({item['reason']})" if item.get("reason") else ""
+        print(f"{item['id']}: {item['status']}{reason}")
+        for path in item.get("changed-paths") or []:
+            print(f"  {path}")
+        for finding in item.get("findings") or []:
+            print(f"  {finding}")
+        if item["id"] == "protected-sources" and item["status"] == "failed":
+            print("  These files are protected. Without the owner's approval of this change, revert them.")
+    print("PASS" if record["passed"] else "FAIL")
     return 0 if record["passed"] else 1
 
 
@@ -2107,7 +2159,7 @@ def build_parser() -> argparse.ArgumentParser:
     install_parser.add_argument(
         "--component",
         action="append",
-        choices=["config", "agents", "skills", "scoped-agents", "hooks", "bundle"],
+        choices=["config", "agents", "skills", "scoped-agents", "hooks", "permissions", "bundle"],
         help=(
             "Install only this projection component; repeat to select multiple. "
             "Omit for standard components; scoped-agents and hooks require explicit opt-in."
@@ -2152,7 +2204,7 @@ def build_parser() -> argparse.ArgumentParser:
     projection_diff.add_argument(
         "--component",
         action="append",
-        choices=["config", "agents", "skills", "scoped-agents", "hooks", "bundle"],
+        choices=["config", "agents", "skills", "scoped-agents", "hooks", "permissions", "bundle"],
         help=(
             "Diff only this projection component; repeat to select multiple. "
             "Omit for standard components; scoped-agents and hooks require explicit opt-in."
@@ -2184,7 +2236,7 @@ def build_parser() -> argparse.ArgumentParser:
     projection_verify.add_argument(
         "--component",
         action="append",
-        choices=["config", "agents", "skills", "scoped-agents", "hooks", "bundle"],
+        choices=["config", "agents", "skills", "scoped-agents", "hooks", "permissions", "bundle"],
         help=(
             "Verify only this projection component; repeat to select multiple. "
             "Omit for standard components; scoped-agents and hooks require explicit opt-in."
@@ -2727,7 +2779,18 @@ def build_parser() -> argparse.ArgumentParser:
         "check",
         help="Evaluate protected paths, validation, and review evidence",
     )
-    enforcement_check_parser.add_argument("--base-ref", required=True)
+    enforcement_check_parser.add_argument(
+        "--local",
+        action="store_true",
+        help=(
+            "Check your own changes now, without enabling the enforcement gate. Compares with "
+            "the default branch and includes uncommitted files."
+        ),
+    )
+    enforcement_check_parser.add_argument(
+        "--base-ref",
+        help="Commit or branch to compare with; required without --local.",
+    )
     enforcement_check_parser.add_argument("--run-id")
     enforcement_check_parser.add_argument(
         "--external-review-gate",

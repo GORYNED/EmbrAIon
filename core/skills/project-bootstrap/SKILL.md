@@ -19,6 +19,9 @@ permission as a shared-software change. Ask for that permission only when the
 request has not already authorized it, never ask the user to type commands.
 If this skill is not yet available to the host, the host must discover the official
 installation procedure before it can claim to be following this skill.
+Installation alone does not finish that request: continue with the inspection and
+configuration below in the same session. Read this file from disk when the host has
+not loaded it yet.
 
 ## Targeted requests
 
@@ -43,7 +46,7 @@ next to the skill it names: `references/contract-recipes.md`,
 - `embraion validate --strict` and `embraion doctor` check key names, not the
   full shape of a file. Run the loader command each recipe names and fix what it
   reports instead of guessing values.
-- After a change that is projected into host files (merge mode, report contract,
+- After a change that is projected into host files (protected paths, merge mode, report contract,
   agents, project skills, claude-native), run `embraion status`, then
   `embraion install --host <host> --destination .` for each installed host and
   `embraion projection verify`. Never edit generated files or use `--force`.
@@ -163,7 +166,8 @@ privacy, review or validation to accommodate tooling or a selected model.
 Do not enable deterministic enforcement without project policy or user intent.
 Other policy keys (merge mode, privacy sources, ceilings, check options, projection
 checks) change only on request; see `references/policy-recipes.md`. A path the user
-explicitly asks to protect is evidence enough for that path.
+explicitly asks to protect is evidence enough for that path. Protected paths take
+effect only after `embraion install` runs again for every installed host.
 
 ## 4. Configure real validation
 

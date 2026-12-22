@@ -43,7 +43,7 @@ HOST_SKILL_DIRECTORIES = {
 HOST_COMPONENTS = {
     "codex": ("config", "agents", "skills"),
     "copilot": ("agents", "skills"),
-    "claude-code": ("agents", "skills", "scoped-agents", "hooks"),
+    "claude-code": ("agents", "skills", "scoped-agents", "hooks", "permissions"),
     "portable": ("bundle",),
 }
 
@@ -103,6 +103,33 @@ def _normalize_components(
             + f". Supported: {', '.join(supported)}."
         )
     return requested
+
+
+def _select_components(
+    host: str,
+    components: list[str] | tuple[str, ...] | None,
+    project: Path,
+    destination: Path,
+) -> tuple[str, ...]:
+    """Add the Claude permission rules to a default selection when the project needs them.
+
+    Protected paths need the rules; recorded rules need the component to be retired.
+    The rules are anchored at the project root, so another destination cannot hold them.
+    """
+    from .protected_paths import managed_permissions_record, protected_patterns
+
+    selected = _normalize_components(host, components)
+    if host != "claude-code":
+        return selected
+    at_root = _projection_destination_id(project, destination) == "root"
+    if components:
+        if "permissions" in selected and not at_root:
+            raise RuntimeError("The permissions component can only be installed into the project root.")
+        return selected
+    if at_root and (protected_patterns(project)
+                    or managed_permissions_record(_load_projection_state(project, host, destination))):
+        selected += ("permissions",)
+    return selected
 
 
 def _component_for_path(host: str, relative: str) -> str | None:
@@ -685,13 +712,20 @@ CLAUDE_SETTINGS = ".claude/settings.json"
 COPILOT_CORE_RULES = ".github/instructions/embraion-core.instructions.md"
 
 
-def core_rules_text(root: Path, merge_mode: str | None = None) -> str:
+def core_rules_text(
+    root: Path,
+    merge_mode: str | None = None,
+    protected: list[str] | None = None,
+) -> str:
     """Return every Core rule as one always-loaded instruction document.
 
     Skills load on demand, so rules that must apply to every task are projected
     into each host's startup instructions. The README order is canonical. Host
-    projections state the merge mode in one line after the merge rule.
+    projections state the merge mode in one line after the merge rule, and end
+    with the project's protected paths when it declares any.
     """
+    from .protected_paths import protected_paths_section
+
     rules = root / "core" / "rules"
     names = re.findall(r"^- `([a-z0-9-]+\.md)`", (rules / "README.md").read_text(encoding="utf-8"), re.M)
     present = sorted(path.name for path in rules.glob("*.md") if path.name != "README.md")
@@ -711,7 +745,15 @@ def core_rules_text(root: Path, merge_mode: str | None = None) -> str:
         parts += ["", text]
         if name == "human-merge.md" and merge_mode is not None:
             parts += ["", f"This project's merge mode: `{merge_mode}` (`merge.mode` in `.embraion/policy.yaml`)."]
+    if section := protected_paths_section(protected or []):
+        parts += ["", section]
     return "\n".join(parts) + "\n"
+
+
+def _project_core_rules(root: Path, project: Path | None) -> str:
+    from .protected_paths import protected_patterns
+
+    return core_rules_text(root, _project_merge_mode(project), protected_patterns(project))
 
 
 def _project_merge_mode(project: Path | None) -> str:
@@ -765,7 +807,7 @@ def _generate_codex(
         contract = (root / "core/skills/orchestration/SKILL.md").read_text(encoding="utf-8").split("---", 2)[2].strip()
         instructions += "\n\n" + contract
         instructions += "\n\n" + _agent_instructions(lead)
-        instructions += "\n\n" + core_rules_text(root, _project_merge_mode(project))
+        instructions += "\n\n" + _project_core_rules(root, project)
         config = [
             "developer_instructions = " + json.dumps(orchestration_block(instructions), ensure_ascii=False),
             "",
@@ -781,6 +823,10 @@ def _generate_codex(
 
     agents_target = target / "agents"
     agents_target.mkdir(parents=True, exist_ok=True)
+    from .protected_paths import protected_paths_section, protected_patterns
+
+    # Native Codex profiles do not carry the Core rules, so writers need the paths themselves.
+    protected = protected_paths_section(protected_patterns(project))
 
     for agent in load_agents(root, project):
         if agent.get("id") == "lead":
@@ -788,6 +834,8 @@ def _generate_codex(
 
         access_projection = _host_access_projection("codex", agent)
         instructions = _agent_instructions(agent)
+        if protected and agent.get("access") == "workspace-write":
+            instructions += "\n\n" + protected
 
         content = (
             f'name = "{agent["id"]}"\n'
@@ -914,12 +962,12 @@ def _generate_host_skills(root: Path, output: Path, host: str, project: Path | N
             encoding="utf-8", newline="\n",
         )
         (output / CLAUDE_CORE_RULES).write_text(
-            core_rules_text(root, _project_merge_mode(project)), encoding="utf-8", newline="\n")
+            _project_core_rules(root, project), encoding="utf-8", newline="\n")
     elif host == "copilot":
         # Repository instruction files with a global applyTo are attached to every request.
         rules = output / COPILOT_CORE_RULES
         rules.parent.mkdir(parents=True, exist_ok=True)
-        rules.write_text('---\napplyTo: "**"\n---\n\n' + core_rules_text(root, _project_merge_mode(project)),
+        rules.write_text('---\napplyTo: "**"\n---\n\n' + _project_core_rules(root, project),
                          encoding="utf-8", newline="\n")
 
 
@@ -1028,11 +1076,37 @@ def _generate_claude_scoped_agents(output: Path, project: Path | None) -> None:
     write_json(output / ".claude" / "embraion-native.json", projection_metadata(assignments))
 
 
-def _generate_claude_hooks(output: Path) -> None:
-    """Generate only EmbrAIon's hook entries; installation merges them into settings."""
+def _generate_claude_settings(output: Path, components: tuple[str, ...], project: Path | None) -> None:
+    """Generate only EmbrAIon's entries; installation merges them into the user's settings."""
     from .claude_hooks import managed_hooks
+    from .protected_paths import claude_edit_rules, protected_patterns
 
-    write_json(output / CLAUDE_SETTINGS, {"hooks": managed_hooks()})
+    settings: dict[str, Any] = {}
+    if "hooks" in components:
+        settings["hooks"] = managed_hooks()
+    if "permissions" in components:
+        settings["permissions"] = {"ask": claude_edit_rules(protected_patterns(project))}
+    write_json(output / CLAUDE_SETTINGS, settings)
+
+
+def _merge_claude_settings(
+    existing: str | None,
+    generated: dict[str, Any],
+    previous: dict[str, Any] | None,
+) -> tuple[dict[str, Any], bool]:
+    """Merge the generated entries; a component that was not generated stays untouched."""
+    from .claude_hooks import merge_hook_settings
+    from .protected_paths import managed_permissions_record, merge_permission_settings
+
+    settings, changed = (json.loads(existing) if existing is not None else {}), False
+    if "hooks" in generated:
+        settings, changed = merge_hook_settings(existing, _managed_hooks_record(previous))
+        existing = json.dumps(settings)
+    if "permissions" in generated:
+        settings, rules_changed = merge_permission_settings(
+            existing, generated["permissions"]["ask"], managed_permissions_record(previous))
+        changed = changed or rules_changed
+    return settings, changed
 
 
 def _generate_portable(root: Path, output: Path, project: Path | None = None) -> None:
@@ -1085,8 +1159,8 @@ def generate_host(
             _generate_host_skills(root, output, host, project)
         if "scoped-agents" in selected:
             _generate_claude_scoped_agents(output, project)
-        if "hooks" in selected:
-            _generate_claude_hooks(output)
+        if "hooks" in selected or "permissions" in selected:
+            _generate_claude_settings(output, selected, project)
     elif host == "portable":
         if "bundle" in selected:
             _generate_portable(root, output, project)
@@ -1522,17 +1596,18 @@ def _projection_plan_from_generated(
         target = _projection_target(destination, relative)
 
         if host == "claude-code" and relative == CLAUDE_SETTINGS:
-            # Settings stay user-owned; only EmbrAIon's hook entries are managed.
-            from .claude_hooks import merge_hook_settings
-
-            if not target.exists():
-                plan["create"].append(relative)
-                continue
+            # Settings stay user-owned; only EmbrAIon's hook entries and ask rules are managed.
             try:
-                _, changed = merge_hook_settings(
-                    target.read_text(encoding="utf-8"), _managed_hooks_record(previous))
-            except (OSError, UnicodeError, RuntimeError):
+                merged, changed = _merge_claude_settings(
+                    target.read_text(encoding="utf-8") if target.exists() else None,
+                    read_json(generated / relative), previous)
+            except (OSError, ValueError, RuntimeError):
                 plan["conflict"].append(relative)
+                continue
+            if not target.exists():
+                # Retiring the last rule must not create an empty settings file.
+                if merged:
+                    plan["create"].append(relative)
                 continue
             plan["update" if changed else "unchanged"].append(relative)
             continue
@@ -1637,7 +1712,7 @@ def projection_plan(
 ) -> dict[str, Any]:
     root = framework_root()
     destination = _canonical_projection_destination(destination)
-    selected = _normalize_components(host, components)
+    selected = _select_components(host, components, project_root(destination), destination)
     config_mode = _validate_codex_config_mode(host, selected, config_mode)
 
     with tempfile.TemporaryDirectory(prefix="embraion-projection-") as temporary:
@@ -1683,7 +1758,7 @@ def install(
     root = framework_root()
     destination = _canonical_projection_destination(destination)
     project = project_root(destination)
-    selected = _normalize_components(host, components)
+    selected = _select_components(host, components, project, destination)
     config_mode = _validate_codex_config_mode(host, selected, config_mode)
     if host == "claude-code" and "hooks" in selected and "scoped-agents" not in selected:
         # The guard and observer serve scoped agents; never install them for stale definitions.
@@ -1739,19 +1814,17 @@ def install(
         previous_files = (previous or recovery or {}).get("files") or {}
         previous_hooks = _managed_hooks_record(previous)
         if host == "claude-code" and CLAUDE_SETTINGS in conflicts:
-            from .claude_hooks import merge_hook_settings
-
             try:
-                merge_hook_settings(
+                _merge_claude_settings(
                     _projection_target(destination, CLAUDE_SETTINGS).read_text(encoding="utf-8"),
-                    previous_hooks,
+                    read_json(generated / CLAUDE_SETTINGS), previous,
                 )
                 reason = "the settings changed during installation"
-            except (OSError, UnicodeError, RuntimeError) as error:
+            except (OSError, ValueError, RuntimeError) as error:
                 reason = str(error)
             raise RuntimeError(
                 f"Cannot safely merge {CLAUDE_SETTINGS}: {reason} Settings were preserved; "
-                "review the file before installing the hooks component."
+                "review the file before installing the hooks or permissions component."
             )
         if (
             config_mode == "merge"
@@ -1782,10 +1855,11 @@ def install(
             target = _projection_target(destination, relative)
             target.parent.mkdir(parents=True, exist_ok=True)
             if host == "claude-code" and relative == CLAUDE_SETTINGS:
-                from .claude_hooks import merge_hook_settings, settings_bytes
+                from .claude_hooks import settings_bytes
 
-                merged, changed = merge_hook_settings(
-                    target.read_text(encoding="utf-8") if target.exists() else None, previous_hooks)
+                merged, changed = _merge_claude_settings(
+                    target.read_text(encoding="utf-8") if target.exists() else None,
+                    read_json(source), previous)
                 if changed:
                     atomic_write_bytes(target, settings_bytes(merged))
             elif (
@@ -1831,8 +1905,12 @@ def install(
             merged_config = _projection_target(destination, ".codex/config.toml")
             if merged_config.is_file():
                 current_files[".codex/config.toml"] = _sha256(merged_config)
-        if host == "claude-code" and "hooks" in selected:
-            current_files[CLAUDE_SETTINGS] = _sha256(_projection_target(destination, CLAUDE_SETTINGS))
+        if host == "claude-code":
+            # Permission rules have their own record: a listed file could be pruned as obsolete.
+            current_files.pop(CLAUDE_SETTINGS, None)
+            settings_target = _projection_target(destination, CLAUDE_SETTINGS)
+            if ("hooks" in selected or CLAUDE_SETTINGS in previous_files) and settings_target.is_file():
+                current_files[CLAUDE_SETTINGS] = _sha256(settings_target)
         preserved_obsolete = list(plan["obsolete-modified"])
         if not prune:
             preserved_obsolete += list(plan["obsolete-owned"])
@@ -1871,6 +1949,16 @@ def install(
             record["managed-hooks"] = managed_hooks()
         elif previous_hooks is not None:
             record["managed-hooks"] = previous_hooks
+        if host == "claude-code":
+            from .protected_paths import managed_permissions_record
+
+            rules = (read_json(generated / CLAUDE_SETTINGS)["permissions"]["ask"]
+                     if "permissions" in selected else managed_permissions_record(previous))
+            if rules:
+                record["managed-permissions"] = rules
+            else:
+                record["managed-components"] = [
+                    item for item in record["managed-components"] if item != "permissions"]
         write_json(state_path, record)
         if _projection_record(state_path, host, destination) != record:
             raise RuntimeError("Projection ownership write verification failed; prior evidence preserved.")

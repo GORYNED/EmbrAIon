@@ -40,6 +40,8 @@ Project-owned source of truth. Обычные авторские файлы пр
 
 Пути, которые обычная writable work не должна изменять. Используйте для материалов, требующих отдельного approval или ownership path.
 
+После изменения списка выполните `embraion install` для каждого используемого хоста. Команда записывает пути в стартовые правила агента, а для Claude Code ещё добавляет правила, по которым он спрашивает вас перед правкой. См. [что защищает путь сразу после настройки](../guides/enforcement.ru.md).
+
 Protected-path checks учитывают modifications, additions где применимо, deletions, rename sources и dot-prefixed paths вроде `.github/**`.
 
 ### `generated`

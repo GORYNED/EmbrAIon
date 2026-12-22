@@ -562,6 +562,15 @@ embraion enforcement status
 embraion enforcement status --json
 ```
 
+Проверить свои изменения в любой момент, не включая gate:
+
+```bash
+embraion enforcement check --local
+embraion enforcement check --local --base-ref origin/develop --json
+```
+
+`--local` сравнивает текущие файлы, включая незакоммиченные, с основной веткой, сообщает об изменениях защищённых путей и запускает настроенный validation profile. Код выхода 1 означает изменение защищённого пути или проваленную validation; отсутствующая validation получает статус `not-run`; если база не найдена, команда завершается ошибкой. Принимаются только `--base-ref` и `--json`. См. [Enforcement](../guides/enforcement.ru.md).
+
 Проверить enabled gate относительно Git base ref:
 
 ```bash

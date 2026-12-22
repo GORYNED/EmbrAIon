@@ -193,7 +193,8 @@
                   "agents",
                   "skills",
                   "scoped-agents",
-                  "hooks"
+                  "hooks",
+                  "permissions"
                 ]
               },
               "description": "Claude Code projection components that `embraion check` verifies; scoped-agents and hooks also gate `claude-native status`."

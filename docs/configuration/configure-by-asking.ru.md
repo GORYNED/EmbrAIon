@@ -51,7 +51,7 @@ skills проверяют в новой сессии хоста. Повтор н
 | `declare-sources` | Зарегистрируй наши репозитории и укажи, какие можно изменять | `sources.yaml`: schema-version, sources | ● | `embraion sources list`<br>`embraion sources status`<br>`embraion validate --strict` |
 | `hydrate-lfs-worktrees` | Подтягивай файлы Git LFS в новых рабочих деревьях | `project.yaml`: worktree |  | `embraion policy show` |
 | `add-pr-template` | Добавь шаблон pull request | создаёт `.github/pull_request_template.md` |  | `embraion pr-template` |
-| `protect-paths` | Защити эти папки | `policy.yaml`: sources |  | `embraion policy show`<br>`embraion check` |
+| `protect-paths` | Защити эти папки | `policy.yaml`: sources |  | `embraion policy show`<br>`embraion install --host <installed-host> --destination .`<br>`embraion projection verify --host <installed-host> --destination .`<br>`embraion check` |
 | `classify-privacy` | Считай этот источник конфиденциальным | `policy.yaml`: privacy | ● | `embraion policy show`<br>`embraion policy check` |
 | `set-review-rule` | Требуй ревью для существенных изменений | `policy.yaml`: review | ● | `embraion policy show` |
 | `enable-enforcement` | Проверяй правила в CI | `policy.yaml`: enforcement | ● | `embraion enforcement status`<br>`embraion policy show`<br>`embraion enforcement check --base-ref <base>` |
@@ -71,7 +71,7 @@ skills проверяют в новой сессии хоста. Повтор н
 | `claude-native-agents` | Сделай маршрут ревьюера доступным как нативного агента Claude | `claude-native.yaml`: bindings, assignments, read-policy |  | `embraion claude-native status` |
 | `project-skill` | Добавь проектный навык для нашего процесса релиза | `.embraion/skills/`: `<name>/SKILL.md` |  | `embraion install --host <installed-host> --destination .`<br>`embraion projection verify --host <installed-host> --destination .` |
 
-`embraion validate --strict` и `embraion doctor` проверяют имена ключей, а не полную форму файла. Команды из последнего столбца загружают файл и проверяют его форму целиком, поэтому агент всегда их запускает. После изменения, которое копируется в файлы хоста (режим merge, контракт отчёта, агенты, проектные навыки, нативные агенты Claude), агент также запускает `embraion install --host <host> --destination .` и `embraion projection verify` для каждого установленного хоста.
+`embraion validate --strict` и `embraion doctor` проверяют имена ключей, а не полную форму файла. Команды из последнего столбца загружают файл и проверяют его форму целиком, поэтому агент всегда их запускает. После изменения, которое копируется в файлы хоста (защищённые пути, режим merge, контракт отчёта, агенты, проектные навыки, нативные агенты Claude), агент также запускает `embraion install --host <host> --destination .` и `embraion projection verify` для каждого установленного хоста.
 
 ## Что запросом не настраивается
 
