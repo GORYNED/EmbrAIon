@@ -174,8 +174,8 @@ requests:
 
   - id: protect-paths
     intents:
-      en: [Protect these folders, Mark vendor code as third-party, Treat build output as generated]
-      ru: [Защити эти папки, Отметь вендорный код как сторонний, Считай результаты сборки сгенерированными]
+      en: [Protect these folders, Do not touch the migrations without asking me, Mark vendor code as third-party, Treat build output as generated]
+      ru: [Защити эти папки, Не трогай миграции без моего разрешения, Отметь вендорный код как сторонний, Считай результаты сборки сгенерированными]
     skill: project-bootstrap
     recipe: references/policy-recipes.md
     fields: [policy.yaml:sources.*]

@@ -389,24 +389,33 @@ def _cmd_install(args: argparse.Namespace) -> int:
     return 0
 
 
-def _project_setup_hint(host: str, destination: Path, components: list[str]) -> str | None:
-    """Point the installing agent at the setup procedure while the project is still unconfigured."""
-    root = project_root(destination)
-    if host not in HOST_SKILL_DIRECTORIES or "skills" not in components:
-        return None
+def _project_unconfigured(root: Path) -> bool:
+    """Tell whether the project has no knowledge, checks, or protected paths; unreadable files are not judged here."""
     try:
         slots = (read_knowledge_config(root).get("slots") or {}).values()
         policy = effective_policy(root)
     except (OSError, RuntimeError, ValueError):
-        return None
-    if any(slots) or any(policy["validation"]["profiles"].values()) or policy["sources"].get("protected"):
-        return None
-    skill = destination.resolve() / HOST_SKILL_DIRECTORIES[host] / "project-bootstrap" / "SKILL.md"
+        return False
+    return not (any(slots) or any(policy["validation"]["profiles"].values()) or policy["sources"].get("protected"))
+
+
+def _setup_status(skill: Path | None) -> str:
+    # State the fact and the remaining step. Agents rightly ignore command output that gives them orders.
+    remaining = f"configure the project, procedure: {skill}" if skill else (
+        "install a host projection with 'embraion install', then configure the project")
     return (
-        "Next: EmbrAIon does not know this project yet. An AI agent that was asked to set up EmbrAIon "
-        "continues now, in this session, without waiting for another request:\n"
-        f"read {skill} and follow it for this project."
+        "Project setup: not finished. EmbrAIon is installed, but it has no documents, checks, or protected "
+        f"paths of this project.\nRemaining step: {remaining}"
     )
+
+
+def _project_setup_hint(host: str, destination: Path, components: list[str]) -> str | None:
+    """Return the setup status while the installed project is still unconfigured."""
+    if host not in HOST_SKILL_DIRECTORIES or "skills" not in components:
+        return None
+    if not _project_unconfigured(project_root(destination)):
+        return None
+    return _setup_status(destination.resolve() / HOST_SKILL_DIRECTORIES[host] / "project-bootstrap" / "SKILL.md")
 
 
 def _cmd_projection_diff(args: argparse.Namespace) -> int:
@@ -2014,11 +2023,19 @@ def _print_doctor_report(
         print(f"[INFO] {name}: {status}")
     for message in report.get("project-control-errors", []):
         print(f"[ERROR] {message}")
+    unfinished = report.get("project-setup") == "not-configured"
+    if unfinished:
+        skills = (Path(project) / directory / "project-bootstrap" / "SKILL.md"
+                  for directory in HOST_SKILL_DIRECTORIES.values())
+        print()
+        print("[TODO] " + _setup_status(next((path for path in skills if path.is_file()), None)))
     print()
     if validation_errors or high_security or report.get("project-control-errors"):
         print("Doctor found issues that need attention.")
     elif validation_warnings or security:
         print("Doctor completed with warnings.")
+    elif unfinished:
+        print("No problems found, but project setup is not finished.")
     else:
         print("Everything looks good.")
 
@@ -2069,6 +2086,8 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         "project-controls": project_controls,
         "project-control-errors": control_errors,
         "project-diagnostics": "enabled" if project is not None else "skipped-no-project",
+        "project-setup": None if project is None else (
+            "not-configured" if _project_unconfigured(project) else "configured"),
         "validation-errors": sum(
             1 for item in validation if item["severity"] == "error"
         ),

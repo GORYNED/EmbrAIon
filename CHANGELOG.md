@@ -4,14 +4,16 @@
 
 ### Added
 
-- `embraion enforcement check --local` checks the author's own changes, committed or not, against protected paths and the validation profile without enabling the enforcement gate or adding a file to the repository. A missing validation profile is reported as not run. The gate used by CI is unchanged.
+- `embraion enforcement check --local` checks the author's own changes, committed or not, against protected paths and the validation profile without enabling the enforcement gate or adding a file to the repository. A missing validation profile is reported as not run, and a protected entry that matches no file is listed. The gate used by CI is unchanged.
 - Claude Code projection component `permissions`: with declared protected paths, `embraion install --host claude-code` merges `permissions.ask` rules into `.claude/settings.json`, so Claude Code asks before editing them. Other settings are preserved, and rules are removed when a path is no longer protected.
 
 ### Fixed
 
 - Protected paths reach every host. They were stored only in `.embraion/policy.yaml`, so a new session could edit them without asking. They are now part of the startup rules for Claude Code, Codex, and Copilot, and of the writable Codex agent profiles. The `protect-paths` recipe reinstalls the host projections.
 - The Claude Code guidance matches current host behavior: `AGENTS.md` loads by itself when no `CLAUDE.md` applies, and `Agent` can accept a per-call `effort`. Routing and `dispatch` are unchanged.
-- One setup request now covers the whole setup. The README, the getting-started pages, and the output of `embraion install` direct the installing agent to continue with the Project Bootstrap procedure in the same session.
+- One setup request now covers the whole setup. The README and the getting-started pages describe configuration as the second part of setup, and `embraion install` and `embraion doctor` report the setup as not finished until the project is configured. Before, `doctor` said that everything looked good.
+- A standing limit in ordinary words, such as "do not change this folder without asking me", is recorded as a protected path at once. Before, the agent only promised it in the chat, and the next session did not know.
+- The list of Project Contract Slots in the Project Bootstrap skill and the documentation includes `decisions`.
 
 ### Upgrade notes
 

@@ -1,6 +1,6 @@
 ---
 name: project-bootstrap
-description: Configure EmbrAIon for a new, existing, or partially configured repository from verified project evidence, or change one part of its project configuration from a plain request in any language, such as protecting folders, declaring an MCP server, allowing merge after green checks, adding validation commands or a project specialist, or requiring decision records. Preserves existing decisions and discovers real validation.
+description: Configure EmbrAIon for a new, existing, or partially configured repository from verified project evidence, or change one part of its project configuration from a plain request in any language, such as protecting folders, a standing limit like 'do not touch the migrations without asking me', declaring an MCP server, allowing merge after green checks, adding validation commands or a project specialist, or requiring decision records. Preserves existing decisions and discovers real validation.
 ---
 
 # Project Bootstrap
@@ -28,7 +28,11 @@ not loaded it yet.
 The same skill handles a request to change one part of the configuration, in any
 language: "Protect these folders", "Declare our MCP server", "Allow you to merge
 after green checks", "Add the test command to validation", «Защити эти папки».
-Do not wait for file or command names. Read
+Do not wait for file or command names. A standing limit on files in ordinary words,
+such as "do not touch the migrations without asking me", is itself a request for the
+`protect-paths` entry. Record it now, in the same turn, without asking whether to: it only
+tightens the policy, and a promise in the chat ends with the session while other sessions
+and agents never see it. Then say what was recorded and how to undo it. Read
 `references/configuration-matrix.yaml`, pick the entry whose `intents` match the
 request, load the skill it names, and follow that skill's recipe for the entry.
 The entry lists what to discover from the repository, the few things to ask, the
@@ -129,7 +133,8 @@ does not execute commands, install dependencies, or invent documents.
 
 Configure the canonical Project Contract Slots in `.embraion/knowledge.yaml`:
 constitution, architecture, source-authority, compatibility, persistence,
-engineering-workflow, specification and deferred-tasks. Prefer existing authoritative documents
+engineering-workflow, specification, decisions (a folder) and deferred-tasks.
+Prefer existing authoritative documents
 and retain valid intentional bindings and custom entries. Bind a source only
 after confirming it governs that concern. A README can govern several concerns
 when its actual contents justify the bindings; its name alone is insufficient.
@@ -166,7 +171,8 @@ privacy, review or validation to accommodate tooling or a selected model.
 Do not enable deterministic enforcement without project policy or user intent.
 Other policy keys (merge mode, privacy sources, ceilings, check options, projection
 checks) change only on request; see `references/policy-recipes.md`. A path the user
-explicitly asks to protect is evidence enough for that path. Protected paths take
+explicitly asks to protect, or not to change without them, is evidence enough for that
+path and is such a request. Protected paths take
 effect only after `embraion install` runs again for every installed host.
 
 ## 4. Configure real validation

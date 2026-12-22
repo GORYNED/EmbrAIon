@@ -355,6 +355,17 @@ class LocalCheckTests(_Repository):
                 self.assertFalse(record["passed"])
                 self.assertEqual(["protected/contract.txt"], record["checks"][0]["changed-paths"])
 
+    def test_an_entry_that_matches_no_file_is_not_reported_as_passed(self) -> None:
+        for pattern in ("Protected-typo/**", "src/[id]/**"):
+            with self.subTest(pattern=pattern), tempfile.TemporaryDirectory() as temporary:
+                project = Path(temporary)
+                self._project(project, pattern)
+                (project / "src/[id]").mkdir()
+                (project / "src/[id]/page.txt").write_text("changed\n", encoding="utf-8")
+                check = check_local_changes(project=project)["checks"][0]
+                self.assertEqual("not-run", check["status"])
+                self.assertIn(pattern, check["findings"][0])
+
     def test_staged_change_reverted_in_the_working_tree_is_found(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             project = Path(temporary)
@@ -391,6 +402,8 @@ class LocalCheckTests(_Repository):
             record = check_local_changes(project=project)
             self.assertFalse(record["passed"])
             self.assertEqual("failed", self._statuses(record)["validation"])
+            evidence = record["checks"][1]["reason"].split("logs: ", 1)[1]
+            self.assertTrue((project / evidence).is_file(), evidence)
             with self.assertRaisesRegex(RuntimeError, "Cannot resolve the base ref"):
                 check_local_changes(base_ref="missing", project=project)
             self._git(project, "branch", "-m", "main", "trunk")

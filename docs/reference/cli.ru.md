@@ -252,7 +252,7 @@ embraion execution health --json
 
 ### `embraion doctor`
 
-Запустить framework/project diagnostics.
+Запустить framework/project diagnostics. Пока в проекте нет knowledge bindings, validation commands и protected paths, отчёт сообщает, что настройка не закончена, и называет оставшийся шаг (`project-setup: not-configured` в JSON); код завершения не меняется.
 
 ```bash
 embraion doctor

@@ -89,12 +89,12 @@ If the repository already owns host configuration, agents, or skills, use the sa
 
 ## Configure the project with one request
 
-**If you are the AI agent asked to set up EmbrAIon, installing it is only half of the
-request.** After the install, continue in the same session without waiting for another
-message: read the installed `project-bootstrap/SKILL.md` (`.claude/skills/` for Claude Code,
-`.agents/skills/` for Codex, `.github/skills/` for Copilot) and follow it to study and
-configure this project. Then tell the owner what you found and changed, and suggest a new
-session, because the host loads the new rules when a session starts.
+Setup has two parts, and "set up EmbrAIon for this project" asks for both. The commands
+install EmbrAIon. Then the agent configures it in the same session: it studies the project
+and records its documents, checks, and protected paths, following the installed
+`project-bootstrap/SKILL.md` (`.claude/skills/` for Claude Code, `.agents/skills/` for Codex,
+`.github/skills/` for Copilot). Until then `embraion doctor` reports the setup as not
+finished. Open a new session afterwards, because the host loads the new rules at its start.
 
 If you installed it yourself, open the repository in your AI host and ask:
 

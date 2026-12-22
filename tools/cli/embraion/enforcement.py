@@ -344,6 +344,21 @@ def _staged_paths(root: Path) -> list[str]:
     return [os.fsdecode(item) for item in result.stdout.split(b"\0") if item]
 
 
+def _unmatched_entries(root: Path, entries: list[str], changed_paths: list[str]) -> list[str]:
+    """Return entries that match no file Git knows, so a misspelled path is not reported as protected."""
+    result = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                            capture_output=True, env=child_environment(), check=False)
+    if result.returncode != 0:
+        raise RuntimeError("Could not list project files: " + result.stderr.decode("utf-8", "replace").strip())
+    files = {*changed_paths, *(os.fsdecode(item) for item in result.stdout.split(b"\0") if item)}
+    unmatched = []
+    for entry in entries:
+        patterns = local_match_patterns([entry])
+        if not any(path_matches(path, patterns) for path in files):
+            unmatched.append(entry)
+    return unmatched
+
+
 def check_local_changes(*, base_ref: str | None = None, project: Path | None = None) -> dict[str, Any]:
     """Check protected paths and validation for the author, without the opt-in enforcement gate.
 
@@ -371,6 +386,8 @@ def check_local_changes(*, base_ref: str | None = None, project: Path | None = N
         })
     else:
         validation["status"] = "not-run"
+    if validation["status"] == "failed":
+        validation["reason"] = f"Commands and logs: {validation['evidence-path']}"
     if validation["status"] == "not-run":
         validation["reason"] = f"The validation profile '{profile}' ran no passing command." if profile else (
             "No validation profile is configured.")
@@ -387,6 +404,13 @@ def check_local_changes(*, base_ref: str | None = None, project: Path | None = N
     }
     if not protected:
         protected_check["reason"] = "No protected paths are declared."
+    unmatched = _unmatched_entries(root, protected, changed_paths)
+    protected_check["findings"] += [
+        f"Protected entry matches no file that Git tracks or would add: {item}. Check its spelling and case; "
+        "write a literal '[' as '[[]'." for item in unmatched]
+    if unmatched and len(unmatched) == len(protected):
+        protected_check["status"] = "not-run"
+        protected_check["reason"] = "No protected entry matches a file."
     checks = [protected_check, validation]
     if policy["enforcement"].get("require-review", False):
         checks.append({"id": "review", "status": "not-run",

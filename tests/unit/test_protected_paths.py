@@ -208,21 +208,32 @@ class ProjectSetupHintTests(unittest.TestCase):
             self.assertEqual(0, main(["install", "--host", host, "--destination", str(project)]))
         return output.getvalue()
 
-    def test_install_tells_the_agent_to_continue_until_the_project_is_configured(self) -> None:
+    def doctor(self, project: Path) -> str:
+        output = io.StringIO()
+        with patch("embraion.cli.resolve_project_runtime", return_value=None), \
+                patch("embraion.cli.find_project_root", return_value=project), redirect_stdout(output):
+            self.assertEqual(0, main(["doctor"]))
+        return output.getvalue()
+
+    def test_install_and_doctor_report_unfinished_setup_until_the_project_is_configured(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             project = Path(temporary).resolve()
             init_project(project, name="Consumer")
             for host in ("claude-code", "codex", "copilot"):
                 with self.subTest(host=host):
                     text = self.install(project, host)
-                    self.assertIn("continues now, in this session", text)
-                    skill = text.split("read ", 1)[1].split(" and follow it")[0]
+                    self.assertIn("Project setup: not finished", text)
+                    skill = text.split("procedure: ", 1)[1].splitlines()[0]
                     self.assertTrue(Path(skill).is_file(), skill)
+            before = self.doctor(project)
+            self.assertIn("[TODO] Project setup: not finished", before)
+            self.assertNotIn("Everything looks good.", before)
             path = project / ".embraion/validation.yaml"
             validation = read_yaml(path)
             validation["profiles"]["fast"] = ["python -m unittest"]
             write_yaml(path, validation)
-            self.assertNotIn("Next:", self.install(project, "claude-code"))
+            self.assertNotIn("not finished", self.install(project, "claude-code"))
+            self.assertIn("Everything looks good.", self.doctor(project))
 
     def test_public_setup_page_sends_an_agent_to_the_bootstrap_procedure(self) -> None:
         for name in ("README.md", "README.ru.md", "docs/getting-started/first-project.md",

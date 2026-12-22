@@ -10,7 +10,7 @@ Fills `sources.canonical`, `sources.protected`, `sources.generated`, `sources.ex
 
 - `canonical`: first-party source of truth. `protected`: ordinary writable work must not change it without a separate approval. `generated`: build output or derived files. `external`: third-party material governed outside the project.
 - Discover: check that each named folder exists (`git ls-files <folder>`); find vendor, build, and generated folders; read `.gitattributes` and `.gitignore` for generated markers.
-- A path the user names explicitly and asks to protect is evidence enough; do not widen it to other folders on your own judgment. Without such a request, do not mark a file protected only because it is important, and do not call a folder external because of its layout.
+- A path the user names explicitly and asks to protect, or not to change without them, is evidence enough: record it without a second confirmation. Do not widen it to other folders on your own judgment. Without such a request, do not mark a file protected only because it is important, and do not call a folder external because of its layout.
 - Ask only when the request does not say which class a path belongs to.
 - Write: add patterns to the existing list and keep the old ones. Use `folder/**` for a folder. `*` also matches across separators, and a whole `**/` segment matches zero folders. Patterns longer than 4096 characters or with more than eight `**/` segments are rejected.
 
