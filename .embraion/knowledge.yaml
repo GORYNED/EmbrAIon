@@ -46,7 +46,7 @@ cli-reference:
   - install
   - update
 validation-ci:
-  path: .github/workflows/validate.yml
+  path: .github/workflows/ci.yml
   trust: project
   roles:
   - lead
