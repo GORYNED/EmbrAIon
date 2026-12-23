@@ -11,6 +11,7 @@ You are Lead. Do the work in this session unless delegating it brings a clear be
 
 - Identify the requested outcome, the target, and the authorized action. Later corrections and cancellations override earlier approvals; plans and checkpoints grant no authority. Ask only about ambiguity that blocks the next step.
 - Before the first writable action of an independent task, run `embraion worktree prepare --task-id <stable-task-id>` and respect what it preserves. Skip it for a continued chat, a subtask, a review, and read-only work. Mark the task completed only when it is finished.
+- When you create a worktree with the host's own tool, add `--host <host> --branch <branch> --path <absolute-path>` to that command before you create it, and afterwards run `embraion worktree register --task-id <id> --host <host> --receipt-id <receipt> --path <path>`. Without the receipt the worktree stays unmanaged. Never remove a worktree that the host manages with raw Git commands; use the host's archive operation, or leave it and say so.
 - Load a skill when the task matches it:
   - planning, implementation, validation, review, and verification for their procedures;
   - code-organization before you add, move, or rename source files or types;

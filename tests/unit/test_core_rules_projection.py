@@ -24,6 +24,7 @@ class CoreRulesProjectionTests(unittest.TestCase):
         # A rule with a condition is named with it at startup; only its text waits.
         self.assertNotIn("\n## Spec Kit\n", text)
         self.assertRegex(text, r"\n- `security\.md`: when ")
+        self.assertIn("- `artifact-authority.md`: before you edit a generated", text)
         self.assertIn("`references/rules` of the `orchestration` skill", text)
         # Every session reads this document, so its size is part of the contract.
         self.assertLess(len(text.encode("utf-8")), 10_000)

@@ -15,10 +15,10 @@ A rule listed by name alone applies to every task and is projected in full into 
 - `owner-interaction.md`
 - `classification.md`
 - `instructions.md`
-- `artifact-authority.md`: before you apply a naming, layout, or format rule to a generated, host, tool, or vendor file
+- `artifact-authority.md`: before you edit a generated, host, tool, or vendor file, or apply a naming, layout, or format rule to it
 - `security.md`: when you change agent permissions, credentials, integrations, or generated configuration, or run a security scan
 - `integrations.md`: when you add or change an MCP server or another external tool
 - `learning.md`: when you turn a repeated pattern into a rule, skill, or workflow
 - `spec-kit.md`: when you plan a substantial feature or an architecture change
 
-<sub>Last updated: 2026-12-23 15:51 UTC</sub>
+<sub>Last updated: 2026-12-23 16:23 UTC</sub>

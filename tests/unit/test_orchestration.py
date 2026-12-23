@@ -171,6 +171,9 @@ class OrchestrationTests(unittest.TestCase):
                     lifecycle.index("dispatch a different read-only agent"),
                 )
                 self.assertNotIn("(../../workflows/review.md)", lifecycle)
+                # Lead needs the receipt before it creates a worktree, also when it delegates nothing.
+                start = orchestration.split("## start", 1)[1].split("## delegation", 1)[0]
+                self.assertIn("embraion worktree register", start)
                 delegation = (project / skill_path / "orchestration/references/delegation.md").read_text(
                     encoding="utf-8").lower()
                 self.assertIn("record a capability limitation and block that dispatch", delegation)
