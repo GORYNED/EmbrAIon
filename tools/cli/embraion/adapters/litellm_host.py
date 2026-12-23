@@ -86,7 +86,7 @@ class _Handler(BaseHTTPRequestHandler):
             expected = hmac.new(bytes.fromhex(os.environ["EMBRAION_PROVENANCE_KEY"]), message, hashlib.sha256).hexdigest()
             if not isinstance(data["provenanceMac"], str) or not hmac.compare_digest(expected, data["provenanceMac"]):
                 raise ValueError("context provenance")
-            if importlib.metadata.version("litellm") != "1.88.6":
+            if importlib.metadata.version("litellm") != "1.114.2":
                 raise RuntimeError("unsupported LiteLLM version")
             import litellm  # Optional dependency, loaded only by the selected child.
 
@@ -104,7 +104,7 @@ class _Handler(BaseHTTPRequestHandler):
             if not isinstance(reported, str) or reported != attempted:
                 raise ValueError("provider identity")
             result = {"status": "completed", "correlationId": data["correlationId"],
-                      "adapterVersion": "1.88.6",
+                      "adapterVersion": "1.114.2",
                       "callId": hidden.get("litellm_call_id") or hidden.get("response_cost_id"),
                       "observedProvider": reported, "observedModel": payload.get("model"),
                       "outputText": payload.get("output_text"), "usage": payload.get("usage"),
@@ -156,6 +156,9 @@ def main() -> None:
     print(server.server_port, flush=True)
     server.handle_request()
     server.server_close()
+    # The stdin watcher still holds the stdin buffer: a normal interpreter shutdown crashes on it,
+    # and the adapter then discards a completed answer.
+    os._exit(0)
 
 
 if __name__ == "__main__":

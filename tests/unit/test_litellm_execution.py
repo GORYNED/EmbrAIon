@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 import yaml
 
+from embraion.adapters import litellm_execution
 from embraion.adapters.litellm_execution import LiteLLMLoopbackAdapter
 from embraion.execution import execute
 from embraion.adapters.provider_pricing import fetch_and_parse
@@ -35,7 +36,7 @@ class Handler(BaseHTTPRequestHandler):
         assert self.headers["Authorization"] == "Bearer " + os.environ["EMBRAION_SESSION_TOKEN"]
         assert "SENTINEL_OTHER_PROVIDER_KEY" not in os.environ
         value = {"status": "completed", "correlationId": body["correlationId"], "callId": "call-1",
-                 "adapterVersion": "1.88.6",
+                 "adapterVersion": "1.114.2",
                  "observedProvider": "openai", "observedModel": os.environ.get("FIXTURE_MODEL", "gpt-6-luna-2026-09-01"),
                  "outputText": "worker answer", "usage": {"input_tokens": 100, "output_tokens": 20,
                      "input_tokens_details": {"cached_tokens": 10}}, "adapterCost": None}
@@ -51,6 +52,23 @@ server = LoopbackServer(("127.0.0.1", 0), Handler)
 print(server.server_port, flush=True)
 server.handle_request()
 server.server_close()
+'''
+
+# Runs the real host with a stub LiteLLM package, so the adapter also sees how the real child exits.
+_REAL_HOST = r'''
+import importlib.metadata, os, runpy, sys, types
+from embraion.adapters import litellm_execution
+class Response:
+    _hidden_params = {"litellm_call_id": "call-1", "custom_llm_provider": "openai"}
+    def model_dump(self):
+        return {"model": "gpt-6-luna-2026-09-01", "output_text": "real host answer",
+                "usage": {"input_tokens": 7, "output_tokens": 3}}
+stub = types.ModuleType("litellm")
+stub.responses = lambda **_: Response()
+sys.modules["litellm"] = stub
+importlib.metadata.version = lambda _name: litellm_execution._LITELLM_VERSION
+os.environ["EMBRAION_PROVIDER_KEY"] = "fixture"
+runpy.run_path(os.path.join(os.path.dirname(litellm_execution.__file__), "litellm_host.py"), run_name="__main__")
 '''
 
 
@@ -91,6 +109,13 @@ class LiteLLMExecutionTests(unittest.TestCase):
         self.assertEqual({"inputTokens": 100, "outputTokens": 20, "cachedInputTokens": 10}, raw["usage"])
         self.assertIsNone(raw["usageSemantics"])
 
+    def test_real_host_exits_cleanly_after_its_answer(self) -> None:
+        package_root = Path(litellm_execution.__file__).resolve().parents[2]
+        self.fixture.write_text(f"import sys\nsys.path.insert(0, {str(package_root)!r})\n" + _REAL_HOST, encoding="utf-8")
+        raw = self.adapter.execute(self.request, self.deployment, self.binding, None)
+        self.assertEqual("completed", raw["status"], raw)
+        self.assertEqual("real host answer", raw["outputText"])
+
     def test_explicit_execution_settings_fail_before_child_or_provider_call(self) -> None:
         for selection in ({"effort": "high"}, {"options": {"temperature": 0}},
                           {"options": {"unsupported": False}}):
@@ -107,7 +132,7 @@ class LiteLLMExecutionTests(unittest.TestCase):
         folder = self.project / ".embraion" / "usage-evidence"
         folder.mkdir(parents=True, exist_ok=True)
         now = datetime.now(timezone.utc)
-        evidence = {"schemaVersion": 1, "transport": "litellm-responses", "adapterVersion": "1.88.6",
+        evidence = {"schemaVersion": 1, "transport": "litellm-responses", "adapterVersion": "1.114.2",
                     "provider": "openai", "selector": "openai/gpt-6-luna",
                     "sourceUrl": "https://developers.openai.com/api/docs/pricing",
                     "verifiedUtc": (now - timedelta(days=1)).isoformat(),
