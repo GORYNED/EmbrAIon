@@ -141,7 +141,7 @@ class ExternalCapabilitiesTests(unittest.TestCase):
     def test_invalid_metadata_and_embedded_secrets_rejected_without_echo(self) -> None:
         for entry in (
             {**self.external, "token": "sensitive-value"},
-            {**self.external, "source": "https://user:sensitive-value@github.com/github/spec-kit"},
+            {**self.external, "source": "https://user:sensitive-value@github.com/github/spec-kit"},  # privacy: ok
             {**self.external, "source": "https://github.com/github/spec-kit?token=sensitive-value"},
             {**self.external, "data-class": "UNKNOWN"},
             {**self.external, "version": "latest"},

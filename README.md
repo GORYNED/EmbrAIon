@@ -48,7 +48,14 @@ truth; `update` obtains the official release artifact and records its SHA-256
 digest before the host projection is installed. An unavailable release or runtime
 blocks setup and must be reported, not treated as a ready installation.
 
-Open the repository in your AI client and ask:
+Setup has two parts, and "set up EmbrAIon for this project" asks for both. The commands
+install EmbrAIon. Then the agent configures it in the same session: it studies the project
+and records its documents, checks, and protected paths, following the installed
+`project-bootstrap/SKILL.md` (`.claude/skills/` for Claude Code, `.agents/skills/` for Codex,
+`.github/skills/` for Copilot). Until then `embraion doctor` reports the setup as not
+finished. Open a new session afterwards, because the host loads the new rules at its start.
+
+If you installed it yourself, open the repository in your AI client and ask:
 
 > Configure EmbrAIon for this project.
 
@@ -156,4 +163,4 @@ Source code and documentation are licensed under the [MIT License](LICENSE) exce
 
 ---
 
-<sub>Last updated: 2026-11-02 23:25 UTC</sub>
+<sub>Last updated: 2026-12-22 22:17 UTC</sub>

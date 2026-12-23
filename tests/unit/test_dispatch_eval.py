@@ -54,7 +54,7 @@ class DispatchEvalTests(unittest.TestCase):
         profile = read_yaml(root / ".embraion/validation.yaml")
         self.assertIn(command, profile["profiles"]["full"])
         for filename, jobs in (
-            ("validate.yml", ("validate",)),
+            ("ci.yml", ("validate",)),
             ("release.yml", ("prepare-release", "build")),
         ):
             workflow = read_yaml(root / ".github/workflows" / filename)

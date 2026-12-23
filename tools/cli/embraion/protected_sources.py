@@ -138,6 +138,17 @@ def _base_protected_list(root: Path, merge_base: str) -> list[str]:
     return list(protected)
 
 
+def base_protected_patterns(root: Path, merge_base: str) -> list[str]:
+    """Return the protected list committed at a merge base; a project without a policy has none."""
+    try:
+        entry = _git(root, "ls-tree", "-z", merge_base, "--", f"./{_POLICY_PATH}")
+        if entry.returncode != 0:
+            raise _Failure("Cannot inspect the policy entry at the merge base.")
+        return _base_protected_list(root, merge_base) if entry.stdout else []
+    except _Failure as error:
+        raise RuntimeError(f"Cannot read the protected paths of the base: {error}") from error
+
+
 def _normalized(patterns: list[str]) -> list[str]:
     return [normalize_project_path(item) for item in patterns]
 

@@ -51,7 +51,7 @@ Rows marked ● widen access or lower a safety setting: housekeeping that delete
 | `declare-sources` | Register our repositories and say which ones you may write | `sources.yaml`: schema-version, sources | ● | `embraion sources list`<br>`embraion sources status`<br>`embraion validate --strict` |
 | `hydrate-lfs-worktrees` | Fetch Git LFS files in new worktrees | `project.yaml`: worktree |  | `embraion policy show` |
 | `add-pr-template` | Add a pull request template | creates `.github/pull_request_template.md` |  | `embraion pr-template` |
-| `protect-paths` | Protect these folders | `policy.yaml`: sources |  | `embraion policy show`<br>`embraion check` |
+| `protect-paths` | Protect these folders | `policy.yaml`: sources |  | `embraion policy show`<br>`embraion install --host <installed-host> --destination .`<br>`embraion projection verify --host <installed-host> --destination .`<br>`embraion check` |
 | `classify-privacy` | Treat this source as confidential | `policy.yaml`: privacy | ● | `embraion policy show`<br>`embraion policy check` |
 | `set-review-rule` | Require review for substantial changes | `policy.yaml`: review | ● | `embraion policy show` |
 | `enable-enforcement` | Enforce the rules in CI | `policy.yaml`: enforcement | ● | `embraion enforcement status`<br>`embraion policy show`<br>`embraion enforcement check --base-ref <base>` |
@@ -71,7 +71,7 @@ Rows marked ● widen access or lower a safety setting: housekeeping that delete
 | `claude-native-agents` | Make the reviewer route available as a native Claude agent | `claude-native.yaml`: bindings, assignments, read-policy |  | `embraion claude-native status` |
 | `project-skill` | Add a project skill for our release process | `.embraion/skills/`: `<name>/SKILL.md` |  | `embraion install --host <installed-host> --destination .`<br>`embraion projection verify --host <installed-host> --destination .` |
 
-`embraion validate --strict` and `embraion doctor` check key names, not the full shape of a file. The commands in the last column load the file and check its full shape, so the agent always runs them. After a change that is copied into host files (merge mode, report contract, agents, project skills, native Claude agents), the agent also runs `embraion install --host <host> --destination .` and `embraion projection verify` for each installed host.
+`embraion validate --strict` and `embraion doctor` check key names, not the full shape of a file. The commands in the last column load the file and check its full shape, so the agent always runs them. After a change that is copied into host files (protected paths, merge mode, report contract, agents, project skills, native Claude agents), the agent also runs `embraion install --host <host> --destination .` and `embraion projection verify --host <host> --destination .` for each installed host.
 
 ## Not configured by request
 

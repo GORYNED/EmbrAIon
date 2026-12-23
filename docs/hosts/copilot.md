@@ -46,13 +46,15 @@ The `skills` component also writes `.github/instructions/embraion-core.instructi
 
 Skills under `.github/skills/` are projected as root/session procedural capabilities. The Copilot adapter does not promise automatic skill inheritance by every custom subagent unless GitHub exposes and EmbrAIon explicitly configures such a delivery contract.
 
+Copilot can also read skills from `.claude/skills/` and `.agents/skills/`, and VS Code can read agents from `.claude/agents/`, depending on the surface. In a project with several EmbrAIon hosts the same skill or role can therefore appear more than once.
+
 ## Routing
 
 Apply the [canonical assignment routing contract](https://github.com/GORYNED/EmbrAIon/blob/main/core/skills/orchestration/SKILL.md) before every new or reused assignment. Core owns classification, resolution, reuse, evidence, and cross-host handoff with fresh privacy/access checks; the [native adapter](https://github.com/GORYNED/EmbrAIon/blob/main/adapters/copilot/orchestration.md) owns host mechanisms. Concrete deployment choices belong in `.embraion/`; generated specialist profiles remain model-neutral.
 
-CLI supports definition `model`, ordered `models`, `modelPolicy`, and `reasoningEffort`, plus per-call settings where the installed `task`/`session.startSubagent` schema exposes them. Precedence is call, `settings.subagents`, definition, then parent; `models` wins over `model`. A mandatory model needs supported `required` policy; `preferred` and Auto can inherit. VS Code supports per-call model and definition model string/array, but may refuse a higher-cost tier than the parent. `reasoning-effort` needs installed-version/schema proof; CLI field names are not interchangeable. Cloud/general agents establish `model`, not the CLI-only controls.
+CLI supports definition `model`, ordered `models`, `modelPolicy`, and `reasoningEffort`, plus per-call settings where the installed `task`/`session.startSubagent` schema exposes them. Precedence is call, `settings.subagents`, definition, then parent; `models` wins over `model`. A mandatory model needs supported `required` policy; `preferred` and Auto can inherit. VS Code supports per-call model and definition model string/array, but may refuse a higher-cost tier than the parent. VS Code documents `reasoning-effort` and `model-policy` in agent files, but they still need installed-version/schema proof; CLI field names are not interchangeable. VS Code's Local harness is deprecated and planned for removal in February 2027. Cloud/general agents establish `model`, not the CLI-only controls.
 
-Mandatory settings cannot silently inherit, substitute, or be capped. Unknown surfaces, schemas, or options are capability limitations to resolve under Core. Documentation checked 2026-09-29; official sources are linked in the native adapter. Verify installed schema, precedence, and effective settings at invocation. Preparing a route does not execute it.
+Mandatory settings cannot silently inherit, substitute, or be capped. Unknown surfaces, schemas, or options are capability limitations to resolve under Core. Documentation checked 2026-12-23; official sources are linked in the native adapter. Verify installed schema, precedence, and effective settings at invocation. Preparing a route does not execute it.
 
 ```bash
 embraion route --host copilot --route-class substantial --data PRIVATE

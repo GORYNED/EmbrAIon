@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+### Added
+
+- `embraion enforcement check --local` checks the author's own changes, committed or not, against protected paths and the validation profile without enabling the enforcement gate or adding a file to the repository. A missing validation profile is reported as not run, and a protected entry that matches no file is listed. The gate used by CI is unchanged.
+- Claude Code projection component `permissions`: with declared protected paths, `embraion install --host claude-code` merges `permissions.ask` rules into `.claude/settings.json`, so Claude Code asks before editing them. Other settings are preserved, and rules are removed when a path is no longer protected.
+
+### Fixed
+
+- Protected paths reach every host. They were stored only in `.embraion/policy.yaml`, so a new session could edit them without asking. They are now part of the startup rules for Claude Code, Codex, and Copilot, and of the writable Codex agent profiles. The `protect-paths` recipe reinstalls the host projections.
+- The Claude Code guidance matches current host behavior: `AGENTS.md` loads by itself when no `CLAUDE.md` applies, and `Agent` can accept a per-call `effort`. Routing and `dispatch` are unchanged.
+- One setup request now covers the whole setup. The README and the getting-started pages describe configuration as the second part of setup, and `embraion install` and `embraion doctor` report the setup as not finished until the project is configured. Before, `doctor` said that everything looked good.
+- A standing limit in ordinary words, such as "do not change this folder without asking me", is recorded as a protected path at once. Before, the agent only promised it in the chat, and the next session did not know.
+- Codex dispatch refuses a turn count in the project option `fork_turns`. Current Codex treats a count such as `"3"` as the full history, so the child received the whole conversation instead of a bounded part.
+- The Codex documentation no longer says that a read-only role stays read-only. Codex gives a spawned agent the parent session's permissions; a boundary that must hold needs a read-only session.
+- Claude Code subagents are no longer told to read the Lead contract, and only Lead is pointed at the `routing-configuration` skill.
+- The setup skill and the update recipe name the required `--host` of `embraion projection verify`, and the orchestration skill no longer refers to a workflow file that is not installed into projects.
+- Statements about Claude Code, Codex, and Copilot match their current documentation. The generated enforcement workflow uses `actions/checkout@v7`, and `regex` releases of 2027 are accepted.
+- CI runs in one workflow, `ci`, which also builds the documentation, covers Python 3.11 to 3.15, and ends with one summary check, `ci passed`. Actions, including those inside the reusable `actions/setup` and `actions/check`, are pinned to commits, and Dependabot proposes updates monthly.
+- The contribution, support, security, governance and brand documents, the pull request template and the issue forms are shorter and follow one common form, and the license names the copyright holder. A privacy check looks for real names, addresses and user folders in what a change adds: locally, before an agent pushes, and on pull requests, issues and comments.
+- The list of Project Contract Slots in the Project Bootstrap skill and the documentation includes `decisions`.
+
+### Upgrade notes
+
+- A project that already declares `sources.protected` gets the new rules on its next `embraion install`. Claude Code then asks before editing those paths, `.embraion/policy.yaml`, and `.claude/settings.json`; non-interactive runs without a permission handler have such edits refused. Projects without protected paths get no new permission rules or protected-path text.
+- A project route with a Codex `fork_turns` turn count is now blocked by `embraion dispatch`. Set `fork_turns: none` and pass the needed context in the assignment.
+- `embraion install` and `embraion projection verify` stop with an error when `.embraion/policy.yaml` is empty, contains only comments, or is not a mapping. Before, they ignored such a file. Restore its content, or delete the file if the project has no policy.
+
 ## 0.33.4 - 2026-10-08
 
 ### Fixed

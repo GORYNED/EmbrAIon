@@ -10,7 +10,7 @@ from typing import Iterable
 
 from .common import project_root, read_yaml
 from .policy import read_deployments_config, read_routing_config
-from .project import HOST_COMPONENTS, projection_plan
+from .project import CLAUDE_SETTINGS, HOST_COMPONENTS, projection_plan
 
 
 _FACT_KEYS = (
@@ -213,6 +213,8 @@ def _verified_projection_files(root: Path) -> set[str]:
             # and checks path boundaries. A local ownership ledger is not needed
             # for the narrow audit exemption, including in a fresh checkout.
             verified.update(plan.get("unchanged") or [])
+            # Merged settings are mostly user content, so they are never exempt.
+            verified.discard(CLAUDE_SETTINGS)
         except (RuntimeError, OSError, ValueError, AttributeError, TypeError):
             continue
     return verified

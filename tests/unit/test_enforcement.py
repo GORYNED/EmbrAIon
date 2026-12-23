@@ -1,16 +1,21 @@
 from __future__ import annotations
 
+import io
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 from embraion import __version__
+from embraion.cli import _print_local_check, main
 from embraion.common import read_yaml, write_yaml
 from embraion.enforcement import (
     GITHUB_ACTIONS_PATH,
     check_enforcement,
+    check_local_changes,
     enforcement_status,
     install_enforcement_surface,
 )
@@ -18,7 +23,7 @@ from embraion.evidence import start_run, complete_run, read_run
 from embraion.project import init_project
 
 
-class EnforcementTests(unittest.TestCase):
+class _Repository(unittest.TestCase):
     def _git(self, project: Path, *args: str) -> str:
         result = subprocess.run(
             ["git", "-C", str(project), *args],
@@ -39,6 +44,8 @@ class EnforcementTests(unittest.TestCase):
         self._git(project, "add", ".")
         self._git(project, "commit", "-m", "baseline")
 
+
+class EnforcementTests(_Repository):
     def _enable(self, project: Path, *, require_review: bool = False) -> None:
         policy_path = project / ".embraion" / "policy.yaml"
         policy = read_yaml(policy_path)
@@ -285,6 +292,181 @@ class EnforcementTests(unittest.TestCase):
                     install_enforcement_surface(surface="github-actions", project=project)
                 self.assertFalse((project / GITHUB_ACTIONS_PATH).exists())
                 self.assertEqual(policy, (project / ".embraion/policy.yaml").read_bytes())
+
+
+class LocalCheckTests(_Repository):
+    """The author's check works right after setup, without the opt-in enforcement gate."""
+
+    def _project(self, project: Path, *protected: str) -> None:
+        init_project(project, name="Consumer")
+        policy_path = project / ".embraion/policy.yaml"
+        policy = read_yaml(policy_path)
+        policy["sources"]["protected"] = list(protected)
+        write_yaml(policy_path, policy)
+        self._git(project, "init", "-b", "main")
+        self._repo(project)
+
+    def _statuses(self, record: dict) -> dict[str, str]:
+        return {item["id"]: item["status"] for item in record["checks"]}
+
+    def test_disabled_enforcement_still_reports_protected_changes(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            self._project(project, "protected/**")
+            (project / "src/app.py").write_text("print('changed')\n", encoding="utf-8")
+            clean = check_local_changes(project=project)
+            self.assertTrue(clean["passed"])
+            # Missing validation is stated, not hidden and not a failure.
+            self.assertEqual({"protected-sources": "passed", "validation": "not-run"}, self._statuses(clean))
+
+            (project / "protected/contract.txt").write_text("changed\n", encoding="utf-8")
+            (project / "protected/new.txt").write_text("new\n", encoding="utf-8")
+            blocked = check_local_changes(project=project)
+            self.assertFalse(blocked["passed"])
+            self.assertEqual(["protected/contract.txt", "protected/new.txt"], blocked["checks"][0]["changed-paths"])
+            with self.assertRaisesRegex(RuntimeError, "enforcement is disabled"):
+                check_enforcement(base_ref="main", project=project)
+
+    def test_committed_branch_changes_and_a_removed_entry_are_found(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            self._project(project, "protected/**")
+            self._git(project, "checkout", "-b", "feature")
+            (project / "protected/contract.txt").write_text("changed\n", encoding="utf-8")
+            policy_path = project / ".embraion/policy.yaml"
+            policy = read_yaml(policy_path)
+            policy["sources"]["protected"] = []
+            write_yaml(policy_path, policy)
+            self._git(project, "commit", "-am", "bypass")
+            record = check_local_changes(project=project)
+            self.assertFalse(record["passed"])
+            self.assertEqual("main", record["base-ref"])
+            self.assertEqual(["protected/contract.txt"], record["checks"][0]["changed-paths"])
+            self.assertIn("protected/**", record["checks"][0]["findings"][0])
+
+    def test_every_spelling_of_a_protected_folder_is_checked(self) -> None:
+        for pattern in ("protected", "protected/", "./protected/**", "/protected/**", "protected\\**", "protected/*"):
+            with self.subTest(pattern=pattern), tempfile.TemporaryDirectory() as temporary:
+                project = Path(temporary)
+                self._project(project, pattern)
+                self.assertTrue(check_local_changes(project=project)["passed"])
+                (project / "protected/contract.txt").write_text("changed\n", encoding="utf-8")
+                record = check_local_changes(project=project)
+                self.assertFalse(record["passed"])
+                self.assertEqual(["protected/contract.txt"], record["checks"][0]["changed-paths"])
+
+    def test_an_entry_that_matches_no_file_is_not_reported_as_passed(self) -> None:
+        for pattern in ("Protected-typo/**", "src/[id]/**"):
+            with self.subTest(pattern=pattern), tempfile.TemporaryDirectory() as temporary:
+                project = Path(temporary)
+                self._project(project, pattern)
+                (project / "src/[id]").mkdir()
+                (project / "src/[id]/page.txt").write_text("changed\n", encoding="utf-8")
+                check = check_local_changes(project=project)["checks"][0]
+                self.assertEqual("not-run", check["status"])
+                self.assertIn(pattern, check["findings"][0])
+
+    def test_one_unmatched_entry_is_not_hidden_by_a_matching_one(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            self._project(project, "Protected-typo/**", "src/**")
+            check = check_local_changes(project=project)["checks"][0]
+            self.assertEqual("not-run", check["status"])
+            self.assertIn("Protected-typo/**", check["findings"][0])
+            (project / "src/app.py").write_text("print('changed')\n", encoding="utf-8")
+            self.assertEqual("failed", check_local_changes(project=project)["checks"][0]["status"])
+
+    def test_a_changed_submodule_in_a_protected_folder_is_found(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            self._project(project, "vendor/lib/**")
+            commit = self._git(project, "rev-parse", "HEAD")
+            self._git(project, "update-index", "--add", "--cacheinfo", f"160000,{commit},vendor/lib")
+            check = check_local_changes(project=project)["checks"][0]
+            self.assertEqual("failed", check["status"])
+            self.assertEqual(["vendor/lib"], check["changed-paths"])
+
+    def test_an_ignored_submodule_change_is_found(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            self._project(project, "vendor/lib/**")
+            module = project / "vendor/lib"
+            module.mkdir(parents=True)
+            self._git(module, "init", "-b", "main")
+            (module / "a.txt").write_text("one\n", encoding="utf-8")
+            self._git(module, "add", "-A")
+            self._git(module, "-c", "user.name=T", "-c", "user.email=t@example.invalid", "commit", "-m", "one")
+            commit = self._git(module, "rev-parse", "HEAD").strip()
+            (project / ".gitmodules").write_text(
+                '[submodule "lib"]\n\tpath = vendor/lib\n\turl = ./lib\n\tignore = all\n', encoding="utf-8")
+            self._git(project, "add", ".gitmodules")
+            self._git(project, "update-index", "--add", "--cacheinfo", f"160000,{commit},vendor/lib")
+            self._git(project, "-c", "user.name=T", "-c", "user.email=t@example.invalid", "commit", "-m", "submodule")
+            self.assertEqual("passed", check_local_changes(project=project)["checks"][0]["status"])
+            (module / "a.txt").write_text("two\n", encoding="utf-8")
+            check = check_local_changes(project=project)["checks"][0]
+            self.assertEqual(("failed", ["vendor/lib"]), (check["status"], check["changed-paths"]))
+
+    def test_the_last_line_names_checks_that_did_not_run(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            self._project(project, "typo/**")
+            output = io.StringIO()
+            with redirect_stdout(output):
+                self.assertEqual(0, _print_local_check(check_local_changes(project=project), as_json=False))
+            self.assertEqual("PASS (not run: protected-sources, validation)", output.getvalue().splitlines()[-1])
+
+    def test_staged_change_reverted_in_the_working_tree_is_found(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            self._project(project, "protected/**")
+            path = project / "protected/contract.txt"
+            before = path.read_bytes()
+            path.write_text("changed\n", encoding="utf-8")
+            self._git(project, "add", "protected/contract.txt")
+            path.write_bytes(before)
+            record = check_local_changes(project=project)
+            self.assertFalse(record["passed"])
+            self.assertEqual(["protected/contract.txt"], record["checks"][0]["changed-paths"])
+
+    def test_unrelated_default_branch_is_an_error_not_a_fallback(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            self._project(project, "protected/**")
+            tree = self._git(project, "rev-parse", "HEAD^{tree}").strip()
+            unrelated = self._git(project, "commit-tree", tree, "-m", "unrelated").strip()
+            self._git(project, "update-ref", "refs/remotes/origin/main", unrelated)
+            (project / "protected/contract.txt").write_text("changed\n", encoding="utf-8")
+            self._git(project, "commit", "-am", "protected change on main")
+            with self.assertRaisesRegex(RuntimeError, "No common commit"):
+                check_local_changes(project=project)
+
+    def test_failing_validation_fails_and_unknown_base_is_never_a_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            self._project(project, "protected/**")
+            path = project / ".embraion/validation.yaml"
+            validation = read_yaml(path)
+            validation["profiles"]["affected"] = [f'"{sys.executable}" -c "raise SystemExit(3)"']
+            write_yaml(path, validation)
+            record = check_local_changes(project=project)
+            self.assertFalse(record["passed"])
+            self.assertEqual("failed", self._statuses(record)["validation"])
+            evidence = record["checks"][1]["reason"].split("logs: ", 1)[1]
+            self.assertTrue((project / evidence).is_file(), evidence)
+            with self.assertRaisesRegex(RuntimeError, "Cannot resolve the base ref"):
+                check_local_changes(base_ref="missing", project=project)
+            self._git(project, "branch", "-m", "main", "trunk")
+            with self.assertRaisesRegex(RuntimeError, "--base-ref"):
+                check_local_changes(project=project)
+
+    def test_command_needs_a_base_only_without_local(self) -> None:
+        errors = io.StringIO()
+        with patch("embraion.cli.resolve_project_runtime", return_value=None), \
+                redirect_stderr(errors), redirect_stdout(io.StringIO()):
+            self.assertEqual(2, main(["enforcement", "check"]))
+            self.assertEqual(2, main(["enforcement", "check", "--local", "--external-review-gate"]))
+        self.assertIn("--base-ref is required", errors.getvalue())
 
 
 if __name__ == "__main__":

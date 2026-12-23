@@ -5,24 +5,24 @@ EmbrAIon project spaces are for constructive technical collaboration.
 ## Expected behavior
 
 - Be professional and respectful.
-- Discuss code, design, evidence, and technical decisions rather than attacking people.
-- Keep feedback specific, actionable, and relevant to the project.
+- Discuss code, design, evidence and technical decisions rather than attacking people.
+- Keep feedback specific, actionable and relevant to the project.
 - Respect privacy and do not publish another person's private information.
 
 ## Unacceptable behavior
 
-The following is not acceptable in Issues, Pull Requests, reviews, or other project spaces:
+The following is not acceptable in issues, pull requests, reviews or other project spaces:
 
-- harassment, threats, intimidation, or personal attacks;
+- harassment, threats, intimidation or personal attacks;
 - discrimination or degrading comments;
 - doxxing or publication of private information;
-- deliberate spam, disruption, or bad-faith participation;
+- deliberate spam, disruption or bad-faith participation;
 - repeated behavior intended to derail technical discussion.
 
 ## Enforcement
 
-GORYNED maintains the project and may edit or remove content, close or lock Issues and Pull Requests, reject contributions, or restrict participation when necessary to protect the project and its participants.
+GORYNED maintains the project and may edit or remove content, close or lock issues and pull requests, reject contributions or restrict participation when necessary to protect the project and its participants.
 
-If a conduct concern involves sensitive personal information, do not post that information publicly. Use an appropriate private GitHub contact path when available.
+If a conduct concern involves sensitive personal information, do not post that information publicly. Use a private GitHub contact path when one is available.
 
-These rules apply to participation in EmbrAIon project spaces and project-related representation.
+These rules apply to participation in EmbrAIon project spaces and to representing the project.

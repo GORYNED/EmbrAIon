@@ -13,6 +13,6 @@ Current canonical roles:
 - `researcher` — performs bounded read-only research.
 - `steward` — protects compatibility, persistence, and migration contracts.
 
-Agent definitions remain model-neutral. Concrete models are selected by routing and adapter catalogs.
+Agent definitions remain model-neutral. The execution host selects the model unless the project declares an override in `.embraion/`.
 
-<sub>Last updated: 2026-09-23 18:11 UTC</sub>
+<sub>Last updated: 2026-12-23 00:00 UTC</sub>

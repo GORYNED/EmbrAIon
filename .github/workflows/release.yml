@@ -26,14 +26,18 @@ jobs:
           - macos-latest
         python:
           - "3.11"
-          - "3.14"
+          - "3.15"
+        include:
+          - {os: ubuntu-latest, python: "3.12"}
+          - {os: ubuntu-latest, python: "3.13"}
+          - {os: ubuntu-latest, python: "3.14"}
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
 
@@ -61,7 +65,7 @@ jobs:
         run: python tools/source.py test integration --jobs auto
 
       - name: Project resolver E2E
-        if: matrix.python == '3.14'
+        if: matrix.python == '3.15'
         env:
           EMBRAION_RUN_NETWORK_E2E: "1"
         run: python -m unittest discover -s tests/integration -p "test_resolver_e2e.py"
@@ -78,10 +82,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
 
@@ -201,10 +205,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
 
@@ -272,7 +276,7 @@ jobs:
           done
 
       - name: Upload Python distributions
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: python-package-distributions
           path: |
@@ -282,7 +286,7 @@ jobs:
           retention-days: 7
 
       - name: Upload GitHub release assets
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: github-release-assets
           path: dist/release/*
@@ -293,18 +297,19 @@ jobs:
     name: Create GitHub Release
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
 
     steps:
       - name: Download Python distributions
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: python-package-distributions
           path: dist/python
 
       - name: Download release assets
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: github-release-assets
           path: dist/release
@@ -339,12 +344,12 @@ jobs:
 
     steps:
       - name: Setup Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
 
       - name: Download Python distribution
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: python-package-distributions
           path: dist
@@ -402,21 +407,20 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-      actions: write
 
     steps:
       - name: Checkout main
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
 
       - name: Setup Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
 
       - name: Download Python distribution
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: python-package-distributions
           path: ${{ runner.temp }}/dist
@@ -482,7 +486,9 @@ jobs:
         run: |
           BRANCH="chore/self-host-v$VERSION"
           TITLE="chore: upgrade self-host EmbrAIon to $VERSION"
-          BODY="Moves the self-host project pin, artifact lock and the Codex, Copilot, Claude Code and Portable projections to the published $GITHUB_REF_NAME release, using \`embraion update\` and \`embraion install\` from that release. Review the projection diff before merging."
+          # GitHub holds the checks of a pull request that a workflow opened until a person approves them, and it does not count
+          # checks started with workflow_dispatch as required ones. So the text asks for the approval.
+          BODY="Moves the self-host project pin, artifact lock and the Codex, Copilot, Claude Code and Portable projections to the published $GITHUB_REF_NAME release, using \`embraion update\` and \`embraion install\` from that release. Review the projection diff before merging. The checks wait for you: press **Approve workflows to run** on this page."
 
           if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
             OPEN="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json url --jq '.[0].url // empty')"
@@ -499,8 +505,6 @@ jobs:
               exit 1
             fi
             gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" --title "$TITLE" --body "$BODY"
-            gh workflow run validate.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
-            gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
             exit 0
           fi
 
@@ -518,14 +522,11 @@ jobs:
             --title "$TITLE" \
             --body "$BODY"
 
-          # Pull requests opened with the workflow token do not trigger pull_request workflows.
-          gh workflow run validate.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
-          gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
-
   pypi-publish:
     name: Publish to PyPI
     needs: consumer-artifact-lock-smoke
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment:
       name: pypi
       url: https://pypi.org/p/embraion
@@ -534,10 +535,10 @@ jobs:
 
     steps:
       - name: Download Python distributions
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: python-package-distributions
           path: dist
 
       - name: Publish package distributions to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

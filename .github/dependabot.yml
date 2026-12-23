@@ -1,0 +1,13 @@
+version: 2
+updates:
+  # The actions are pinned to commits; this keeps the pins current.
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /actions/*
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns:
+          - "*"

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -32,7 +33,7 @@ class SelfHostUpgradeWorkflowTests(unittest.TestCase):
         self.assertEqual("github-release", jobs["consumer-artifact-lock-smoke"]["needs"])
         self.assertNotIn("self-host-upgrade", str(jobs["pypi-publish"].get("needs")))
         self.assertEqual(
-            {"contents": "write", "pull-requests": "write", "actions": "write"},
+            {"contents": "write", "pull-requests": "write"},
             job["permissions"],
         )
         checkout = _step(_workflow("release.yml"), "self-host-upgrade", "Checkout main")
@@ -52,7 +53,7 @@ class SelfHostUpgradeWorkflowTests(unittest.TestCase):
         self.assertNotIn("--force", upgrade)
         self.assertIn("pinned < target", upgrade)
 
-    def test_proposal_is_a_pull_request_with_dispatched_checks(self) -> None:
+    def test_proposal_is_a_pull_request_whose_checks_the_owner_approves(self) -> None:
         steps = _workflow("release.yml")["jobs"]["self-host-upgrade"]["steps"]
         proposal = next(
             step for step in steps if step["name"] == "Open self-host upgrade pull request"
@@ -64,18 +65,17 @@ class SelfHostUpgradeWorkflowTests(unittest.TestCase):
         self.assertNotIn("git push origin main", run)
         self.assertIn("gh pr create", run)
         self.assertNotIn("gh pr merge", run)
-        for workflow in ("validate.yml", "docs.yml"):
-            with self.subTest(workflow=workflow):
-                self.assertIn(f"gh workflow run {workflow}", run)
-                self.assertIn("workflow_dispatch", _triggers(_workflow(workflow)))
+        self.assertNotIn("gh workflow run", run, "a check started by hand does not count as a required one")
+        self.assertIn("**Approve workflows to run**", run)
+        for workflow in ("ci.yml", "privacy.yml"):
+            self.assertIn("pull_request", _triggers(_workflow(workflow)))
 
-    def test_dispatched_docs_build_never_deploys(self) -> None:
+    def test_docs_deploy_only_from_a_push_to_main(self) -> None:
         workflow = _workflow("docs.yml")
-        push_only = "github.event_name == 'push'"
-        self.assertEqual(push_only, workflow["jobs"]["deploy"]["if"])
-        for name in ("Configure Pages", "Upload Pages artifact"):
-            with self.subTest(step=name):
-                self.assertEqual(push_only, _step(workflow, "build", name)["if"])
+        self.assertEqual({"push": {"branches": ["main"]}}, _triggers(workflow))
+        self.assertEqual({"contents": "read"}, workflow["permissions"])
+        self.assertNotIn("permissions", workflow["jobs"]["build"])
+        self.assertIn("mkdocs build --strict", _step(_workflow("ci.yml"), "docs", "Strict documentation build")["run"])
 
     def test_branch_left_without_a_pull_request_is_resumed_only_when_identical(self) -> None:
         run = _step(
@@ -86,6 +86,34 @@ class SelfHostUpgradeWorkflowTests(unittest.TestCase):
         self.assertIn('git write-tree', run)
         self.assertIn('FETCH_HEAD^{tree}', run)
         self.assertIn("review it manually", run)
+
+
+class CommonWorkflowTests(unittest.TestCase):
+    """The layout shared with the other GORYNED repositories."""
+
+    def test_external_actions_are_pinned_to_a_commit_with_its_version(self) -> None:
+        root = framework_root()
+        files = sorted([*(root / ".github/workflows").glob("*.yml"), *(root / "actions").glob("*/action.yml")])
+        self.assertTrue(files)
+        for path in files:
+            for line in path.read_text(encoding="utf-8").splitlines():
+                found = re.match(r"\s*(?:- )?uses: (?!\./)(.+)", line)
+                if found:
+                    with self.subTest(file=path.name, uses=found[1]):
+                        self.assertRegex(found[1], r"^[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$")
+
+    def test_every_job_has_a_time_limit(self) -> None:
+        for path in sorted((framework_root() / ".github/workflows").glob("*.yml")):
+            for name, job in _workflow(path.name)["jobs"].items():
+                with self.subTest(workflow=path.name, job=name):
+                    self.assertIn("timeout-minutes", job)
+
+    def test_ci_passed_needs_every_other_job(self) -> None:
+        jobs = _workflow("ci.yml")["jobs"]
+        passed = jobs["passed"]
+        self.assertEqual("ci passed", passed["name"])
+        self.assertEqual("${{ always() }}", passed["if"])
+        self.assertEqual(set(jobs) - {"passed"}, set(passed["needs"]))
 
 
 @unittest.skipIf(os.name == "nt" or shutil.which("bash") is None, "requires bash")

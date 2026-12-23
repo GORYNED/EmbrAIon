@@ -6,7 +6,7 @@ Supported operating-system families:
 - macOS
 - Linux
 
-EmbrAIon requires Python 3.11 or newer. Release compatibility CI currently gates the minimum Python version and the selected latest Python version across all three operating-system families.
+EmbrAIon requires Python 3.11 or newer. CI tests the oldest and the newest supported version, currently 3.11 and 3.15, on all three operating-system families, and the versions between them on Linux.
 
 Before 1.0:
 

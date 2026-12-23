@@ -167,7 +167,7 @@ class NativeAssignmentTests(unittest.TestCase):
 
     def test_supported_native_options_apply_without_weakening_project_routing(self):
         for surface, host, option, value, location in (
-            ("codex-native", "codex", "fork_turns", "3", "arguments"),
+            ("codex-native", "codex", "fork_turns", "none", "arguments"),
             ("copilot-cli", "copilot", "modelPolicy", "required", "definition-overrides"),
         ):
             with self.subTest(surface=surface):
@@ -178,6 +178,13 @@ class NativeAssignmentTests(unittest.TestCase):
                 self.assertEqual(value, plan[location][option])
                 selected["options"] = {option: "all" if host == "codex" else "preferred"}
                 self.blocked(self.plan(selected, surface))
+
+    def test_codex_turn_count_is_refused_because_it_shares_the_full_history(self):
+        for value in ("1", "3", "all", ""):
+            with self.subTest(value=value):
+                selected = self.selected("codex")
+                selected["options"] = {"fork_turns": value}
+                self.blocked(self.plan(selected, "codex-native"))
 
     def test_missing_unknown_and_malformed_resolution_fail_closed(self):
         for resolution in (None, "unknown", "", [], {}):

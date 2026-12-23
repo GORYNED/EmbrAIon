@@ -63,7 +63,7 @@ embraion install --host codex --destination . --component skills
 embraion install --host codex --destination . --component agents --component skills
 ```
 
-Поддерживаемые components host-specific: Codex поддерживает `config`, `agents` и `skills`; GitHub Copilot — `agents` и `skills`; Claude Code — `agents`, `skills` и необязательные `scoped-agents` и `hooks`; Portable использует `bundle`. Невыбранные components остаются user-owned и исключаются из obsolete-file handling.
+Поддерживаемые components host-specific: Codex поддерживает `config`, `agents` и `skills`; GitHub Copilot — `agents` и `skills`; Claude Code — `agents`, `skills` и необязательные `scoped-agents`, `hooks` и `permissions`; Portable использует `bundle`. Невыбранные components остаются user-owned и исключаются из obsolete-file handling.
 
 Для зрелого Codex repo, который уже владеет `.codex/config.toml`, используйте merge ownership только для required `[agents]` keys EmbrAIon:
 
@@ -252,7 +252,7 @@ embraion execution health --json
 
 ### `embraion doctor`
 
-Запустить framework/project diagnostics.
+Запустить framework/project diagnostics. Пока в проекте нет knowledge bindings, validation commands и protected paths, отчёт сообщает, что настройка не закончена, и называет оставшийся шаг (`project-setup` в JSON: `configured`, `not-configured`, `not-installed` или `unknown`, если файл проекта не удаётся прочитать); код завершения не меняется.
 
 ```bash
 embraion doctor
@@ -562,6 +562,15 @@ embraion enforcement status
 embraion enforcement status --json
 ```
 
+Проверить свои изменения в любой момент, не включая gate:
+
+```bash
+embraion enforcement check --local
+embraion enforcement check --local --base-ref origin/develop --json
+```
+
+`--local` сравнивает текущие файлы, включая незакоммиченные, но без игнорируемых Git, с основной веткой, сообщает об изменениях защищённых путей и запускает настроенный validation profile. Код выхода 1 означает изменение защищённого пути или проваленную validation; отсутствующая validation получает статус `not-run`; если база не найдена, команда завершается ошибкой. Принимаются только `--base-ref` и `--json`. См. [Enforcement](../guides/enforcement.ru.md).
+
 Проверить enabled gate относительно Git base ref:
 
 ```bash
@@ -694,7 +703,7 @@ embraion claude-native status
 embraion claude-native status --require installed,hooks
 ```
 
-Компонент `scoped-agents` требует `.embraion/claude-native.yaml`; обычная установка Claude по-прежнему включает только `agents` и `skills`. Определения выводятся из проектной маршрутизации. Начните новый Thread после установки и вызывайте точное имя определения, полученное от dispatch. См. [Claude Code](../hosts/claude-code.md).
+Компонент `scoped-agents` требует `.embraion/claude-native.yaml`; обычная установка Claude включает только `agents` и `skills`, а при объявленных защищённых путях ещё и `permissions`. Определения выводятся из проектной маршрутизации. Начните новый Thread после установки и вызывайте точное имя определения, полученное от dispatch. См. [Claude Code](../hosts/claude-code.md).
 
 `install-hooks` устанавливает компонент projection Claude Code `hooks` (то же делает `embraion install --host claude-code --component hooks`) после проверки projection `scoped-agents`. Команда сохраняет остальные настройки и hooks в `.claude/settings.json` и записывает управляемые записи в журнал projection. `guard` читает JSON события PreToolUse из stdin: проверяет выбранные определения, запрещает подмену настроек и, при включённом read-policy, ограничивает чтение выбранных агентов. Он не ограничивает родительскую сессию, произвольных агентов или Bash. `observe` принимает PostToolUse/SubagentStop и сохраняет только идентификаторы и сообщённый effort в игнорируемом локальном состоянии. Эти две команды предназначены для hooks.
 

@@ -10,7 +10,7 @@ Key expectations:
 - include deterministic tests when deterministic behavior changes;
 - document public behavior changes;
 - do not include secrets, credentials, or private data;
-- use Squash merge for accepted external contributions.
+- accepted Pull Requests use Squash merge.
 
 No Contributor License Agreement is required.
 

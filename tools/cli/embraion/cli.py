@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 from . import __version__
 from .capabilities import diagnose_external_capabilities
 from .checkpoints import create_checkpoint, resume_checkpoint
@@ -28,6 +30,7 @@ from .evidence import complete_run, read_run, start_run
 from .execution import execute
 from .enforcement import (
     check_enforcement,
+    check_local_changes,
     enforcement_status,
     install_enforcement_surface,
 )
@@ -37,6 +40,7 @@ from .learning import observe, transition
 from .policy import effective_policy, read_knowledge_config
 from .pricing import calculate_cost, pricing_status, refresh_pricing, verify_pricing_fixtures
 from .project import (
+    HOST_SKILL_DIRECTORIES,
     init_project,
     install,
     projection_is_verified,
@@ -362,15 +366,19 @@ def _print_projection_plan(plan: dict[str, object]) -> None:
 
 
 def _cmd_install(args: argparse.Namespace) -> int:
-    plan = install(
-        args.host,
-        Path(args.destination or "."),
-        force=args.force,
-        dry_run=args.dry_run,
-        prune=args.prune,
-        components=args.component,
-        config_mode=args.config_mode,
-    )
+    try:
+        plan = install(
+            args.host,
+            Path(args.destination or "."),
+            force=args.force,
+            dry_run=args.dry_run,
+            prune=args.prune,
+            components=args.component,
+            config_mode=args.config_mode,
+        )
+    except yaml.YAMLError as error:
+        # Not in main(): exit code 2 of a Claude hook command would block the tool call.
+        raise RuntimeError(f"Invalid YAML: {error}") from error
     if args.json:
         _print_json(plan)
     elif args.dry_run:
@@ -381,7 +389,43 @@ def _cmd_install(args: argparse.Namespace) -> int:
             f"Created {len(plan['create'])}, updated {len(plan['update'])}, "
             f"unchanged {len(plan['unchanged'])}."
         )
+        if next_step := _project_setup_hint(args.host, Path(args.destination or "."), plan["components"]):
+            print()
+            print(next_step)
     return 0
+
+
+def _project_setup_state(root: Path) -> str:
+    """Return configured, not-configured, not-installed, or unknown when the project files cannot be read."""
+    if not (root / ".embraion" / "project.yaml").is_file():
+        return "not-installed"
+    try:
+        slots = (read_knowledge_config(root).get("slots") or {}).values()
+        policy = effective_policy(root)
+    except (OSError, RuntimeError, ValueError, AttributeError, yaml.YAMLError):
+        return "unknown"
+    if any(slots) or any(policy["validation"]["profiles"].values()) or policy["sources"].get("protected"):
+        return "configured"
+    return "not-configured"
+
+
+def _setup_status(skill: Path | None) -> str:
+    # State the fact and the remaining step. Agents rightly ignore command output that gives them orders.
+    remaining = f"configure the project, procedure: {skill}" if skill else (
+        "install a host projection with 'embraion install', then configure the project")
+    return (
+        "Project setup: not finished. EmbrAIon is installed, but it has no documents, checks, or protected "
+        f"paths of this project.\nRemaining step: {remaining}"
+    )
+
+
+def _project_setup_hint(host: str, destination: Path, components: list[str]) -> str | None:
+    """Return the setup status while the installed project is still unconfigured."""
+    if host not in HOST_SKILL_DIRECTORIES or "skills" not in components:
+        return None
+    if _project_setup_state(project_root(destination)) != "not-configured":
+        return None
+    return _setup_status(destination.resolve() / HOST_SKILL_DIRECTORIES[host] / "project-bootstrap" / "SKILL.md")
 
 
 def _cmd_projection_diff(args: argparse.Namespace) -> int:
@@ -1263,6 +1307,12 @@ def _cmd_enforcement_status(args: argparse.Namespace) -> int:
 
 
 def _cmd_enforcement_check(args: argparse.Namespace) -> int:
+    if args.local:
+        if args.run_id or args.external_review_gate or args.protected_sources:
+            raise RuntimeError("--local accepts only --base-ref and --json.")
+        return _print_local_check(check_local_changes(base_ref=args.base_ref), as_json=args.json)
+    if not args.base_ref:
+        raise RuntimeError("--base-ref is required unless --local is used.")
     record = check_enforcement(
         base_ref=args.base_ref,
         run_id=args.run_id,
@@ -1284,6 +1334,29 @@ def _cmd_enforcement_check(args: argparse.Namespace) -> int:
                 print(f"  {finding}")
         print(f"Evidence: {record['evidence-path']}")
         print("PASS" if record["passed"] else "FAIL")
+    return 0 if record["passed"] else 1
+
+
+def _print_local_check(record: dict, *, as_json: bool) -> int:
+    if as_json:
+        _print_json(record)
+        return 0 if record["passed"] else 1
+    print("EmbrAIon Local Check")
+    print()
+    print(f"Compared with: {record['base-ref']} ({record['merge-base'][:12]}), including uncommitted files")
+    print(f"Changed files: {len(record['changed-paths'])}")
+    for item in record["checks"]:
+        reason = f" ({item['reason']})" if item.get("reason") else ""
+        print(f"{item['id']}: {item['status']}{reason}")
+        for path in item.get("changed-paths") or []:
+            print(f"  {path}")
+        for finding in item.get("findings") or []:
+            print(f"  {finding}")
+        if item["id"] == "protected-sources" and item["status"] == "failed":
+            print("  These files are protected. Without the owner's approval of this change, revert them.")
+    not_run = [item["id"] for item in record["checks"] if item["status"] == "not-run"]
+    result = "PASS" if record["passed"] else "FAIL"
+    print(f"{result} (not run: {', '.join(not_run)})" if not_run else result)
     return 0 if record["passed"] else 1
 
 
@@ -1962,11 +2035,27 @@ def _print_doctor_report(
         print(f"[INFO] {name}: {status}")
     for message in report.get("project-control-errors", []):
         print(f"[ERROR] {message}")
+    setup = report.get("project-setup")
+    unfinished = setup in {"not-configured", "not-installed"}
+    if setup == "not-installed":
+        print()
+        print("[TODO] Project setup: EmbrAIon is not installed in this project. Start with 'embraion init'.")
+    elif setup == "unknown":
+        print()
+        print("[WARN] Project setup: unknown, because a file in .embraion cannot be read. "
+              "Run 'embraion validate --strict'.")
+    elif unfinished:
+        skills = (Path(project) / directory / "project-bootstrap" / "SKILL.md"
+                  for directory in HOST_SKILL_DIRECTORIES.values())
+        print()
+        print("[TODO] " + _setup_status(next((path for path in skills if path.is_file()), None)))
     print()
     if validation_errors or high_security or report.get("project-control-errors"):
         print("Doctor found issues that need attention.")
-    elif validation_warnings or security:
+    elif validation_warnings or security or setup == "unknown":
         print("Doctor completed with warnings.")
+    elif unfinished:
+        print("No problems found, but project setup is not finished.")
     else:
         print("Everything looks good.")
 
@@ -2017,6 +2106,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         "project-controls": project_controls,
         "project-control-errors": control_errors,
         "project-diagnostics": "enabled" if project is not None else "skipped-no-project",
+        "project-setup": None if project is None else _project_setup_state(project),
         "validation-errors": sum(
             1 for item in validation if item["severity"] == "error"
         ),
@@ -2107,7 +2197,7 @@ def build_parser() -> argparse.ArgumentParser:
     install_parser.add_argument(
         "--component",
         action="append",
-        choices=["config", "agents", "skills", "scoped-agents", "hooks", "bundle"],
+        choices=["config", "agents", "skills", "scoped-agents", "hooks", "permissions", "bundle"],
         help=(
             "Install only this projection component; repeat to select multiple. "
             "Omit for standard components; scoped-agents and hooks require explicit opt-in."
@@ -2120,7 +2210,7 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "Codex config ownership mode. 'replace' keeps whole-file projection "
             "semantics; 'merge' manages only EmbrAIon's [agents] keys and "
-            "preserves project-owned Codex settings."
+            "its marked developer_instructions block, and preserves project-owned Codex settings."
         ),
     )
     install_parser.add_argument("--force", action="store_true")
@@ -2152,7 +2242,7 @@ def build_parser() -> argparse.ArgumentParser:
     projection_diff.add_argument(
         "--component",
         action="append",
-        choices=["config", "agents", "skills", "scoped-agents", "hooks", "bundle"],
+        choices=["config", "agents", "skills", "scoped-agents", "hooks", "permissions", "bundle"],
         help=(
             "Diff only this projection component; repeat to select multiple. "
             "Omit for standard components; scoped-agents and hooks require explicit opt-in."
@@ -2184,7 +2274,7 @@ def build_parser() -> argparse.ArgumentParser:
     projection_verify.add_argument(
         "--component",
         action="append",
-        choices=["config", "agents", "skills", "scoped-agents", "hooks", "bundle"],
+        choices=["config", "agents", "skills", "scoped-agents", "hooks", "permissions", "bundle"],
         help=(
             "Verify only this projection component; repeat to select multiple. "
             "Omit for standard components; scoped-agents and hooks require explicit opt-in."
@@ -2727,7 +2817,18 @@ def build_parser() -> argparse.ArgumentParser:
         "check",
         help="Evaluate protected paths, validation, and review evidence",
     )
-    enforcement_check_parser.add_argument("--base-ref", required=True)
+    enforcement_check_parser.add_argument(
+        "--local",
+        action="store_true",
+        help=(
+            "Check your own changes now, without enabling the enforcement gate. Compares with "
+            "the default branch and includes uncommitted files."
+        ),
+    )
+    enforcement_check_parser.add_argument(
+        "--base-ref",
+        help="Commit or branch to compare with; required without --local.",
+    )
     enforcement_check_parser.add_argument("--run-id")
     enforcement_check_parser.add_argument(
         "--external-review-gate",

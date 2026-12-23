@@ -1,12 +1,12 @@
 name: Feature request
-description: Propose a new EmbrAIon capability or improvement
+description: Propose a new capability or an improvement
 title: "[Feature]: "
 body:
   - type: textarea
     id: problem
     attributes:
       label: Problem or goal
-      description: What user or engineering problem should this solve?
+      description: What should become possible or easier, and for whom?
     validations:
       required: true
 
@@ -14,7 +14,6 @@ body:
     id: proposal
     attributes:
       label: Proposed behavior
-      description: Describe the desired behavior or interface.
     validations:
       required: true
 
@@ -22,13 +21,12 @@ body:
     id: alternatives
     attributes:
       label: Alternatives considered
-      description: What simpler or existing approaches have you considered?
 
   - type: textarea
     id: compatibility
     attributes:
       label: Compatibility impact
-      description: Could this affect CLI behavior, schemas, generated projections, routing, project overlays, or pinned runtimes?
+      description: Could this change commands, exit codes, documents or defaults that existing users rely on?
 
   - type: dropdown
     id: scope

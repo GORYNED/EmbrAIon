@@ -40,6 +40,8 @@ Project-owned source of truth. These are normal authored files.
 
 Paths that ordinary writable work must not mutate. Use this for material that requires a separate approval or ownership path.
 
+After you change this list, run `embraion install` for each host you use. It writes the paths into the agent's startup rules, and for Claude Code also adds rules that make it ask you before editing them. See [what each layer covers](../guides/enforcement.md#what-protects-a-path-right-after-setup).
+
 Protected-path checks cover modifications, additions where relevant, deletions, rename sources, and dot-prefixed paths such as `.github/**`.
 
 ### `generated`
@@ -208,7 +210,7 @@ projection:
     components: [agents, skills, scoped-agents, hooks]
 ```
 
-Declared Claude Code `scoped-agents` and `hooks` also make `embraion check` require them through `claude-native status --require`.
+Claude Code also supports the `permissions` component; with protected paths, declare it here to have `embraion check` verify the generated rules. Declared Claude Code `scoped-agents` and `hooks` also make `embraion check` require them through `claude-native status --require`.
 
 ## Check options
 

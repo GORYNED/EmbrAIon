@@ -48,13 +48,15 @@ Generated `tools` — allowlist инструментов, доступных н�
 
 Skills в `.github/skills/` проецируются как root/session procedural capabilities. Adapter не обещает автоматическое inheritance этих skills каждым custom subagent, пока GitHub не предоставляет такой contract и EmbrAIon явно его не конфигурирует.
 
+В зависимости от surface Copilot может читать skills также из `.claude/skills/` и `.agents/skills/`, а VS Code может читать агентов из `.claude/agents/`. Поэтому в проекте с несколькими хостами EmbrAIon один и тот же skill или роль может появиться несколько раз.
+
 ## Routing
 
 Применяйте [канонический assignment routing contract](https://github.com/GORYNED/EmbrAIon/blob/main/core/skills/orchestration/SKILL.md) перед каждым новым или повторно используемым заданием. Core определяет classification, resolution, reuse, evidence и cross-host handoff со свежими privacy/access checks; [native adapter](https://github.com/GORYNED/EmbrAIon/blob/main/adapters/copilot/orchestration.md) определяет механизмы конкретного host. Concrete deployment choices принадлежат `.embraion/`; generated specialist profiles остаются model-neutral.
 
-CLI поддерживает definition `model`, ordered `models`, `modelPolicy` и `reasoningEffort`, а также per-call settings, если они есть в установленной схеме `task`/`session.startSubagent`. Precedence: call, `settings.subagents`, definition, parent; `models` имеет приоритет над `model`. Обязательная model требует поддерживаемой policy `required`; `preferred` и Auto могут наследовать parent. VS Code поддерживает per-call model и definition model string/array, но может отклонить более дорогой tier, чем у parent. Для `reasoning-effort` нужно подтверждение installed version/schema; CLI field names не взаимозаменяемы. Для cloud/general agents подтверждена `model`, но не CLI-only controls.
+CLI поддерживает definition `model`, ordered `models`, `modelPolicy` и `reasoningEffort`, а также per-call settings, если они есть в установленной схеме `task`/`session.startSubagent`. Precedence: call, `settings.subagents`, definition, parent; `models` имеет приоритет над `model`. Обязательная model требует поддерживаемой policy `required`; `preferred` и Auto могут наследовать parent. VS Code поддерживает per-call model и definition model string/array, но может отклонить более дорогой tier, чем у parent. VS Code описывает `reasoning-effort` и `model-policy` в файлах агентов, но для них всё равно нужно подтверждение installed version/schema; CLI field names не взаимозаменяемы. Local harness в VS Code устарел, его планируют удалить в феврале 2027 года. Для cloud/general agents подтверждена `model`, но не CLI-only controls.
 
-Обязательные settings нельзя молча заменить, ограничить cap или унаследовать. Неизвестная surface, schema или options — capability limitation, требующая разрешения по Core. Документация проверена 2026-09-29; ссылки на официальные источники находятся в native adapter. Проверяйте installed schema, precedence и effective settings при invocation. Подготовка маршрута ещё не означает execution.
+Обязательные settings нельзя молча заменить, ограничить cap или унаследовать. Неизвестная surface, schema или options — capability limitation, требующая разрешения по Core. Документация проверена 2026-12-23; ссылки на официальные источники находятся в native adapter. Проверяйте installed schema, precedence и effective settings при invocation. Подготовка маршрута ещё не означает execution.
 
 ```bash
 embraion route --host copilot --route-class substantial --data PRIVATE

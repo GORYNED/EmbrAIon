@@ -54,6 +54,13 @@ not need to type commands or edit YAML. If the host has not yet loaded the
 `project-bootstrap` skill, it must first discover the official installation
 procedure. File checks alone do not prove that a host loaded the new skill.
 
+Setup has two parts, and "set up EmbrAIon for this project" asks for both. The commands
+install EmbrAIon. Then the agent configures it in the same session: it studies the project
+and records its documents, checks, and protected paths, following the installed
+`project-bootstrap/SKILL.md` (`.claude/skills/` for Claude Code, `.agents/skills/` for Codex,
+`.github/skills/` for Copilot). Until then `embraion doctor` reports the setup as not
+finished. Open a new session afterwards, because the host loads the new rules at its start.
+
 The equivalent manual command remains available:
 
 ```bash

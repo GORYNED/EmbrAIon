@@ -26,6 +26,8 @@ LATER_CATALOG_ENTRIES = ("handling-review-findings", "authorization", "owner-int
 # (current, package-era) pairs. The replay restores the package-era text.
 LATER_FILE_EDITS = {
     "core/skills/orchestration/SKILL.md": (
+        ("task, invoke\n`embraion worktree prepare --task-id <stable-task-id>`. Respect",
+         "task, load the worktree workflow and\ninvoke `embraion worktree prepare --task-id <stable-task-id>`. Respect"),
         ("No hosted bot review or cross-host external review is required by default.",
          "No Copilot Review or cross-host external review is required by default."),
         ("For an assignment that may make an architecture-level decision (dependency direction, ownership, "

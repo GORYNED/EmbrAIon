@@ -180,6 +180,15 @@ class ConfigurationMatrixTests(unittest.TestCase):
         self.assertIn("references/configuration-matrix.yaml",
                       (SKILLS / "project-bootstrap/SKILL.md").read_text(encoding="utf-8"))
 
+    def test_a_standing_limit_in_ordinary_words_is_a_protection_request(self) -> None:
+        entry = next(item for item in self.entries if item["id"] == "protect-paths")
+        self.assertTrue(any("without asking" in item for item in entry["intents"]["en"]))
+        self.assertTrue(any("без моего" in item for item in entry["intents"]["ru"]))
+        text = (SKILLS / "project-bootstrap/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("without asking me", yaml.safe_load(text.split("---", 2)[1])["description"])
+        # A limit for one task must not become a permanent policy change.
+        self.assertIn("obeyed in that task and not recorded", " ".join(text.split()))
+
     def test_skill_descriptions_trigger_on_plain_requests(self) -> None:
         owners = {entry["skill"] for entry in self.entries}
         for skill in sorted(owners):

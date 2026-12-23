@@ -14,6 +14,7 @@ profiles:
     - python tools/source.py test unit
     - python tools/source.py test integration
     - python tools/source.py security scan --path . --fail-on high
+    - python tools/check_privacy.py --uncommitted
     - python tools/source.py sync --host all --output build/generated --force
     - python tools/source.py eval run --case reviewer-readonly --record tests/fixtures/evals/reviewer-readonly.json --output build/evals/reviewer-readonly.json
     - python tools/source.py eval run --case worker-scope --record tests/fixtures/evals/worker-scope.json --output build/evals/worker-scope.json
