@@ -32,10 +32,7 @@ class SelfHostUpgradeWorkflowTests(unittest.TestCase):
         self.assertEqual("consumer-artifact-lock-smoke", job["needs"])
         self.assertEqual("github-release", jobs["consumer-artifact-lock-smoke"]["needs"])
         self.assertNotIn("self-host-upgrade", str(jobs["pypi-publish"].get("needs")))
-        self.assertEqual(
-            {"contents": "write", "pull-requests": "write"},
-            job["permissions"],
-        )
+        self.assertEqual({"contents": "write"}, job["permissions"])
         checkout = _step(_workflow("release.yml"), "self-host-upgrade", "Checkout main")
         self.assertTrue(checkout["uses"].startswith("actions/checkout@"))
         self.assertEqual("main", checkout["with"]["ref"])
@@ -53,20 +50,16 @@ class SelfHostUpgradeWorkflowTests(unittest.TestCase):
         self.assertNotIn("--force", upgrade)
         self.assertIn("pinned < target", upgrade)
 
-    def test_proposal_is_a_pull_request_whose_checks_the_owner_approves(self) -> None:
-        steps = _workflow("release.yml")["jobs"]["self-host-upgrade"]["steps"]
-        proposal = next(
-            step for step in steps if step["name"] == "Open self-host upgrade pull request"
-        )
-        run = proposal["run"]
-        self.assertEqual("steps.upgrade.outputs.changed == 'true'", proposal["if"])
+    def test_workflow_stops_at_the_branch_and_leaves_the_pull_request_to_a_person(self) -> None:
+        push = _step(_workflow("release.yml"), "self-host-upgrade", "Push self-host upgrade branch")
+        run = push["run"]
+        self.assertEqual("steps.upgrade.outputs.changed == 'true'", push["if"])
         self.assertIn('git push origin "$BRANCH"', run)
         self.assertNotIn("--force", run)
         self.assertNotIn("git push origin main", run)
-        self.assertIn("gh pr create", run)
-        self.assertNotIn("gh pr merge", run)
-        self.assertNotIn("gh workflow run", run, "a check started by hand does not count as a required one")
-        self.assertIn("**Approve workflows to run**", run)
+        self.assertNotIn("GH_TOKEN", push["env"], "checks of a pull request opened with the workflow token wait for approval")
+        self.assertEqual(["echo"], re.findall(r'^\s*(\S+).*gh pr create', run, re.MULTILINE))
+        self.assertIn("GITHUB_STEP_SUMMARY", run)
         for workflow in ("ci.yml", "privacy.yml"):
             self.assertIn("pull_request", _triggers(_workflow(workflow)))
 
@@ -77,11 +70,11 @@ class SelfHostUpgradeWorkflowTests(unittest.TestCase):
         self.assertNotIn("permissions", workflow["jobs"]["build"])
         self.assertIn("mkdocs build --strict", _step(_workflow("ci.yml"), "docs", "Strict documentation build")["run"])
 
-    def test_branch_left_without_a_pull_request_is_resumed_only_when_identical(self) -> None:
+    def test_branch_from_a_previous_run_is_accepted_only_when_identical(self) -> None:
         run = _step(
             _workflow("release.yml"),
             "self-host-upgrade",
-            "Open self-host upgrade pull request",
+            "Push self-host upgrade branch",
         )["run"]
         self.assertIn('git write-tree', run)
         self.assertIn('FETCH_HEAD^{tree}', run)
@@ -198,6 +191,59 @@ class SelfHostVersionGateTests(unittest.TestCase):
         code, _, calls = self.run_step("0.1.0", "0.2.0rc1")
         self.assertNotEqual(0, code)
         self.assertEqual([], calls)
+
+
+@unittest.skipIf(os.name == "nt" or shutil.which("bash") is None, "requires bash")
+class SelfHostBranchTests(unittest.TestCase):
+    """Run the real push step against a local bare repository."""
+
+    def test_branch_is_pushed_once_and_a_different_one_is_refused(self) -> None:
+        script = _step(_workflow("release.yml"), "self-host-upgrade", "Push self-host upgrade branch")["run"]
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            remote, summary = root / "remote.git", root / "summary.md"
+
+            def git(*args: str, cwd: Path = root) -> str:
+                return subprocess.run(
+                    ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+                    cwd=cwd, check=True, capture_output=True, text=True,
+                ).stdout
+
+            git("init", "-q", "--bare", "-b", "main", str(remote))
+            seed = root / "seed"
+            git("clone", "-q", str(remote), str(seed))
+            (seed / "pin.txt").write_text("old", encoding="utf-8")
+            git("add", "-A", cwd=seed)
+            git("commit", "-q", "-m", "base", cwd=seed)
+            git("push", "-q", "origin", "HEAD:main", cwd=seed)
+
+            def run(name: str, content: str) -> subprocess.CompletedProcess:
+                project = root / name
+                git("clone", "-q", "-b", "main", str(remote), str(project))
+                (project / "pin.txt").write_text(content, encoding="utf-8")
+                environment = dict(
+                    os.environ, VERSION="1.2.3", GITHUB_REF_NAME="v1.2.3",
+                    GITHUB_REPOSITORY="example/project", GITHUB_STEP_SUMMARY=str(summary),
+                )
+                return subprocess.run(
+                    ["bash", "-e", "-c", script], cwd=project, env=environment, capture_output=True, text=True
+                )
+
+            first = run("first", "new")
+            self.assertEqual(0, first.returncode, first.stderr)
+            self.assertEqual("new", git("show", "chore/self-host-v1.2.3:pin.txt", cwd=remote))
+            self.assertEqual("old", git("show", "main:pin.txt", cwd=remote))
+            self.assertIn(
+                'gh pr create --repo example/project --base main --head chore/self-host-v1.2.3 '
+                '--title "chore: upgrade self-host EmbrAIon to 1.2.3"',
+                summary.read_text(encoding="utf-8"),
+            )
+            again = run("again", "new")
+            self.assertEqual(0, again.returncode, again.stderr)
+            other = run("other", "something else")
+            self.assertEqual(1, other.returncode)
+            self.assertIn("review it manually", other.stdout)
+            self.assertEqual("new", git("show", "chore/self-host-v1.2.3:pin.txt", cwd=remote))
 
 
 if __name__ == "__main__":
