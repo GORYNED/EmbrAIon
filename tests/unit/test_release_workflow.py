@@ -58,7 +58,9 @@ class SelfHostUpgradeWorkflowTests(unittest.TestCase):
         self.assertNotIn("--force", run)
         self.assertNotIn("git push origin main", run)
         self.assertNotIn("GH_TOKEN", push["env"], "checks of a pull request opened with the workflow token wait for approval")
-        self.assertEqual(["echo"], re.findall(r'^\s*(\S+).*gh pr create', run, re.MULTILINE))
+        self.assertEqual(['echo "'], re.findall(r'^\s*(.*?)gh pr create', run, re.MULTILINE))
+        self.assertNotIn("gh pr merge", run)
+        self.assertNotIn("gh workflow run", run, "a check started by hand does not count as a required one")
         self.assertIn("GITHUB_STEP_SUMMARY", run)
         for workflow in ("ci.yml", "privacy.yml"):
             self.assertIn("pull_request", _triggers(_workflow(workflow)))
