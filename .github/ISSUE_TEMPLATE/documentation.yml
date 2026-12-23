@@ -1,13 +1,12 @@
 name: Documentation issue
-description: Report missing, incorrect, or unclear documentation
+description: Report missing, incorrect or unclear documentation
 title: "[Docs]: "
 body:
   - type: input
     id: location
     attributes:
-      label: Documentation location
-      description: File, section, page, or link.
-      placeholder: "README.md / Installation"
+      label: Where is it?
+      description: File, section, page or link.
     validations:
       required: true
 
@@ -22,7 +21,6 @@ body:
     id: suggestion
     attributes:
       label: Suggested improvement
-      description: Optional wording, example, or structure that would make it clearer.
 
   - type: dropdown
     id: language

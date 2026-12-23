@@ -1,0 +1,109 @@
+{
+  "permissions": {
+    "ask": [
+      "Bash(gh pr merge *)",
+      "Bash(gh workflow run *)",
+      "Bash(gh release create *)",
+      "Bash(gh release edit *)",
+      "Bash(gh release upload *)",
+      "Bash(gh release delete *)",
+      "Bash(git clean *)",
+      "Bash(gh api *pulls/*/merge*)",
+      "Bash(git restore *)",
+      "Bash(git checkout -- *)",
+      "Bash(git -C * clean *)",
+      "Bash(git -C * restore *)",
+      "Bash(git -C * checkout -- *)",
+      "PowerShell(gh pr merge *)",
+      "PowerShell(gh workflow run *)",
+      "PowerShell(gh release create *)",
+      "PowerShell(gh release edit *)",
+      "PowerShell(gh release upload *)",
+      "PowerShell(gh release delete *)",
+      "PowerShell(git clean *)",
+      "PowerShell(gh api *pulls/*/merge*)",
+      "PowerShell(git restore *)",
+      "PowerShell(git checkout -- *)",
+      "PowerShell(git -C * clean *)",
+      "PowerShell(git -C * restore *)",
+      "PowerShell(git -C * checkout -- *)"
+    ],
+    "deny": [
+      "Bash(git tag core-v*)",
+      "Bash(git tag unity-v*)",
+      "Bash(git tag v*)",
+      "Bash(git tag -a *)",
+      "Bash(git tag -s *)",
+      "Bash(git tag -m *)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git push * --force)",
+      "Bash(git push * -f)",
+      "Bash(git reset --hard *)",
+      "Bash(twine upload *)",
+      "Bash(python -m twine upload *)",
+      "Bash(python3 -m twine upload *)",
+      "Bash(git -C * tag core-v*)",
+      "Bash(git -C * tag unity-v*)",
+      "Bash(git -C * tag v*)",
+      "Bash(git -C * push --force*)",
+      "Bash(git -C * push -f*)",
+      "Bash(git -C * push * --force*)",
+      "Bash(git -C * push * -f)",
+      "Bash(git -C * reset --hard*)",
+      "PowerShell(git tag core-v*)",
+      "PowerShell(git tag unity-v*)",
+      "PowerShell(git tag v*)",
+      "PowerShell(git tag -a *)",
+      "PowerShell(git tag -s *)",
+      "PowerShell(git tag -m *)",
+      "PowerShell(git push --force *)",
+      "PowerShell(git push -f *)",
+      "PowerShell(git push * --force)",
+      "PowerShell(git push * -f)",
+      "PowerShell(git reset --hard *)",
+      "PowerShell(twine upload *)",
+      "PowerShell(python -m twine upload *)",
+      "PowerShell(python3 -m twine upload *)",
+      "PowerShell(git -C * tag core-v*)",
+      "PowerShell(git -C * tag unity-v*)",
+      "PowerShell(git -C * tag v*)",
+      "PowerShell(git -C * push --force*)",
+      "PowerShell(git -C * push -f*)",
+      "PowerShell(git -C * push * --force*)",
+      "PowerShell(git -C * push * -f)",
+      "PowerShell(git -C * reset --hard*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(git *)",
+            "command": "\"$(command -v python || command -v python3)\" \"$CLAUDE_PROJECT_DIR/.claude/hooks/check_before_push.py\"",
+            "timeout": 120,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "PowerShell(git *)",
+            "command": "python",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/check_before_push.py"
+            ],
+            "timeout": 120,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}

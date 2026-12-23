@@ -136,7 +136,7 @@ class RuntimeHardeningTests(unittest.TestCase):
         filtered = allowlisted_environment(
             {
                 "PATH": "/tools",
-                "HOME": "/home/worker",
+                "HOME": "/home/worker",  # privacy: ok
                 sensitive_name: "hidden",
                 "TASK_ID": "42",
             },
@@ -144,7 +144,7 @@ class RuntimeHardeningTests(unittest.TestCase):
         )
         self.assertEqual(
             {
-                "HOME": "/home/worker",
+                "HOME": "/home/worker",  # privacy: ok
                 "PATH": "/tools",
                 "TASK_ID": "42",
             },

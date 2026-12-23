@@ -10,7 +10,7 @@
 - добавляйте deterministic tests, когда меняется deterministic behavior;
 - документируйте изменения public behavior;
 - не включайте secrets, credentials или private data;
-- для принятых external contributions используйте Squash merge.
+- принятые Pull Requests сливаются через Squash merge.
 
 Contributor License Agreement не требуется.
 

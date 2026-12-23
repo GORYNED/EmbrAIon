@@ -19,12 +19,14 @@
 - The setup skill and the update recipe name the required `--host` of `embraion projection verify`, and the orchestration skill no longer refers to a workflow file that is not installed into projects.
 - Statements about Claude Code, Codex, and Copilot match their current documentation. The generated enforcement workflow uses `actions/checkout@v7`, and `regex` releases of 2027 are accepted.
 - CI runs in one workflow, `ci`, which also builds the documentation, covers Python 3.11 to 3.15, and ends with one summary check, `ci passed`. Actions, including those inside the reusable `actions/setup` and `actions/check`, are pinned to commits, and Dependabot proposes updates monthly.
+- The contribution, support, security, governance and brand documents, the pull request template and the issue forms are shorter and follow one common form, and the license names the copyright holder. A privacy check looks for real names, addresses and user folders in what a change adds: locally, before an agent pushes, and on pull requests, issues and comments.
 - The list of Project Contract Slots in the Project Bootstrap skill and the documentation includes `decisions`.
 
 ### Upgrade notes
 
 - A project that already declares `sources.protected` gets the new rules on its next `embraion install`. Claude Code then asks before editing those paths, `.embraion/policy.yaml`, and `.claude/settings.json`; non-interactive runs without a permission handler have such edits refused. Projects without protected paths get no new permission rules or protected-path text.
 - A project route with a Codex `fork_turns` turn count is now blocked by `embraion dispatch`. Set `fork_turns: none` and pass the needed context in the assignment.
+- `embraion install` and `embraion projection verify` stop with an error when `.embraion/policy.yaml` is empty, contains only comments, or is not a mapping. Before, they ignored such a file. Restore its content, or delete the file if the project has no policy.
 
 ## 0.33.4 - 2026-10-08
 

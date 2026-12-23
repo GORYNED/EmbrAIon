@@ -6,7 +6,7 @@
 - macOS
 - Linux
 
-EmbrAIon требует Python 3.11 или новее. Release compatibility CI проверяет минимальную и выбранную latest Python version на всех трёх OS families.
+EmbrAIon требует Python 3.11 или новее. CI проверяет самую старую и самую новую поддерживаемые версии, сейчас 3.11 и 3.15, на всех трёх OS families, а версии между ними на Linux.
 
 До 1.0:
 

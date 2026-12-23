@@ -1,42 +1,31 @@
-# Security Policy
+# Security policy
 
-Security issues should be reported privately.
+Report vulnerabilities privately and keep credentials and personal information out of reports.
 
-## Reporting a vulnerability
+## Report a vulnerability
 
-Do **not** open a public GitHub Issue, Discussion, or Pull Request for a vulnerability that could expose credentials, private data, access-control weaknesses, code-execution paths, supply-chain risk, or another exploitable condition.
+Use this repository's **Security → Report a vulnerability** option. Do not disclose a vulnerability in a public issue or pull request.
 
-Use GitHub Private Vulnerability Reporting for this repository:
+If private reporting is unavailable, contact the maintainer through a private channel you already use. If you have no private contact, open an issue asking only for a private security contact; omit the vulnerability details. No response-time commitment is promised.
 
-https://github.com/GORYNED/EmbrAIon/security/advisories/new
+Include the version (`embraion --version`) or commit, host operating system, expected behavior, observed behavior and the smallest reproduction. Use synthetic identifiers and redact credentials, user names and internal paths from logs.
 
-If the private-reporting UI is unavailable, do not publish sensitive details publicly. Contact the GORYNED maintainer privately through GitHub before sharing exploit details.
+## Supported versions
 
-A useful report includes:
+Security fixes go to `main` and ship with the next release. They are not backported to older versions: use the latest release. An older version stays installable for projects that pin it, but it gets no fixes.
 
-- affected EmbrAIon version;
-- affected operating system / Python version when relevant;
-- a concise description of the impact;
-- reproducible steps or a minimal proof of concept;
-- whether credentials, private data, or remote execution are involved;
-- any suggested mitigation.
+## Scope and trust boundaries
 
-## Supported security scope
+EmbrAIon installs instructions, agents and hooks into a project, and runs the validation commands that the project configures with the invoking user's permissions. It is not a sandbox for untrusted projects or models. Instructions guide an agent; only the checks described in [enforcement](docs/guides/enforcement.md) stop an action. Read [security](docs/security.md) and [security data flow](docs/security-data-flow.md) before using it with private code.
 
-The latest public EmbrAIon release receives primary security attention.
+Report cases where EmbrAIon runs unintended commands, sends or stores data against the declared data class, exposes a secret, reports a failed or missing check as passed, changes a protected file it should refuse, or installs a runtime whose artifact does not match the lock. Deliberately configured project commands are trusted input; document how a report crosses that boundary.
 
-Older pre-1.0 versions may remain installable for project pinning and reproducibility, but fixes are not guaranteed to be backported. When practical, users should update the global launcher and migrate projects intentionally after reviewing release notes.
-
-See [SUPPORT.md](SUPPORT.md) for the broader compatibility policy.
+Validation evidence and run records are plain files and may include command output, host names and absolute paths; review and redact them before sharing.
 
 ## Research guidelines
 
-Please:
+Test only systems and data you are authorized to test, do not access or keep other people's data, do not disrupt services, and do not publish a vulnerability before a fix can be evaluated.
 
-- test only systems and data you are authorized to test;
-- avoid accessing or retaining other people's data;
-- avoid service disruption;
-- avoid publishing a vulnerability before a fix or mitigation can be evaluated;
-- do not use discovered access for unrelated activity.
+## If a secret is committed
 
-Good-faith reports are evaluated on their technical impact and reproducibility.
+Revoke or rotate it immediately. Removing it from the current tree does not remove it from Git history, forks, caches or existing clones. Coordinate any history cleanup with maintainers before rewriting shared history. Do not include the secret value in an issue, pull request or cleanup commit.

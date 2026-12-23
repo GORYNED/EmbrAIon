@@ -1,77 +1,66 @@
-# Contributing to EmbrAIon
+# Contributing
 
-Thanks for taking the time to improve EmbrAIon.
+Help improve EmbrAIon with reproducible bug reports, clear documentation and focused changes. GORYNED maintains the project and decides what is accepted ([governance](GOVERNANCE.md)); taking part is subject to the [code of conduct](CODE_OF_CONDUCT.md). For a substantial change open an issue first.
 
-EmbrAIon is maintained by GORYNED. External contributions are welcome through pull requests, but submission does not guarantee acceptance. The maintainer decides what belongs in the upstream framework and may request changes, narrow scope, or decline a contribution.
+## Set up a checkout
 
-## Contribution model
+You need Python 3.11 or newer and Git.
 
-- External contributors propose changes through a fork and pull request.
-- The stable `main` branch is maintained by GORYNED.
-- Keep each pull request focused on one coherent purpose.
-- Pull requests should pass the repository validation workflow before merge.
-- Accepted pull requests are merged with **Squash merge**.
-- EmbrAIon does not require a Contributor License Agreement (CLA).
-
-## Before opening a pull request
-
-For substantial behavior, architecture, policy, routing, schema, or compatibility changes, open or reference an issue first when practical. Small fixes and documentation corrections may go directly to a pull request.
-
-Do not use a public issue or pull request to report a security vulnerability. See [SECURITY.md](SECURITY.md).
-
-## Development setup
-
-EmbrAIon requires Python 3.11 or newer.
-
-From a source checkout:
-
-```bash
-python -m pip install -e .
-python tools/source.py validate
-python tools/source.py test unit
-python tools/source.py test integration
-python tools/source.py security scan --path . --fail-on high
-python tools/source.py sync --host all --output build/generated --force
+```sh
+git clone https://github.com/GORYNED/EmbrAIon.git
+cd EmbrAIon
+python -m venv .venv
 ```
 
-The CI matrix also validates supported behavior on Linux, Windows, and macOS.
+Activate `.venv`, then run `python -m pip install -e .`. The source runner `python tools/source.py` uses that environment when it is present and always runs the code of this checkout, even though the project itself stays pinned to the last published release.
 
-The test commands accept `--jobs N` (or `--jobs auto`, which uses the CPU count up to 4) to run test modules in parallel processes. Each process gets its own temporary directory. The run prints one summary per process and a combined total, and it fails if the processes ran a different number of tests than discovery found. Without `--jobs`, with `--jobs 1`, and with `--jobs auto` on a machine with one CPU, the tests run one after the other in a single process, as before. A worker that exits with a non-zero status counts as crashed even if it wrote a result. CI uses `--jobs auto`:
+## Verify your change
 
-```bash
-python tools/source.py test unit --jobs auto
-python tools/source.py test integration --jobs auto
+From the repository root:
+
+```sh
+embraion validation run full
 ```
 
-Isolation audit of the parallel runner, from reading the code and searching the tests for shared state. Tests use no fixed ports (servers bind port 0). Tests that write under `build/` use unique temporary directories or `mkdir(exist_ok=True)`. Tests that create projects or checkouts use temporary directories. The CLI tests that start `embraion` as a subprocess set `EMBRAION_CACHE_HOME` to a temporary directory or turn version resolution off, so they do not touch the user's runtime cache. Code that reads `~/.codex`, `~/.claude`, or `~/.agents/skills` only reads. One test writes shared state: `test_clean_project_bootstrap_and_update` in `tests/integration/test_reference_projects.py` calls `update_project` in the test process. That installs the runtime for pin 0.8.1 into the real runtime cache (`~/.embraion/versions/`, changed by `EMBRAION_CACHE_HOME`) and fills the pip cache. It is the only module that does this, and the unit and integration suites run one after the other, so no two processes write there at the same time. A new test that writes to the runtime cache, the user's home, a fixed path, or a fixed port must set its own location, or be named in `SEQUENTIAL_MODULES`.
+It runs the repository validation, the unit and integration tests, the security scan, the privacy check, the generation of all host files and the recorded evals, and names what failed. `embraion validation run fast` runs only the validation and the unit tests. Single steps: `python tools/source.py validate`, `python tools/source.py test unit --jobs auto`, `python tools/source.py test integration --jobs auto`.
 
-Use a local `.venv` for development dependencies when the system Python is shared. The source runner selects that environment when present. `embraion validation run fast`, `affected`, and `full` use the same source entry point, even when the project runtime remains pinned to the previous stable release. Advance the self-host project pin and artifact lock only after the new release is published; the release workflow proposes that upgrade as a pull request (see the [release process](docs/release-process.md#self-host-upgrade)).
+A new test that writes to the runtime cache, the user's home, a fixed path or a fixed port must set its own location, or be named in `SEQUENTIAL_MODULES`; [runtime version resolution](docs/reference/runtime-version-resolution.md) describes the parallel runner.
 
-## Change expectations
+The `ci` workflow runs the tests on Windows, macOS and Linux with Python 3.11 and 3.15, and with the versions between them on Linux, plus the repository validation, the reference projects, the two GitHub actions and the documentation build. Its last job, `ci passed`, is green only when all of them passed; merging into `main` requires it. These tests do not prove how a live AI host behaves: say which host you tried and which you did not. State every missing check in the pull request.
 
-A contribution should:
+## Keep real names out
 
-- preserve Core/adapter separation;
-- keep project-specific semantics out of reusable Core;
-- preserve privacy and access boundaries;
-- include deterministic tests when deterministic behavior changes;
-- update documentation when public behavior changes;
-- describe compatibility or migration impact;
-- avoid unrelated refactors;
-- never include credentials, secrets, or private user data.
+The repository, its commit messages and its pull requests are public. Do not name a real project, device, machine, person, address or user folder in a test, an example, a screenshot, a changelog entry or a commit message; use made-up names (`ExampleApp`, `build-pc`, `dev`). `python tools/check_privacy.py` checks what a branch adds, its commit messages and branch name, and (with `--text-file`) a pull request, issue or comment text (the `privacy` check on a pull request is required for merging into `main` and runs again when the pull request is edited; the `privacy-text` workflow checks issues and comments); it finds user folders, e-mail addresses, private addresses and device ids by pattern, and names from a private list outside the repository and a list of hashes in `tools/privacy-terms.sha256`. Look at every image yourself: the script cannot read it. [AGENTS.md](AGENTS.md) has the details.
 
-Generated or AI-assisted contributions are allowed, but the contributor is responsible for reviewing and validating the result.
+## Brand and website materials
+
+Logos, banners and the project facts shown on goryned.com live in [publishing](publishing). The website pins a commit of it, so keep file names stable.
+
+## Preserve compatibility
+
+- Treat [schemas](schemas) as the source of truth for configuration and records. Update validators, templates and tests together with a schema change, and describe the migration.
+- Preserve command names, options, exit codes and JSON fields, `.embraion/` file names and catalog ids. Existing projects depend on them.
+- Keep Core independent of any single host, provider or project: host-specific files belong in `adapters/`, project-specific rules in the project.
+- Do not edit generated host files by hand (`.claude/agents`, `.claude/skills`, `.codex`, `.agents`, `.github/agents` and similar); they come from the pinned release.
+- Keep the code compatible with Python 3.11 through 3.15.
+- Keep examples synthetic. Do not commit credentials, personal paths, customer data or unrelated private project details.
+- Describe observed behavior in documentation. Label plans and unverified capabilities explicitly. Pages that have a Russian version change in both languages.
+
+## Submit a change
+
+1. Create a branch from `main` and keep the change focused.
+2. Add meaningful tests for behavior changes and schema changes.
+3. Open a pull request with the problem, resulting behavior and any compatibility impact.
+4. Include exact verification commands, results, platforms and missing tools or checks. Remove personal data from attached logs.
+5. Address review findings and failing checks before the change is considered ready.
+6. The maintainer merges with **Squash merge** once the required checks are green.
+
+AI-assisted changes are welcome; whoever submits one has reviewed and checked it.
+
+Keep GitHub Actions pinned to full commit SHAs with a version comment. Do not publish packages or releases as part of an ordinary contribution; only the maintainer releases, with a release commit on `main`, see [releasing](docs/release-process.md).
+
+Report security issues through [SECURITY.md](SECURITY.md), rather than a public bug report.
 
 ## Licensing
 
-Unless a file or directory states otherwise, accepted source-code and documentation contributions are provided under the repository's [MIT License](LICENSE).
-
-The EmbrAIon and GORYNED names, logos, wordmarks, visual marks, and files under `publishing/assets/` are governed separately by [TRADEMARKS.md](TRADEMARKS.md). Do not assume code-license rights grant brand or trademark rights.
-
-## Conduct
-
-Participation is subject to [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
-
-## Support and compatibility
-
-See [SUPPORT.md](SUPPORT.md) for supported platforms, Python versions, and the pre-1.0 compatibility contract.
+Contributions are submitted under the repository's [MIT license](LICENSE); no contributor license agreement is needed. Include required attribution for any third-party material and explain new dependencies. Names, logos and the files under `publishing/assets/` are governed by [TRADEMARKS.md](TRADEMARKS.md).

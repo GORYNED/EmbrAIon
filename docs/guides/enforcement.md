@@ -16,7 +16,7 @@ Declaring a path in `sources.protected` and running `embraion install` gives thr
 | Permission rule | Claude Code | `permissions.ask` in `.claude/settings.json` makes Claude Code ask you before its editing tools touch a protected path, even when edits are accepted automatically. |
 | Local check | any host, on request | `embraion enforcement check --local` lists protected files changed since the default branch, including uncommitted ones. |
 
-The permission rule does not cover every shell command or script, and Codex and Copilot have only the instruction. Such changes are found by the local check, and blocked at merge only by the opt-in gate below.
+The permission rule works in sessions started at the project root: Claude Code does not read `.claude/settings.json` from a parent folder, and cloud threads in a Claude project do not apply its permission rules. It does not cover every shell command or script, and Codex and Copilot have only the instruction. Such changes are found by the local check, and blocked at merge only by the opt-in gate below.
 
 ### Check your changes locally
 

@@ -1,0 +1,32 @@
+name: privacy
+
+# Checks that a pull request adds no real project, device, machine or person names, private addresses or user folders (tools/check_privacy.py).
+# Images cannot be read by the script: it lists them, a person looks at them.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  names:
+    name: no private names in the change
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Check what the pull request adds, its commit messages, title and text
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s\n%s\n' "$PR_TITLE" "$PR_BODY" > "$RUNNER_TEMP/pull-request.txt"
+          python tools/check_privacy.py --base "origin/$BASE_REF" --text-file "$RUNNER_TEMP/pull-request.txt"

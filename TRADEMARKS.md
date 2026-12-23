@@ -1,23 +1,21 @@
-# Trademarks and Brand Assets
+# Trademarks and brand assets
 
 <p align="center">
   <strong>English</strong> ·
   <a href="TRADEMARKS.ru.md">Русский</a>
 </p>
 
-The MIT License in this repository applies to EmbrAIon source code and documentation except where a file or directory explicitly states otherwise.
+The MIT License in this repository applies to the EmbrAIon source code and documentation, except where a file or directory says otherwise.
 
-It does **not** grant trademark, brand-identity, or visual-asset rights.
-
-The following are excluded from the MIT License unless separately authorized in writing:
+It does **not** grant trademark, brand-identity or visual-asset rights. These are excluded from the MIT License unless separately authorized in writing:
 
 - the **EmbrAIon** name as a brand identifier;
 - the **GORYNED** name as a brand identifier;
-- EmbrAIon or GORYNED logos, wordmarks, icons, visual marks, and distinctive brand artwork;
-- files under `publishing/assets/`.
+- EmbrAIon and GORYNED logos, wordmarks, icons, visual marks and distinctive brand artwork;
+- the files under `publishing/assets/`.
 
-You may make truthful, nominative references to EmbrAIon or GORYNED to identify the project or its origin. You may not use the protected names or brand assets in a way that implies endorsement, sponsorship, affiliation, or official origin when none exists.
+You may name EmbrAIon or GORYNED truthfully to identify the project or its origin. You may not use the names or brand assets in a way that implies endorsement, sponsorship, affiliation or official origin when there is none.
 
-Forks and modified distributions should use their own branding unless separately authorized to use the EmbrAIon or GORYNED brand identity.
+Forks and modified distributions should use their own branding unless they are separately authorized.
 
-This policy concerns brand and trademark permissions only. Software and documentation licensing is governed by [LICENSE](LICENSE).
+This policy covers brand and trademark permissions only. Software and documentation are licensed under [LICENSE](LICENSE).

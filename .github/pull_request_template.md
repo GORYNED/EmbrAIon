@@ -1,47 +1,44 @@
 ## Summary
 
-<!-- What changed and why? Keep this concise. -->
+<!-- What changes, and what a user sees afterwards. -->
 
 ## Why
 
-<!-- What problem does this solve, or what outcome does it enable? -->
-
-## Architecture / ownership
-
-<!-- Note ownership, dependency, routing, schema, generated-output, or project-overlay changes. Write "None" when not applicable. -->
+<!-- The problem this solves. -->
 
 ## Compatibility
 
-<!-- Describe CLI/schema/generated-output/platform compatibility impact. Call out any breaking or migration-sensitive behavior. -->
+<!-- Impact on existing users, dependencies and licenses, or "None". -->
 
 ## Validation
 
-<!-- Commands, tests, checks, or evidence. Tests and GitHub CI must pass before merge. -->
+<!-- Exact commands, results, platforms and test counts. Say what was not run and why.
+     For host files, name the AI host you tried. -->
 
 ## Independent review
 
-<!-- Record author self-review, independent reviewer, and exact final commit SHA explicitly confirmed by the reviewer. Any later change requires rereview. -->
+<!-- Who or what reviewed the change besides the author, the reviewed commit, and the findings. -->
 
 ## Security / privacy
 
-<!-- Note security/privacy impact, data-class changes, or secret-handling changes. Write "None" when not applicable. -->
+<!-- Impact on security or private data, or "None". -->
+
+## Remaining work
+
+<!-- Known limits and follow-ups, or "None". -->
+
+## Architecture / ownership
+
+<!-- Ownership, dependency, routing, schema, generated-output or project-overlay changes, or "None". -->
 
 ## External workers / providers
 
-<!-- List any external AI workers/providers used, or write "None". -->
+<!-- External AI workers or providers used, or "None". -->
 
 ## Checklist
 
-- [ ] The change is scoped to one coherent purpose.
-- [ ] Tests or validation were added/updated when behavior changed.
-- [ ] Documentation was updated when public behavior or contracts changed.
-- [ ] No credentials, private keys, tokens, passwords, or sensitive personal data were added.
-- [ ] Compatibility and migration impact are described above.
-- [ ] The author reviewed the full diff and related code.
-- [ ] A different read-only reviewer reviewed the diff, related code, contracts, and tests, then confirmed the exact final commit SHA.
-- [ ] Tests and GitHub CI passed after the final review fixes.
-- [ ] User merge or release approval is recorded; reviewer approval does not substitute for it.
-- [ ] Copilot Review was not requested or used as a gate.
-- [ ] I understand accepted pull requests are merged with **Squash merge**.
-
-See [CONTRIBUTING.md](../CONTRIBUTING.md), [SECURITY.md](../SECURITY.md), and [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md).
+- [ ] The change has one purpose, and I read the whole diff.
+- [ ] Tests and documentation follow the changed behavior.
+- [ ] `embraion validation run full` passes.
+- [ ] No credentials, personal data or real project, device, machine or person names, in images either (see [AGENTS.md](../AGENTS.md)).
+- [ ] The maintainer decides on the merge (**Squash merge**) and on any release.

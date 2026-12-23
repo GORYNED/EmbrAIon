@@ -1,19 +1,18 @@
 name: Bug report
-description: Report a reproducible EmbrAIon defect
+description: Report a defect you can reproduce
 title: "[Bug]: "
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting a bug. Do not include credentials, private keys, tokens, passwords, or sensitive personal data.
-        Security vulnerabilities must be reported privately through GitHub Private Vulnerability Reporting instead of this form.
+        Report a security vulnerability privately, not with this form (see SECURITY.md).
+        Issues are public: remove credentials, user names, private paths and real project, device and machine names.
 
   - type: input
     id: version
     attributes:
       label: EmbrAIon version
-      description: Run `embraion --version`.
-      placeholder: "e.g. 1.2.3"
+      description: Run `embraion --version`. For a problem in an AI host add the host and its version.
     validations:
       required: true
 
@@ -33,14 +32,13 @@ body:
     id: python
     attributes:
       label: Python version
-      description: Run `python --version` or the equivalent for your environment.
-      placeholder: "Python 3.14.4"
+      description: Run `python --version`.
 
   - type: textarea
     id: problem
     attributes:
       label: What happened?
-      description: Describe the observed behavior.
+      description: Include the exit code and the last lines of the output.
     validations:
       required: true
 
@@ -54,27 +52,23 @@ body:
   - type: textarea
     id: reproduce
     attributes:
-      label: Reproduction steps
-      description: Provide the smallest reliable sequence that reproduces the problem.
-      placeholder: |
-        1. Run ...
-        2. Open ...
-        3. Observe ...
+      label: Steps to reproduce
+      description: The exact commands and the smallest made-up project or configuration that shows the problem.
     validations:
       required: true
 
   - type: textarea
     id: diagnostics
     attributes:
-      label: Relevant diagnostics
-      description: Paste safe output from commands such as `embraion doctor` or `embraion status --json`. Remove secrets and private data first.
+      label: Diagnostics
+      description: Output of `embraion doctor` or `embraion status --json`. Remove private data first.
 
   - type: checkboxes
     id: checks
     attributes:
       label: Checks
       options:
-        - label: I verified this is not a security vulnerability.
+        - label: This is not a security vulnerability.
           required: true
-        - label: I removed secrets, credentials, and sensitive personal data from this report.
+        - label: I removed secrets and private data from this report.
           required: true

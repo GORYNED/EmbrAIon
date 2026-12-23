@@ -1,72 +1,25 @@
-# Support and Compatibility Policy
+# Support and compatibility
 
-EmbrAIon is currently pre-stable. The public compatibility contract is intentionally stricter for patch releases than for minor releases before 1.0.
+## Supported systems
 
-## Supported platforms
+- Windows, macOS and Linux.
+- Python 3.11 through 3.15. CI tests the oldest and the newest version on every system and the versions between them on Linux.
 
-The supported operating-system families are:
+## Compatibility
 
-- Windows
-- macOS
-- Linux
+What must stay stable is listed in [CONTRIBUTING.md](CONTRIBUTING.md#preserve-compatibility). A changed default or other difference that a user can notice is named in the [changelog](CHANGELOG.md).
 
-## Supported Python
+Before 1.0, a patch release (`0.x.y`) should not require a project migration. A minor release (`0.x.0`) may change the command line, schemas, generated host files, routing metadata and runtime behavior; the changelog describes the migration.
 
-EmbrAIon requires Python **3.11 or newer**.
+A project may pin its framework version in `.embraion/project.yaml`. The global launcher may be newer: EmbrAIon then uses the exact published version the project names, so an upgrade stays a deliberate step.
 
-Compatibility CI validates:
+## Get help
 
-- Python 3.11 as the minimum supported version;
-- the selected current latest Python 3 release used by the project CI, currently Python 3.14.
+Open an issue for a bug you can reproduce, a problem on a supported system, a feature request or a documentation problem. Report a vulnerability privately, as [SECURITY.md](SECURITY.md) says. No response time is promised.
 
-Intermediate supported Python 3 versions are expected to work when they satisfy package dependencies, but the release gate focuses on the minimum and selected latest versions.
+## Not covered
 
-## Version compatibility before 1.0
-
-### Patch releases: `0.x.y`
-
-Patch releases are intended for bug fixes, documentation improvements, diagnostics, compatibility fixes, and other changes that should not require a project migration.
-
-### Minor releases: `0.x.0`
-
-Before 1.0, minor releases may intentionally evolve:
-
-- CLI behavior;
-- schemas and contracts;
-- generated host projections;
-- routing metadata;
-- framework structure;
-- installation or runtime behavior.
-
-Release notes should describe material migration or compatibility impact.
-
-## Project pinning
-
-Each consuming project may pin its EmbrAIon framework version in `.embraion/project.yaml`.
-
-The global launcher may be newer than the project runtime. EmbrAIon resolves the project's exact published runtime when needed, allowing older projects to remain reproducible while upgrades are performed intentionally.
-
-## What support covers
-
-Public Issues are appropriate for:
-
-- reproducible bugs;
-- supported-platform compatibility problems;
-- feature requests;
-- documentation problems.
-
-Security vulnerabilities must be reported privately according to [SECURITY.md](SECURITY.md).
-
-## Out of scope
-
-Support is not guaranteed for:
-
-- Python versions below 3.11;
-- modified or repackaged EmbrAIon distributions that change canonical Core behavior;
-- third-party provider/service outages;
-- unsupported operating systems;
-- unpublished source snapshots treated as production releases.
-
-## Stable compatibility
-
-The long-term stable compatibility contract will be formalized before EmbrAIon 1.0.
+- other operating systems or Python versions;
+- modified or repackaged copies of EmbrAIon;
+- outages and faults of third-party tools and services;
+- an unreleased checkout used as if it were a release.
