@@ -1,12 +1,12 @@
 framework:
   repository: GORYNED/EmbrAIon
-  version: 0.33.4
+  version: 0.34.0
   artifact:
     schema: 1
     source: github-release
-    release: v0.33.4
-    asset: embraion-0.33.4-py3-none-any.whl
-    digest: sha256:83ce24c53c2a8077c86464ec14ed43dd89a4c582b476543c8675f832aa0d2d9e
+    release: v0.34.0
+    asset: embraion-0.34.0-py3-none-any.whl
+    digest: sha256:e744a9f7695a40b399eaac886086a68ef1dbcea3cefade39a2f3770f170cad74
 project:
   name: EmbrAIon
 capabilities: {}

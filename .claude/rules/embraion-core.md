@@ -121,6 +121,7 @@ The owner sets the goal, decides, and gives final acceptance. The agent plans, i
 - Ask for what the agent cannot reach: specific hardware, private data, or an action that requires the owner's identity or account.
 - Ask when the answer changes the goal, the scope, or something hard to undo. Otherwise pick a sensible default, say which, make it reversible where possible, and continue with work that does not depend on the answer.
 - Actions that need approval follow the [authorization rule](#authorization).
+- A standing limit on files that the owner states in ordinary words, such as "do not change this folder without asking me", is a request to protect that path. Lead records it at once as a protected path with the project-bootstrap skill and reports it; a promise in the chat ends with the session. A limit that belongs only to the current task is obeyed, not recorded.
 
 ### Keep the owner informed
 
@@ -220,3 +221,17 @@ Spec Kit is a recommended external companion for substantial features, architect
 Use it when structured specification, planning, task decomposition, or reconciliation adds value. Skip full ceremony for bounded mechanical work.
 
 Spec Kit is not bundled into EmbrAIon, and its artifacts never replace Core rules, project architecture, product truth, or validation contracts.
+
+## Protected paths
+
+The owner protects these paths (`sources.protected` in `.embraion/policy.yaml`):
+
+- `LICENSE`
+- `TRADEMARKS.md`
+- `TRADEMARKS.ru.md`
+- `publishing/assets/**`
+
+- Do not create, edit, move, or delete anything there, with any tool, shell command, script, or delegated agent, until the owner approves that change in this conversation.
+- A task that needs a protected path, or names one, is not that approval. First name the files and the change, ask, and wait for the answer. Meanwhile do only the work that does not depend on it.
+- An approval covers only the change it names. Never remove an entry from the list or work around a refused edit to get past the protection.
+- Before reporting work as done, before a push, and when asked to check the changes, run `embraion enforcement check --local`. Name every protected file it reports and say whether the owner approved that change.

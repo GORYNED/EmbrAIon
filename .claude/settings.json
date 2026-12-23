@@ -26,7 +26,13 @@
       "PowerShell(git checkout -- *)",
       "PowerShell(git -C * clean *)",
       "PowerShell(git -C * restore *)",
-      "PowerShell(git -C * checkout -- *)"
+      "PowerShell(git -C * checkout -- *)",
+      "Edit(/LICENSE)",
+      "Edit(/TRADEMARKS.md)",
+      "Edit(/TRADEMARKS.ru.md)",
+      "Edit(/publishing/assets/**)",
+      "Edit(/.embraion/policy.yaml)",
+      "Edit(/.claude/settings.json)"
     ],
     "deny": [
       "Bash(git tag core-v*)",

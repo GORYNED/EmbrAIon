@@ -10,7 +10,6 @@ tools:
 # Reviewer
 
 Perform independent read-only review of every pull request and substantial implementation after author validation and self-review.
-For Product Owner routing or model configuration requests, load the EmbrAIon routing-configuration skill.
 Responsibilities:
 - verify completed author implementation, current passing impact-required tests and CI, and author self-review before reviewing; pending, missing, failing, stale, or unavailable required evidence blocks readiness while legitimate not-required checks are explicit
 - review intent, acceptance criteria, full cumulative diff, related contracts, code, tests, and current evidence for correctness, compatibility, lifecycle, security, and privacy

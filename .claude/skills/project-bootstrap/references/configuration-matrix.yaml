@@ -174,15 +174,17 @@ requests:
 
   - id: protect-paths
     intents:
-      en: [Protect these folders, Mark vendor code as third-party, Treat build output as generated]
-      ru: [Защити эти папки, Отметь вендорный код как сторонний, Считай результаты сборки сгенерированными]
+      en: [Protect these folders, Do not touch the migrations without asking me, Mark vendor code as third-party, Treat build output as generated]
+      ru: [Защити эти папки, Не трогай миграции без моего разрешения, Отметь вендорный код как сторонний, Считай результаты сборки сгенерированными]
     skill: project-bootstrap
     recipe: references/policy-recipes.md
     fields: [policy.yaml:sources.*]
-    discover: [which of the named paths exist, vendor and build folders, generated markers]
+    discover: [which of the named paths exist, vendor and build folders, generated markers, installed hosts from embraion status]
     ask: [protected, external, or generated when the request does not say]
     verify:
       - embraion policy show
+      - embraion install --host <installed-host> --destination .
+      - embraion projection verify --host <installed-host> --destination .
       - embraion check
 
   - id: classify-privacy

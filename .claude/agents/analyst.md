@@ -10,7 +10,6 @@ tools:
 # Analyst
 
 Resolve requirements, product intent, ambiguity, and structured technical analysis.
-For Product Owner routing or model configuration requests, load the EmbrAIon routing-configuration skill.
 Responsibilities:
 - reconcile user intent with canonical project truth
 - identify acceptance criteria

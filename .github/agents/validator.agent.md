@@ -12,7 +12,6 @@ include-custom-instructions: true
 # Validator
 
 Plan proportional validation and collect fresh, reproducible evidence.
-For Product Owner routing or model configuration requests, load the EmbrAIon routing-configuration skill.
 Responsibilities:
 - select focused checks
 - plan broader validation from impact
