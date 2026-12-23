@@ -27,13 +27,17 @@ class _Response:
 
 
 class LiteLLMHostTests(unittest.TestCase):
-    def _call(self, reported_provider: str | None, error_status: int | None = None, extra: dict | None = None):
+    def _call(self, reported_provider: str | None, error_status: int | None = None, extra: dict | None = None,
+              called_providers: tuple[str, ...] = ()):
         captured = []
         stub = types.ModuleType("litellm")
         stub.num_retries = 7
 
         def respond(**kwargs):
             captured.append(kwargs)
+            for provider in called_providers:
+                for callback in stub.input_callback:
+                    callback({"custom_llm_provider": provider})
             if error_status is not None:
                 error = RuntimeError("provider response")
                 error.status_code = error_status
@@ -103,6 +107,19 @@ class LiteLLMHostTests(unittest.TestCase):
         self.assertEqual(400, status)
         self.assertEqual(1, len(calls))
         self.assertEqual("invalid-request", payload["failure"])
+
+    def test_provider_named_at_call_time_completes_an_answer_without_the_field(self):
+        status, payload, calls, _ = self._call(None, called_providers=("openai",))
+        self.assertEqual(200, status, payload)
+        self.assertEqual(1, len(calls))
+        self.assertEqual("openai", payload["observedProvider"])
+
+    def test_other_or_ambiguous_called_provider_is_rejected(self):
+        for reported, called in ((None, ("other",)), (None, ("openai", "openai")), ("other", ("openai",))):
+            with self.subTest(reported=reported, called=called):
+                status, payload, _, _ = self._call(reported, called_providers=called)
+                self.assertEqual(400, status)
+                self.assertEqual("invalid-request", payload["failure"])
 
     def test_provider_quota_and_missing_model_statuses_are_normalized(self):
         for http_status, expected in ((402, "quota-exhausted"), (404, "provider-unavailable")):

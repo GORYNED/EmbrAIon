@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The LiteLLM adapter accepts answers from Anthropic models. LiteLLM does not name the provider in those answers, so the adapter rejected each of them; it now also uses the provider that LiteLLM reports when it makes the call. An answer whose provider is unknown or different is still rejected.
+
 ## 0.34.1 - 2026-12-23
 
 ### Fixed
