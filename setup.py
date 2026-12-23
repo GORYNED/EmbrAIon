@@ -32,6 +32,8 @@ RESOURCE_DIRECTORIES = (
 )
 
 SKIP_NAMES = {".DS_Store"}
+# Checks this repository only; the hashes of private names do not belong in a published package.
+REPOSITORY_ONLY_TOOLS = {"check_privacy.py", "privacy-terms.sha256"}
 SKIP_PARTS = {".git", ".venv", "__pycache__", "node_modules", "dist", "build"}
 
 
@@ -70,7 +72,7 @@ def _collect_framework_files() -> list[tuple[str, list[str]]]:
             if not _eligible(path):
                 continue
             relative = path.relative_to(tools)
-            if relative.parts and relative.parts[0] == "cli":
+            if relative.parts[0] == "cli" or relative.as_posix() in REPOSITORY_ONLY_TOOLS:
                 continue
             add(path)
 
