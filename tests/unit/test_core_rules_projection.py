@@ -17,11 +17,18 @@ class CoreRulesProjectionTests(unittest.TestCase):
         text = core_rules_text(framework_root())
         rules = framework_root() / "core" / "rules"
         titles = [(rules / name).read_text(encoding="utf-8").splitlines()[0][2:]
-                  for name in ("minimum-change.md", "evidence.md", "spec-kit.md")]
+                  for name in ("minimum-change.md", "evidence.md", "instructions.md")]
         positions = [text.index("\n## " + title + "\n") for title in titles]
         self.assertEqual(sorted(positions), positions)
         self.assertNotIn(".md)", text)
-        self.assertIn("](#authorization)", text)
+        # A rule with a condition is named with it at startup; only its text waits.
+        self.assertNotIn("\n## Spec Kit\n", text)
+        self.assertRegex(text, r"\n- `security\.md`: when ")
+        self.assertIn("- `artifact-authority.md`: before you edit a generated", text)
+        self.assertIn("`references/rules` of the `orchestration` skill", text)
+        # Every session reads this document, so its size is part of the contract.
+        self.assertLess(len(text.encode("utf-8")), 10_000)
+        self.assertIn("](#human-merge)", text)
         self.assertIn("persisted-data compatibility", text)
         self.assertIn("deferred tasks", text)
         for statement in (
@@ -51,6 +58,39 @@ class CoreRulesProjectionTests(unittest.TestCase):
             (rules / "third.md").write_text("# Third\n", encoding="utf-8")
             with self.assertRaises(RuntimeError):
                 core_rules_text(Path(temporary))
+
+    def test_links_between_startup_and_on_demand_rules_are_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            rules = Path(temporary) / "core" / "rules"
+            rules.mkdir(parents=True)
+            (rules / "README.md").write_text("- `always.md`\n- `later.md`: when needed\n", encoding="utf-8")
+            (rules / "always.md").write_text("# Always\n", encoding="utf-8")
+            (rules / "later.md").write_text("# Later\n\nBody.\n", encoding="utf-8")
+            text = core_rules_text(Path(temporary))
+            self.assertIn("- `later.md`: when needed", text)
+            self.assertNotIn("Body.", text)
+            for name, target in (("always.md", "later.md"), ("later.md", "always.md")):
+                original = (rules / name).read_text(encoding="utf-8")
+                (rules / name).write_text(original + f"See [it]({target}).\n", encoding="utf-8")
+                with self.subTest(name=name), self.assertRaisesRegex(RuntimeError, "read on demand"):
+                    core_rules_text(Path(temporary))
+                (rules / name).write_text(original, encoding="utf-8")
+
+    def test_every_host_installs_the_text_of_the_on_demand_rules(self) -> None:
+        names = {"artifact-authority.md", "security.md", "integrations.md", "learning.md", "spec-kit.md"}
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            init_project(project, name="OnDemandRules")
+            for host, skills in (("claude-code", ".claude/skills"), ("copilot", ".github/skills"),
+                                 ("codex", ".agents/skills")):
+                install(host, project, components=["skills"])
+                folder = project / skills / "orchestration/references/rules"
+                with self.subTest(host=host):
+                    self.assertEqual(names, {path.name for path in folder.iterdir()})
+                    for name in names:
+                        self.assertEqual((framework_root() / "core/rules" / name).read_text(encoding="utf-8"),
+                                         (folder / name).read_text(encoding="utf-8"))
+                    self.assertTrue(projection_is_verified(projection_plan(host, project, components=["skills"])))
 
     def test_each_host_loads_the_rules_at_startup(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

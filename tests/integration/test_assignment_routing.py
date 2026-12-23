@@ -111,7 +111,7 @@ class AssignmentRoutingIntegrationTests(unittest.TestCase):
                     generated = list(skills.rglob("*")) + profiles
                     if host == "codex":
                         generated.append(project / ".codex/config.toml")
-                skill = (skills / "orchestration/SKILL.md").read_text(encoding="utf-8")
+                skill = (skills / "orchestration/references/delegation.md").read_text(encoding="utf-8")
                 self.assertIn("## Assignment routing contract", skill)
                 self.assertIn("A prepared plan or successful resolver command is not execution evidence", skill)
                 for native_host, header in native_headers.items():

@@ -42,7 +42,7 @@ Generated Copilot agent profiles opt into repository instructions with `include-
 
 The generated `tools` field is an allowlist over tools available on the active Copilot surface. EmbrAIon can request aliases such as `read`, `search`, `edit`, and `execute`, but does not treat every requested alias as a guarantee that the host exposes a corresponding effective tool in every custom-subagent context.
 
-The `skills` component also writes `.github/instructions/embraion-core.instructions.md` with `applyTo: "**"`, so every Core rule is offered as a path-specific repository instruction file for all paths. Whether a surface (IDE chat, CLI, the coding agent, or code review) applies such files depends on that surface and its settings; check it on the active surface.
+The `skills` component also writes `.github/instructions/embraion-core.instructions.md` with `applyTo: "**"`, so the Core rules that apply to every task are offered as a path-specific repository instruction file for all paths. Rules needed only for some tasks are listed there with their condition and stored in `references/rules/` of the `orchestration` skill. Whether a surface (IDE chat, CLI, the coding agent, or code review) applies such files depends on that surface and its settings; check it on the active surface.
 
 Skills under `.github/skills/` are projected as root/session procedural capabilities. The Copilot adapter does not promise automatic skill inheritance by every custom subagent unless GitHub exposes and EmbrAIon explicitly configures such a delivery contract.
 
@@ -50,7 +50,7 @@ Copilot can also read skills from `.claude/skills/` and `.agents/skills/`, and V
 
 ## Routing
 
-Apply the [canonical assignment routing contract](https://github.com/GORYNED/EmbrAIon/blob/main/core/skills/orchestration/SKILL.md) before every new or reused assignment. Core owns classification, resolution, reuse, evidence, and cross-host handoff with fresh privacy/access checks; the [native adapter](https://github.com/GORYNED/EmbrAIon/blob/main/adapters/copilot/orchestration.md) owns host mechanisms. Concrete deployment choices belong in `.embraion/`; generated specialist profiles remain model-neutral.
+Apply the [canonical assignment routing contract](https://github.com/GORYNED/EmbrAIon/blob/main/core/skills/orchestration/references/delegation.md) before every new or reused assignment. Core owns classification, resolution, reuse, evidence, and cross-host handoff with fresh privacy/access checks; the [native adapter](https://github.com/GORYNED/EmbrAIon/blob/main/adapters/copilot/orchestration.md) owns host mechanisms. Concrete deployment choices belong in `.embraion/`; generated specialist profiles remain model-neutral.
 
 CLI supports definition `model`, ordered `models`, `modelPolicy`, and `reasoningEffort`, plus per-call settings where the installed `task`/`session.startSubagent` schema exposes them. Precedence is call, `settings.subagents`, definition, then parent; `models` wins over `model`. A mandatory model needs supported `required` policy; `preferred` and Auto can inherit. VS Code supports per-call model and definition model string/array, but may refuse a higher-cost tier than the parent. VS Code documents `reasoning-effort` and `model-policy` in agent files, but they still need installed-version/schema proof; CLI field names are not interchangeable. VS Code's Local harness is deprecated and planned for removal in February 2027. Cloud/general agents establish `model`, not the CLI-only controls.
 

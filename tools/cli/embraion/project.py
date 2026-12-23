@@ -714,32 +714,53 @@ CLAUDE_SETTINGS = ".claude/settings.json"
 COPILOT_CORE_RULES = ".github/instructions/embraion-core.instructions.md"
 
 
+ON_DEMAND_RULES = "references/rules"
+
+
+def _core_rule_conditions(root: Path) -> dict[str, str]:
+    """Map each Core rule to the condition for reading it; an empty one means it always applies."""
+    rules = root / "core" / "rules"
+    listed = re.findall(r"^- `([a-z0-9-]+\.md)`(?:: (.+))?$",
+                        (rules / "README.md").read_text(encoding="utf-8"), re.M)
+    present = sorted(path.name for path in rules.glob("*.md") if path.name != "README.md")
+    if sorted(name for name, _ in listed) != present:
+        raise RuntimeError("core/rules/README.md must list every Core rule exactly once.")
+    conditions = dict(listed)
+    for name in present:
+        text = (rules / name).read_text(encoding="utf-8")
+        for target in re.findall(r"\]\(([a-z0-9-]+\.md)(?:#[a-z0-9_-]+)?\)", text):
+            # The two groups are delivered in different files, so such a link would not resolve.
+            if target in conditions and bool(conditions[name] or conditions[target]):
+                raise RuntimeError(f"Core rule {name} must not link to {target}: one of them is read on demand.")
+    return conditions
+
+
 def core_rules_text(
     root: Path,
     merge_mode: str | None = None,
     protected: list[str] | None = None,
 ) -> str:
-    """Return every Core rule as one always-loaded instruction document.
+    """Return the always-loaded Core rules as one instruction document.
 
-    Skills load on demand, so rules that must apply to every task are projected
-    into each host's startup instructions. The README order is canonical. Host
+    Rules that apply to every task are projected in full into each host's startup
+    instructions. A rule that the README lists with a condition is only named here;
+    its text goes into the orchestration skill. The README order is canonical. Host
     projections state the merge mode in one line after the merge rule, and end
     with the project's protected paths when it declares any.
     """
     from .protected_paths import protected_paths_section
 
     rules = root / "core" / "rules"
-    names = re.findall(r"^- `([a-z0-9-]+\.md)`", (rules / "README.md").read_text(encoding="utf-8"), re.M)
-    present = sorted(path.name for path in rules.glob("*.md") if path.name != "README.md")
-    if sorted(names) != present:
-        raise RuntimeError("core/rules/README.md must list every Core rule exactly once.")
+    conditions = _core_rule_conditions(root)
     parts = [
         "# EmbrAIon Core rules",
         "",
         "Generated from EmbrAIon Core. These rules apply to every task. Project instructions may add "
         "stricter rules or project values, but never weaken these.",
     ]
-    for name in names:
+    for name, condition in conditions.items():
+        if condition:
+            continue
         text = (rules / name).read_text(encoding="utf-8").strip()
         text = re.sub(r"^(#+) ", lambda match: "#" + match.group(1) + " ", text, flags=re.M)
         text = re.sub(r"\]\(([a-z0-9-]+)\.md(#[a-z0-9_-]+)?\)",
@@ -747,6 +768,10 @@ def core_rules_text(
         parts += ["", text]
         if name == "human-merge.md" and merge_mode is not None:
             parts += ["", f"This project's merge mode: `{merge_mode}` (`merge.mode` in `.embraion/policy.yaml`)."]
+    if any(conditions.values()):
+        parts += ["", "## Rules to read when they apply", "",
+                  f"Read the file in `{ON_DEMAND_RULES}` of the `orchestration` skill folder:", ""]
+        parts += [f"- `{name}`: {condition}" for name, condition in conditions.items() if condition]
     if section := protected_paths_section(protected or []):
         parts += ["", section]
     return "\n".join(parts) + "\n"
@@ -774,7 +799,7 @@ def _rule_anchor(path: Path) -> str:
 
 def _projected_orchestration_guidance(root: Path, host: str) -> str:
     guidance = (root / "adapters" / host / "orchestration.md").read_text(encoding="utf-8").strip()
-    # Both projection paths embed the canonical contract in the same content.
+    # The guidance is appended to the file that holds the contract.
     guidance = guidance.replace(
         "(../../core/skills/orchestration/SKILL.md)", "(#assignment-routing-contract)"
     )
@@ -804,11 +829,8 @@ def _generate_codex(
 
     if "config" in components:
         target.mkdir(parents=True, exist_ok=True)
-        lead = next(agent for agent in load_agents(root) if agent["id"] == "lead")
-        instructions = _projected_orchestration_guidance(root, "codex")
-        contract = (root / "core/skills/orchestration/SKILL.md").read_text(encoding="utf-8").split("---", 2)[2].strip()
-        instructions += "\n\n" + contract
-        instructions += "\n\n" + _agent_instructions(lead)
+        # The Lead contract and the native guidance load with the orchestration skill.
+        instructions = (root / "adapters/codex/activation.md").read_text(encoding="utf-8").strip()
         instructions += "\n\n" + _project_core_rules(root, project)
         config = [
             "developer_instructions = " + json.dumps(orchestration_block(instructions), ensure_ascii=False),
@@ -943,10 +965,18 @@ def _generate_host_skills(root: Path, output: Path, host: str, project: Path | N
             entry = target / directory.name / "SKILL.md"
             entry.write_text(entry.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
     _append_lead_skill(root, target)
+    references = target / "orchestration/references"
+    delegation = references / "delegation.md"
+    delegation.write_text(
+        delegation.read_text(encoding="utf-8") + "\n" + _projected_orchestration_guidance(root, host) + "\n",
+        encoding="utf-8", newline="\n")
+    for name, condition in _core_rule_conditions(root).items():
+        if condition:
+            rule = target / "orchestration" / ON_DEMAND_RULES / name
+            rule.parent.mkdir(parents=True, exist_ok=True)
+            rule.write_text((root / "core/rules" / name).read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
     entry = target / "orchestration/SKILL.md"
-    guidance = _projected_orchestration_guidance(root, host)
     content = entry.read_text(encoding="utf-8")
-    content += "\n" + guidance + "\n"
     if project is not None and (specialists := _project_specialists_section(root, project)):
         content += "\n" + specialists + "\n"
     if project is not None and (project / ".embraion" / "report.yaml").is_file():

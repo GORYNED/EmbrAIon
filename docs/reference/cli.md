@@ -615,7 +615,7 @@ embraion enforcement check --local
 embraion enforcement check --local --base-ref origin/develop --json
 ```
 
-`--local` compares the current files, including uncommitted ones but not Git-ignored ones, with the default branch, reports changes to protected paths, and runs the configured validation profile. It exits 1 for a protected change or failed validation, reports missing validation as `not-run`, and stops with an error when it cannot find a base. It accepts only `--base-ref` and `--json`. See [Check your changes locally](../guides/enforcement.md#check-your-changes-locally).
+`--local` compares the current files, including uncommitted ones but not Git-ignored ones, with the default branch, reports changes to protected paths, and runs the short `fast` [validation profile](../configuration/validation.md). The gate's `validation-profile` runs in CI. It exits 1 for a protected change or failed validation, reports missing validation as `not-run`, and stops with an error when it cannot find a base. It accepts only `--base-ref` and `--json`. See [Check your changes locally](../guides/enforcement.md#check-your-changes-locally).
 
 Evaluate the enabled gate against a Git base ref:
 

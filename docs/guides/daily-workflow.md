@@ -66,7 +66,7 @@ Ask:
 - Did an independent Reviewer confirm the exact final PR-head SHA after fixes?
 - Is residual risk explicit?
 
-Every PR requires the [host-native review lifecycle](runs-review.md#host-native-independent-review). Start independent review only after implementation, self-review and required checks are complete. No Copilot Review service is required. Any subsequent commit invalidates reviewer confirmation; user merge/release authorization remains separate.
+Every PR requires the [host-native review lifecycle](runs-review.md#host-native-independent-review). Start independent review only after implementation, self-review and required checks are complete. No Copilot Review service is required. Every subsequent commit needs a new reviewer confirmation, which covers only what changed and what it affects; user merge/release authorization remains separate.
 
 If CI enforcement is installed, it can make selected gates deterministic at merge time.
 

@@ -1,14 +1,10 @@
 # Evidence
 
-Repository documentation and validation reports must describe observable current state.
+Documentation and reports describe the observable current state.
 
-Missing checks, unavailable environments, historical evidence, assumptions, and skips must be identified explicitly and never converted into implied passes.
-
-## Reporting checks
-
-- Report a check as passed only when it ran and passed in this session, and name the command or method. Never infer a pass from reading code, a similar earlier run, or a green result on another tree, and never state counts, timings, or output that were not observed.
-- Give each required check one outcome: passed, failed, or not run. A skipped check is "not run" with its reason; a missing result is never "no issues found".
-- Fresh evidence comes from a run on the final candidate. Historical evidence from another commit or environment carries over only when the later change cannot affect it, with the reason stated; rerun after any change that can. Keep date, commit, and environment next to each result.
-- Do not weaken a guard silently. Never loosen or delete a test, validator, lint rule, threshold, or required check to obtain a pass; when a guard is wrong, say so and change it only in the open with the owner's agreement, reported as part of the change.
-- Report a blocked or unavailable tool, platform, service, or device with the exact reason. Continue independent work, do not present a different tree or environment as the requested one, and leave missing evidence as an open item.
-- Report failures immediately with the output that shows them, fix the cause rather than the symptom, and say with evidence when a failure is unrelated to the change. Report flaky or intermittent results with how often they failed; never hide them.
+- Report a check as passed only when you saw it run and pass, and name the command or the CI job. Never infer a pass from reading code, an earlier run, or another tree, and never state numbers or output you did not observe.
+- Give each required check one outcome: passed, failed, or not run with the reason. A missing result is never "no issues found".
+- Evidence belongs to the commit and environment it came from. Reuse it for a later commit only when the change cannot affect it, and say why.
+- Never loosen or delete a test, validator, threshold, or required check to get a pass. When a guard is wrong, say so and change it openly with the owner's agreement.
+- Report a failure at once with its output, fix the cause, and say with evidence when it is unrelated to the change. Say how often a flaky check failed.
+- When a tool, platform, or device is unavailable, give the exact reason, continue independent work, and leave the missing evidence as an open item.

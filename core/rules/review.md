@@ -1,9 +1,9 @@
 # Independent Review
 
-Every pull request and every substantial code or configuration implementation requires independent review. Trivial non-PR work remains proportional unless a stricter project rule applies.
+Every pull request and every substantial code or configuration change needs an independent review. Trivial work outside a pull request does not, unless a stricter project rule applies.
 
-The author first completes implementation, obtains passing required checks for the current candidate (including applicable CI), and self-reviews the full cumulative diff and related code. A check legitimately outside the change's impact may be explicitly marked not required under validation policy; a required check cannot be waived. Pending, missing, failing, or stale required evidence blocks review readiness.
-
-The independent Reviewer is a different agent from the author or remediator, has read-only access in the same authorized execution host, and is routed through the existing project role and task mapping. Unavailable required reviewer capability blocks readiness; Lead cannot substitute its own review. The Reviewer examines the cumulative candidate and confirms the exact final PR source HEAD SHA, reviewed base and diff, and current evidence after all remediation. Any later candidate content or commit change invalidates that confirmation, including cosmetic or metadata changes.
-
-Reviewer confirmation does not authorize merge or release. Preserve the project's user approval and human merge rules. A hosted bot review and a cross-host external reviewer are not default requirements.
+- First the author finishes the change, gets the required checks passing on the current commit, including CI, and reads the full diff and related code. Pending, missing, failing, or stale required evidence blocks the review. A check outside the change's impact may be marked not required; a required check is never waived.
+- The Reviewer is a different agent from anyone who wrote or fixed the change, read-only, in the same authorized host, and routed through the project's configuration. When no such Reviewer is available, readiness is blocked; Lead's own review does not replace it.
+- The first review covers the full change and confirms the exact head commit, the base, and the evidence.
+- Every later commit or base change needs a new confirmation of the exact final head commit. That review covers only what changed since the confirmed commit and what the change affects; it does not repeat the whole review. Review the full change again only when the difference cannot be determined or the change alters the design.
+- Reviewer confirmation does not authorize merge or release. A hosted bot review and a reviewer on another host are not required by default.

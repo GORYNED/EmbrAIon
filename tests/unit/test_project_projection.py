@@ -72,10 +72,8 @@ class CoreLinkProjectionTests(unittest.TestCase):
             output = Path(temporary)
             generate_host(framework_root(), "claude-code", output / "claude", ["skills"])
             generate_host(framework_root(), "codex", output / "codex", ["config", "skills"])
-            self.assertIn(pinned, (output / "claude/.claude/skills/orchestration/SKILL.md").read_text(encoding="utf-8"))
-            self.assertIn(pinned, (output / "codex/.agents/skills/orchestration/SKILL.md").read_text(encoding="utf-8"))
-            config = tomllib.loads((output / "codex/.codex/config.toml").read_text(encoding="utf-8"))
-            self.assertIn(pinned, config["developer_instructions"])
+            self.assertIn(pinned, (output / "claude/.claude/skills/orchestration/references/delegation.md").read_text(encoding="utf-8"))
+            self.assertIn(pinned, (output / "codex/.agents/skills/orchestration/references/delegation.md").read_text(encoding="utf-8"))
 
     def test_link_to_a_missing_core_file_fails_closed(self) -> None:
         with self.assertRaisesRegex(RuntimeError, "missing Core file"):

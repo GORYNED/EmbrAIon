@@ -29,7 +29,9 @@ class OrchestrationTests(unittest.TestCase):
                 project = Path(temporary)
                 init_project(project, name="ContractLink")
                 install(host, project, components=["skills"])
-                content = (project / directory / "orchestration/SKILL.md").read_text(encoding="utf-8")
+                entry = (project / directory / "orchestration/SKILL.md").read_text(encoding="utf-8")
+                self.assertIn("(references/delegation.md)", entry)
+                content = (project / directory / "orchestration/references/delegation.md").read_text(encoding="utf-8")
                 self.assertIn("## Assignment routing contract", content)
                 self.assertIn(
                     "[canonical orchestration skill](#assignment-routing-contract)", content
@@ -38,11 +40,8 @@ class OrchestrationTests(unittest.TestCase):
                 if host == "codex":
                     install(host, project, components=["config"])
                     instructions = self._config(project)["developer_instructions"]
-                    self.assertIn("## Assignment routing contract", instructions)
-                    self.assertIn(
-                        "[canonical orchestration skill](#assignment-routing-contract)", instructions
-                    )
-                    self.assertNotIn("(../../core/skills/orchestration/SKILL.md)", instructions)
+                    self.assertIn("`.agents/skills/orchestration/SKILL.md`", instructions)
+                    self.assertNotIn("](../", instructions)
 
     def _lead(self) -> dict:
         return read_yaml(framework_root() / "core/agents/lead.yaml")
@@ -58,8 +57,15 @@ class OrchestrationTests(unittest.TestCase):
             (project / ".codex/config.toml").read_text(encoding="utf-8")
         )
 
-    def _assert_root_contract(self, config: dict) -> None:
-        instructions = config["developer_instructions"]
+    def _assert_root_contract(self, project: Path) -> None:
+        """Codex starts with a pointer to the skill, and the skill carries the whole Lead contract."""
+        config = self._config(project)
+        startup = config["developer_instructions"]
+        self.assertIn("`.agents/skills/orchestration/SKILL.md`", startup)
+        self.assertIn("standing request to spawn agents", startup)
+        # Codex reads this text in every session.
+        self.assertLess(len(startup.encode("utf-8")), 12_000)
+        instructions = (project / ".agents/skills/orchestration/SKILL.md").read_text(encoding="utf-8")
         lead = self._lead()
         self.assertIn(lead["purpose"], instructions)
         for section in ("responsibilities", "restrictions"):
@@ -94,26 +100,22 @@ class OrchestrationTests(unittest.TestCase):
             ("each engineering request", "scope", "risk", "ownership", "route class"),
             ("smallest useful role set", "trivial", "directly", "material value"),
             ("proactively delegate", "specialized", "materially improve"),
-            ("delegate architecture", "ownership-boundary", "cross-package", "small"),
-            ("before writable implementation", "matching available core specialist"),
-            ("preserve the original scope and complexity", "small final diff", "final acceptance authority"),
-            ("architecture or ownership decisions", "architect", "before implementation"),
+            ("fits in one context yourself", "delegate only where it adds material value"),
+            ("decides architecture, ownership, or dependency direction", "read-only architect analysis",
+             "before implementation", "size of the diff does not settle this"),
             ("roles by purpose", "architect", "researcher", "steward", "validator"),
             ("each concrete delegated assignment", "classify", ".embraion/**", "host"),
             ("role", "access", "route class", "model selection", "independent"),
             ("parallelize", "independent writes", "serialize", "shared contracts"),
             ("fresh proportional validation", "project profiles", "pass", "fail", "skip", "infrastructure"),
             ("independent read-only reviewer", "completed substantial", "before final acceptance", "policy"),
-            ("material findings", "fresh affected required checks", "re-review"),
+            ("material findings", "fresh affected required checks", "re-review of what changed", "exact final commit"),
             ("integrate", "final acceptance authority", "delivery responsibility"),
         ):
             with self.subTest(terms=terms):
                 self._assert_semantic_clause(responsibilities, *terms)
         self._assert_semantic_clause(
             lead["restrictions"], "ceremony", "trivial", "material benefit"
-        )
-        self._assert_semantic_clause(
-            lead["restrictions"], "small expected or final diff", "skip an available matching specialist", "cross-package"
         )
         self._assert_semantic_clause(
             lead["restrictions"], "missing", "historical", "fresh pass"
@@ -148,15 +150,13 @@ class OrchestrationTests(unittest.TestCase):
                 ).read_text(encoding="utf-8").lower()
                 lifecycle = orchestration.split("## review lifecycle and authority", 1)[1]
                 for phrase in (
-                    "every pull request", "substantial implementation",
-                    "trivial non-pr work", "impact-required tests and ci",
+                    "impact-required tests and ci",
                     "self-review the full cumulative diff and related code",
                     "pending, missing, failing, stale, or unavailable required evidence",
                     "different read-only agent", "same authorized host",
-                    "exact resolved model, effort, options, access, and effective settings",
-                    "capability is unavailable, block readiness",
-                    "freshly resolved re-review", "cosmetic or metadata changes",
-                    "current full pr source head sha", "reviewed base/diff",
+                    "covers only what changed since the confirmed commit and what the change affects",
+                    "every new commit needs this confirmation, however small",
+                    "current full pr source head sha", "the reviewed base",
                     "reviewer confirmation does not authorize merge or release",
                     "separate user approval", "optional github `--require-review` gate",
                 ):
@@ -168,15 +168,21 @@ class OrchestrationTests(unittest.TestCase):
                 )
                 self.assertLess(
                     lifecycle.index("self-review the full cumulative diff and related code"),
-                    lifecycle.index("resolve a fresh independent reviewer assignment"),
+                    lifecycle.index("dispatch a different read-only agent"),
                 )
                 self.assertNotIn("(../../workflows/review.md)", lifecycle)
+                # Lead needs the receipt before it creates a worktree, also when it delegates nothing.
+                start = orchestration.split("## start", 1)[1].split("## delegation", 1)[0]
+                self.assertIn("embraion worktree register", start)
+                delegation = (project / skill_path / "orchestration/references/delegation.md").read_text(
+                    encoding="utf-8").lower()
+                self.assertIn("record a capability limitation and block that dispatch", delegation)
 
                 reviewer = (project / reviewer_path).read_text(encoding="utf-8").lower()
                 for phrase in (
                     "author self-review before reviewing", "full cumulative diff",
                     "current full pr source head sha", "reviewed base/diff",
-                    "later candidate content or commit change as invalidating confirmation",
+                    "review only what changed since the confirmed commit", "confirm the new exact head",
                     "do not implement fixes", "do not waive required checks",
                     "do not review as the author or remediator", "read-only",
                     "same authorized host", "merge or release authority",
@@ -188,22 +194,21 @@ class OrchestrationTests(unittest.TestCase):
                     self.assertEqual("read-only", profile["sandbox_mode"])
                     install(host, project, components=["config"])
                     root = self._config(project)["developer_instructions"].lower()
-                    self.assertIn("## review lifecycle and authority", root)
-                    self.assertIn("current full pr source head sha", root)
+                    self.assertIn("## independent review", root)
+                    self.assertIn("confirmation of the exact final head commit", root)
 
-    def test_codex_host_projection_requires_preimplementation_specialist_dispatch(self) -> None:
-        text = (framework_root() / "adapters/codex/orchestration.md").read_text(encoding="utf-8").lower()
+    def test_review_rule_keeps_exact_head_confirmation_and_narrows_the_repeat(self) -> None:
+        rule = (framework_root() / "core/rules/review.md").read_text(encoding="utf-8").lower()
         for phrase in (
-            "original nature and ownership of the problem",
-            "before writable implementation",
-            "matching available core specialist",
-            "architect analyze",
-            "before implementation",
-            "small final diff does not retroactively reduce",
-            "lead retains final acceptance authority",
+            "every pull request and every substantial code or configuration change",
+            "a required check is never waived", "different agent from anyone who wrote or fixed the change, read-only, in the same authorized host",
+            "the first review covers the full change",
+            "every later commit or base change needs a new confirmation of the exact final head commit",
+            "covers only what changed since the confirmed commit and what the change affects",
+            "does not authorize merge or release",
         ):
             with self.subTest(phrase=phrase):
-                self.assertIn(phrase, text)
+                self.assertIn(phrase, rule)
 
     def test_core_guidance_names_the_host_for_projection_verify(self) -> None:
         for path in sorted((framework_root() / "core").rglob("*")):
@@ -234,7 +239,7 @@ class OrchestrationTests(unittest.TestCase):
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, text)
-        contract = (root / "core/skills/orchestration/SKILL.md").read_text(encoding="utf-8").lower()
+        contract = (root / "core/skills/orchestration/references/delegation.md").read_text(encoding="utf-8").lower()
         for phrase in ("every new delegated assignment", "before dispatch", "host-default inheritance",
                        "model-only or effort-only", "capability limitation", "fresh privacy/access",
                        "prepared plan", "verify the applied selection"):
@@ -252,8 +257,9 @@ class OrchestrationTests(unittest.TestCase):
                 CORE_ROLES,
                 {agent["id"] for agent in load_agents(framework_root(), project)},
             )
-            self._assert_root_contract(self._config(project))
-            instructions = self._config(project)["developer_instructions"].lower()
+            self._assert_root_contract(project)
+            instructions = (project / ".agents/skills/orchestration/references/delegation.md").read_text(
+                encoding="utf-8").lower()
             for phrase in (
                 "selected candidate", "collaboration.spawn_agent",
                 "reasoning_effort", "fork_turns", "host-default inheritance",
@@ -288,7 +294,7 @@ class OrchestrationTests(unittest.TestCase):
                 }],
             })
             install("codex", project)
-            self._assert_root_contract(self._config(project))
+            self._assert_root_contract(project)
             profiles = project / ".codex/agents"
             self.assertEqual(
                 SPECIALISTS | {"project-worker"},
@@ -328,7 +334,7 @@ class OrchestrationTests(unittest.TestCase):
                     self.assertEqual("project-override", result["resolution"])
             install("codex", project)
             config = self._config(project)
-            self._assert_root_contract(config)
+            self._assert_root_contract(project)
             self.assertNotIn("model", config)
             self.assertNotIn("default_subagent_model", config["agents"])
             self.assertNotIn("default_subagent_reasoning_effort", config["agents"])

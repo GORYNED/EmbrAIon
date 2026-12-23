@@ -1,7 +1,7 @@
 profiles:
   fast:
     - python tools/source.py validate
-    - python tools/source.py test unit
+    - python tools/check_privacy.py --uncommitted
 
   affected:
     - python tools/source.py validate

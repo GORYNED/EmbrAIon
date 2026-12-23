@@ -19,10 +19,10 @@ Activate `.venv`, then run `python -m pip install -e .`. The source runner `pyth
 From the repository root:
 
 ```sh
-embraion validation run full
+embraion enforcement check --local
 ```
 
-It runs the repository validation, the unit and integration tests, the security scan, the privacy check, the generation of all host files and the recorded evals, and names what failed. `embraion validation run fast` runs only the validation and the unit tests. Single steps: `python tools/source.py validate`, `python tools/source.py test unit --jobs auto`, `python tools/source.py test integration --jobs auto`.
+It checks the protected files and runs the short `fast` profile: the repository validation and the privacy check. It runs no tests, so also run the tests of the behavior you changed. CI runs the full suites; to run them locally with the security scan, the generation of all host files and the recorded evals, use `embraion validation run full`. Single steps: `python tools/source.py validate`, `python tools/source.py test unit --jobs auto`, `python tools/source.py test integration --jobs auto`.
 
 A new test that writes to the runtime cache, the user's home, a fixed path or a fixed port must set its own location, or be named in `SEQUENTIAL_MODULES`; [runtime version resolution](docs/reference/runtime-version-resolution.md) describes the parallel runner.
 
