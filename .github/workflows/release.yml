@@ -407,7 +407,6 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-      actions: write
 
     steps:
       - name: Checkout main
@@ -487,7 +486,9 @@ jobs:
         run: |
           BRANCH="chore/self-host-v$VERSION"
           TITLE="chore: upgrade self-host EmbrAIon to $VERSION"
-          BODY="Moves the self-host project pin, artifact lock and the Codex, Copilot, Claude Code and Portable projections to the published $GITHUB_REF_NAME release, using \`embraion update\` and \`embraion install\` from that release. Review the projection diff before merging."
+          # GitHub holds the checks of a pull request that a workflow opened until a person approves them, and it does not count
+          # checks started with workflow_dispatch as required ones. So the text asks for the approval.
+          BODY="Moves the self-host project pin, artifact lock and the Codex, Copilot, Claude Code and Portable projections to the published $GITHUB_REF_NAME release, using \`embraion update\` and \`embraion install\` from that release. Review the projection diff before merging. The checks wait for you: press **Approve workflows to run** on this page."
 
           if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
             OPEN="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json url --jq '.[0].url // empty')"
@@ -504,8 +505,6 @@ jobs:
               exit 1
             fi
             gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" --title "$TITLE" --body "$BODY"
-            gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
-            gh workflow run privacy.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
             exit 0
           fi
 
@@ -522,10 +521,6 @@ jobs:
             --head "$BRANCH" \
             --title "$TITLE" \
             --body "$BODY"
-
-          # Pull requests opened with the workflow token do not trigger pull_request workflows.
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
-          gh workflow run privacy.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
 
   pypi-publish:
     name: Publish to PyPI

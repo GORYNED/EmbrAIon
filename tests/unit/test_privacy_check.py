@@ -5,6 +5,7 @@ import importlib.util
 import os
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -115,6 +116,11 @@ class NameTests(unittest.TestCase):
             path.write_text("# comment\nsha256:ABC123\ndef456\n\n", encoding="utf-8")
             self.assertEqual({"abc123", "def456"}, check_privacy.load_hashes(path))
 
+    def test_a_long_line_is_checked_quickly(self):
+        started = time.monotonic()
+        self.assertEqual(["email"], rules("a1" * 100_000 + " someone@real-company.com"))  # privacy: ok
+        self.assertLess(time.monotonic() - started, 10)
+
     def test_normalising_joins_the_words(self):
         self.assertEqual("examplename2", check_privacy.normalize("Example-Name_2"))
 
@@ -183,6 +189,34 @@ class BranchTests(unittest.TestCase):
         self.assertEqual([], self.check()[0])
         findings, _ = check_privacy.run("main", False, [], set(), [], uncommitted=True)
         self.assertEqual(["readme.txt:2", "new.txt:1"], [finding.where for finding in findings])
+
+    def test_a_file_is_checked_whatever_its_name(self):
+        names = ["\u0437\u0430\u043c\u0435\u0442\u043a\u0438.md", "with space.md"]
+        if os.name != "nt":
+            names += ['quote".md', "tab\t.md"]
+        for name in names:
+            (self.repo / name).write_text("see 192.168.1.9\n", encoding="utf-8")  # privacy: ok
+        (self.repo / "\u0441\u043d\u0438\u043c\u043e\u043a.png").write_bytes(b"\x89PNG\0\0")
+        self.commit()
+        findings, binaries = self.check()
+        self.assertEqual(len(names), len(findings))
+        self.assertIn(names[0] + ":1", [finding.where for finding in findings])
+        self.assertEqual(["\u0441\u043d\u0438\u043c\u043e\u043a.png"], binaries)
+        self.assertEqual(len(names), len(check_privacy.run(None, True, [], set(), [])[0]))
+        self.assertEqual(len(names), len(check_privacy.run(None, False, [], set(), [], unpushed=["HEAD"])[0]))
+
+    def test_an_added_line_that_looks_like_the_diff_itself_hides_nothing(self):
+        private = "see 192.168.1.9"  # privacy: ok
+        (self.repo / "readme.txt").write_bytes(b"-- a/x\n")
+        self.commit()
+        self.git("branch", "-f", "main")
+        text = f"++ b/x\n{private}\n@@ -1 +1 @@\ncommit 1\nfine\r{private}\nfine\u2028{private}\n"
+        (self.repo / "readme.txt").write_bytes(text.encode("utf-8"))
+        self.commit()
+        expected = ["readme.txt:2", "readme.txt:5", "readme.txt:6"]
+        self.assertEqual(expected, [finding.where for finding in self.check()[0]])
+        found = check_privacy.run(None, False, [], set(), [], unpushed=["HEAD"])[0]
+        self.assertEqual(expected, [finding.where.partition(" ")[2] for finding in found])
 
     def test_a_binary_file_is_listed_for_a_person_to_look_at(self):
         (self.repo / "shot.png").write_bytes(b"\x89PNG\r\n\x1a\n\0\0\0\0binary")

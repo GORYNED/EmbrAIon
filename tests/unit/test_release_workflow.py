@@ -33,7 +33,7 @@ class SelfHostUpgradeWorkflowTests(unittest.TestCase):
         self.assertEqual("github-release", jobs["consumer-artifact-lock-smoke"]["needs"])
         self.assertNotIn("self-host-upgrade", str(jobs["pypi-publish"].get("needs")))
         self.assertEqual(
-            {"contents": "write", "pull-requests": "write", "actions": "write"},
+            {"contents": "write", "pull-requests": "write"},
             job["permissions"],
         )
         checkout = _step(_workflow("release.yml"), "self-host-upgrade", "Checkout main")
@@ -53,7 +53,7 @@ class SelfHostUpgradeWorkflowTests(unittest.TestCase):
         self.assertNotIn("--force", upgrade)
         self.assertIn("pinned < target", upgrade)
 
-    def test_proposal_is_a_pull_request_with_dispatched_checks(self) -> None:
+    def test_proposal_is_a_pull_request_whose_checks_the_owner_approves(self) -> None:
         steps = _workflow("release.yml")["jobs"]["self-host-upgrade"]["steps"]
         proposal = next(
             step for step in steps if step["name"] == "Open self-host upgrade pull request"
@@ -65,9 +65,10 @@ class SelfHostUpgradeWorkflowTests(unittest.TestCase):
         self.assertNotIn("git push origin main", run)
         self.assertIn("gh pr create", run)
         self.assertNotIn("gh pr merge", run)
-        for workflow in ("ci.yml", "privacy.yml"):  # both are required checks; the resumed branch needs them too
-            self.assertEqual(2, run.count(f"gh workflow run {workflow}"), workflow)
-            self.assertIn("workflow_dispatch", _triggers(_workflow(workflow)))
+        self.assertNotIn("gh workflow run", run, "a check started by hand does not count as a required one")
+        self.assertIn("**Approve workflows to run**", run)
+        for workflow in ("ci.yml", "privacy.yml"):
+            self.assertIn("pull_request", _triggers(_workflow(workflow)))
 
     def test_docs_deploy_only_from_a_push_to_main(self) -> None:
         workflow = _workflow("docs.yml")

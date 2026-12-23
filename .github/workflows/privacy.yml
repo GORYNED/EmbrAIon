@@ -2,13 +2,10 @@ name: privacy
 
 # Checks that a pull request adds no real project, device, machine or person names, private addresses or user folders (tools/check_privacy.py).
 # Images cannot be read by the script: it lists them, a person looks at them.
-# A pull request that a workflow opened with its own token starts no workflow; that workflow starts this one by hand for its branch. It
-# then checks the branch against the default branch, without a title and text.
 
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -27,7 +24,7 @@ jobs:
           python-version: "3.14"
       - name: Check what the pull request adds, its commit messages, title and text
         env:
-          BASE_REF: ${{ github.base_ref || github.event.repository.default_branch }}
+          BASE_REF: ${{ github.base_ref }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |

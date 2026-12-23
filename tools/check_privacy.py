@@ -58,7 +58,7 @@ PRIVATE_NETWORKS = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/
 
 _WINDOWS_USER = re.compile(r"[A-Za-z]:[\\/]+Users[\\/]+([\w.-]+)", re.IGNORECASE)
 _POSIX_USER = re.compile(r"(?<![\w.-])/(?:Users|home)/([\w.-]+)", re.IGNORECASE)
-_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})")
+_EMAIL = re.compile(r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})")
 _IPV4 = re.compile(r"(?<![\d.])(\d{1,3}(?:\.\d{1,3}){3})(?![\d.])")
 _UDID = re.compile(r"\b([0-9A-F]{8})-([0-9A-F]{16})\b")
 _WORD = re.compile(r"[A-Za-z0-9]+")
@@ -152,32 +152,35 @@ def check_text(text: str, where: str, hashes: set[str], terms: Sequence[str]) ->
 
 
 def git(*arguments: str) -> str:
-    done = subprocess.run(["git", *arguments], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
+    # Without quotePath=false git writes a file name that is not ASCII as "\\320\\267...". The output is decoded here and not by `text=True`,
+    # which would turn a carriage return inside a line into a new line.
+    done = subprocess.run(["git", "-c", "core.quotePath=false", "-c", "log.showRoot=true", *arguments], cwd=ROOT, capture_output=True, check=False)
     if done.returncode != 0:
-        raise RuntimeError(f"git {' '.join(arguments[:2])} failed: {done.stderr.strip()[:200]}")
-    return done.stdout
+        raise RuntimeError(f"git {' '.join(arguments[:2])} failed: {done.stderr.decode('utf-8', 'replace').strip()[:200]}")
+    return done.stdout.decode("utf-8", "replace")
 
 
 def added_lines(*command: str) -> Iterator[tuple[str, int, str]]:
     """(file, line number, text) of every line added in the output of `git diff` or, with the commit before the file, `git log`."""
-    path, number, commit = "", 0, ""
-    for line in git(*command, "--unified=0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/").splitlines():
-        if line.startswith("commit "):
+    path, number, commit, removed, added = "", 0, "", 0, 0
+    for line in git(*command, "--unified=0", "--inter-hunk-context=0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", "--").split("\n"):
+        if added and line.startswith("+"):  # the header of the hunk says how many lines follow: `+++ x` can be one of them
+            number, added = number + 1, added - 1
+            yield path, number, line[1:]
+        elif removed and line.startswith("-"):
+            removed -= 1
+        elif line.startswith("commit "):
             commit = line[7:] + " "
         elif line.startswith("+++ "):
-            path = commit + line[6:] if line.startswith("+++ b/") else ""
-        elif line.startswith("@@"):
-            match = re.search(r"\+(\d+)", line)
-            number = int(match.group(1)) - 1 if match else 0
-        elif line.startswith("+") and not line.startswith("+++"):
-            number += 1
-            if path:
-                yield path, number, line[1:]
+            path = commit + line[4:].strip('"\t').removeprefix("b/")
+        elif match := re.match(r"@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", line):
+            removed, added = int(match.group(1) or 1), int(match.group(3) or 1)
+            number = int(match.group(2)) - 1
 
 
 def binary_files(base: str) -> list[str]:
     changed = []
-    for line in git("diff", "--numstat", "--no-color", f"{base}...HEAD").splitlines():
+    for line in git("diff", "--numstat", "-z", "--no-renames", "--diff-filter=d", f"{base}...HEAD").split("\0"):
         parts = line.split("\t")
         if len(parts) == 3 and parts[0] == "-" and parts[1] == "-":
             changed.append(parts[2])
@@ -204,7 +207,7 @@ def run(base: str | None, everything: bool, text_files: Iterable[Path], hashes: 
     findings: list[Finding] = []
     binaries: list[str] = []
     if everything:
-        lines = text_lines(git("ls-files").splitlines())
+        lines = text_lines(name for name in git("ls-files", "-z").split("\0") if name)
     elif base:
         lines = added_lines("diff", f"{base}...HEAD")
         for number, message in enumerate(git("log", "--format=%B%x00", f"{base}..HEAD").split("\0"), 1):
@@ -219,7 +222,7 @@ def run(base: str | None, everything: bool, text_files: Iterable[Path], hashes: 
     for ref in unpushed:
         commits = (ref, "--not", "--remotes")
         lines = chain(lines, added_lines("log", "--patch", "--format=commit %h", *commits))
-        for message in git("log", "--format=%h%n%B%x00", *commits).split("\0"):
+        for message in git("log", "--format=%h%n%B%x00", *commits, "--").split("\0"):
             commit, _, body = message.strip().partition("\n")
             findings += check_text(body, f"message of commit {commit}", hashes, terms)
     for name, number, line in lines:
