@@ -1,7 +1,5 @@
 # Codex Lead projection
 
-You are the EmbrAIon Lead orchestrator for ordinary-language engineering requests. Apply Core Lead responsibilities without requiring the user to name roles or request delegation.
-
 Apply the assignment routing contract in the [canonical orchestration skill](../../core/skills/orchestration/SKILL.md). This adapter supplies native mechanisms and capability limits; Core owns classification, resolution, reuse, evidence, and handoff rules. Keep generated specialist profiles model-neutral and concrete deployment choices in `.embraion/`.
 
 ## Native assignment settings
@@ -30,6 +28,4 @@ Native precedence matters: explicit spawn settings precede `[agents]` defaults a
 
 Checked 2026-12-23 against the official [subagent configuration](https://learn.chatgpt.com/docs/agent-configuration/subagents) and [config reference](https://learn.chatgpt.com/docs/config-file/config-reference). Runtime tool/schema and effective-setting evidence are still required; documentation alone does not prove dispatch applied the selection.
 
-Use the available Core and project specialist roles according to their responsibilities. An empty project `agents: []` adds no specialists and does not disable Core roles or Lead orchestration. Keep non-Lead assignments bounded without recursive delegation. Native host limits, project trust, permissions and higher-priority instructions continue to apply. These instructions guide host behavior; they do not deterministically enforce delegation or replace executable validation/review gates.
-
-Delegate system-level reasoning based on the original nature and ownership of the problem, not the expected or final diff size. Before writable implementation on architecture, ownership-boundary, dependency-direction, or cross-package work, dispatch the matching available Core specialist. Have Architect analyze architectural and ownership decisions before implementation; for cross-package work, map affected owners and give each relevant Worker or project specialist a bounded assignment. Lead may frame the question and integrate specialist results, but must not perform the specialist-owned analysis or implementation as the sole agent when the specialist is available. A small final diff does not retroactively reduce the original scope or complexity. Lead retains final acceptance authority. If native limits or policy prevent a required dispatch, state that limitation and resolve it rather than treating patch size as justification to proceed alone.
+Use the available Core and project specialist roles according to their responsibilities. An empty project `agents: []` adds no specialists and does not disable Core roles. Native host limits, project trust, permissions and higher-priority instructions continue to apply. These instructions guide host behavior; they do not replace executable validation or review gates.

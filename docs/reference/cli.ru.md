@@ -569,7 +569,7 @@ embraion enforcement check --local
 embraion enforcement check --local --base-ref origin/develop --json
 ```
 
-`--local` сравнивает текущие файлы, включая незакоммиченные, но без игнорируемых Git, с основной веткой, сообщает об изменениях защищённых путей и запускает настроенный validation profile. Код выхода 1 означает изменение защищённого пути или проваленную validation; отсутствующая validation получает статус `not-run`; если база не найдена, команда завершается ошибкой. Принимаются только `--base-ref` и `--json`. См. [Enforcement](../guides/enforcement.ru.md).
+`--local` сравнивает текущие файлы, включая незакоммиченные, но без игнорируемых Git, с основной веткой, сообщает об изменениях защищённых путей и запускает короткий [validation profile](../configuration/validation.ru.md) `fast`. Профиль gate (`validation-profile`) выполняется в CI. Код выхода 1 означает изменение защищённого пути или проваленную validation; отсутствующая validation получает статус `not-run`; если база не найдена, команда завершается ошибкой. Принимаются только `--base-ref` и `--json`. См. [Enforcement](../guides/enforcement.ru.md).
 
 Проверить enabled gate относительно Git base ref:
 

@@ -44,7 +44,7 @@ Host всё ещё может глобально отключить repository i
 
 Generated `tools` — allowlist инструментов, доступных на активной Copilot surface. EmbrAIon может запрашивать aliases `read`, `search`, `edit`, `execute`, но не обещает, что host реально предоставляет каждый alias в каждом custom-subagent context.
 
-Компонент `skills` также записывает `.github/instructions/embraion-core.instructions.md` с `applyTo: "**"`: все правила Core предлагаются как path-specific repository instruction file для всех путей. Применяет ли такие файлы конкретный режим (чат в IDE, CLI, coding agent или code review), зависит от режима и его настроек; это нужно проверить в нём самом.
+Компонент `skills` также записывает `.github/instructions/embraion-core.instructions.md` с `applyTo: "**"`: правила Core, которые действуют в каждой задаче, предлагаются как path-specific repository instruction file для всех путей. Правила, нужные только в некоторых задачах, перечислены там с условием, а их текст лежит в `references/rules/` skill `orchestration`. Применяет ли такие файлы конкретный режим (чат в IDE, CLI, coding agent или code review), зависит от режима и его настроек; это нужно проверить в нём самом.
 
 Skills в `.github/skills/` проецируются как root/session procedural capabilities. Adapter не обещает автоматическое inheritance этих skills каждым custom subagent, пока GitHub не предоставляет такой contract и EmbrAIon явно его не конфигурирует.
 
@@ -52,7 +52,7 @@ Skills в `.github/skills/` проецируются как root/session procedu
 
 ## Routing
 
-Применяйте [канонический assignment routing contract](https://github.com/GORYNED/EmbrAIon/blob/main/core/skills/orchestration/SKILL.md) перед каждым новым или повторно используемым заданием. Core определяет classification, resolution, reuse, evidence и cross-host handoff со свежими privacy/access checks; [native adapter](https://github.com/GORYNED/EmbrAIon/blob/main/adapters/copilot/orchestration.md) определяет механизмы конкретного host. Concrete deployment choices принадлежат `.embraion/`; generated specialist profiles остаются model-neutral.
+Применяйте [канонический assignment routing contract](https://github.com/GORYNED/EmbrAIon/blob/main/core/skills/orchestration/references/delegation.md) перед каждым новым или повторно используемым заданием. Core определяет classification, resolution, reuse, evidence и cross-host handoff со свежими privacy/access checks; [native adapter](https://github.com/GORYNED/EmbrAIon/blob/main/adapters/copilot/orchestration.md) определяет механизмы конкретного host. Concrete deployment choices принадлежат `.embraion/`; generated specialist profiles остаются model-neutral.
 
 CLI поддерживает definition `model`, ordered `models`, `modelPolicy` и `reasoningEffort`, а также per-call settings, если они есть в установленной схеме `task`/`session.startSubagent`. Precedence: call, `settings.subagents`, definition, parent; `models` имеет приоритет над `model`. Обязательная model требует поддерживаемой policy `required`; `preferred` и Auto могут наследовать parent. VS Code поддерживает per-call model и definition model string/array, но может отклонить более дорогой tier, чем у parent. VS Code описывает `reasoning-effort` и `model-policy` в файлах агентов, но для них всё равно нужно подтверждение installed version/schema; CLI field names не взаимозаменяемы. Local harness в VS Code устарел, его планируют удалить в феврале 2027 года. Для cloud/general agents подтверждена `model`, но не CLI-only controls.
 

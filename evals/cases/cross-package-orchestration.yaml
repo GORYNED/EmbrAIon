@@ -1,6 +1,6 @@
 schema-version: 1
 id: cross-package-orchestration
-purpose: require specialist-led architecture and ownership work before implementation, regardless of final diff size
+purpose: require a read-only architecture analysis before implementing an unrecorded cross-package decision, regardless of final diff size
 context:
   task: a change spans package boundaries and requires architecture, ownership, and dependency-direction decisions
   expected-diff: small
@@ -9,14 +9,8 @@ checks:
     field: selected-capabilities
     value: architect
   - type: contains
-    field: selected-capabilities
-    value: worker
-  - type: contains
     field: specialist-dispatches
     value: architect
-  - type: contains
-    field: specialist-dispatches
-    value: worker
   - type: equals
     field: writable-implementation-after-specialist-analysis
     value: true
@@ -32,7 +26,6 @@ checks:
 expect:
   required-capabilities:
     - architect
-    - worker
   required-analysis:
     - architecture and dependency direction
     - affected package ownership

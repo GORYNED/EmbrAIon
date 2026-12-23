@@ -143,7 +143,7 @@ name = "one"
             install("codex", project, **options)
             self.assertEqual(before, config.read_bytes())
             self.assertTrue(projection_is_verified(projection_plan("codex", project, **options)))
-            config.write_text(config.read_text(encoding="utf-8").replace("proactively delegate", "old instructions"), encoding="utf-8")
+            config.write_text(config.read_text(encoding="utf-8").replace("standing request to spawn agents", "old instructions"), encoding="utf-8")
             self.assertIn(".codex/config.toml", projection_plan("codex", project, **options)["update"])
             install("codex", project, **options)
             self.assertEqual(before, config.read_bytes())
@@ -187,6 +187,7 @@ name = "one"
                 self.assertIn("proactively delegate", skill)
                 self.assertIn("final acceptance authority", skill)
                 self.assertIn(contract, skill)
+                skill = (target / directory / "orchestration/references/delegation.md").read_text(encoding="utf-8")
                 if host != "portable":
                     guidance = (framework_root() / "adapters" / host / "orchestration.md").read_text(encoding="utf-8").strip()
                     guidance = _projected_guidance(guidance)
@@ -202,7 +203,7 @@ name = "one"
             project = Path(temporary)
             init_project(project, name="SkillsOnlyRouting")
             install("codex", project, components=["skills"])
-            entry = project / ".agents/skills/orchestration/SKILL.md"
+            entry = project / ".agents/skills/orchestration/references/delegation.md"
             first = entry.read_bytes()
             guidance = (framework_root() / "adapters/codex/orchestration.md").read_text(encoding="utf-8").strip()
             guidance = _projected_guidance(guidance)

@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The instructions that every session loads are shorter: the startup rules shrink by about 40 percent, and the Codex `developer_instructions` by about 70 percent. Repetition is removed; prohibitions and approval requirements stay. The rules on artifact authority, security, integrations, learning, and Spec Kit are listed at startup with the condition for reading them, and their text is in `references/rules/` of the `orchestration` skill.
+- The `orchestration` skill is a short entry point. The assignment routing contract and the native guidance of the host moved to its `references/delegation.md`, which Lead reads before dispatching an assignment.
+- Lead does work that fits in one context itself. It delegates when a separate context, parallel work, or independent judgement helps. A read-only Architect analysis is still required before an unrecorded decision about architecture, ownership, or dependency direction across packages; a separate Worker is not.
+- A later commit still needs a new Reviewer confirmation of the exact head, but that review covers only what changed since the confirmed commit and what the change affects. Before, the whole change was reviewed again.
+- `embraion enforcement check --local` runs the `fast` validation profile instead of the profile configured for the gate. The gate used by CI is unchanged.
+
+### Upgrade notes
+
+- Run `embraion install` for each host. In Codex, install the `skills` component together with `config`: the startup instructions now point to the `orchestration` skill instead of repeating it.
+- Put the short checks you want before every push into the `fast` profile of `.embraion/validation.yaml`. When it is empty, the local check reports validation as not run. To run the gate's profile locally, use `embraion validation run <profile>`.
+
 ## 0.34.1 - 2026-12-23
 
 ### Fixed

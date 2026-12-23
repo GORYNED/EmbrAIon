@@ -38,7 +38,7 @@
 - Base and diff reviewed:
 - Evidence reviewed (checks run on that head):
 
-Any later change to the content or the commits invalidates this confirmation. Review confirmation does not authorize merging or releasing.
+A later commit needs a new confirmation, which may cover only what changed and what it affects. Review confirmation does not authorize merging or releasing.
 
 ## Checklist
 

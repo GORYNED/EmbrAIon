@@ -447,7 +447,15 @@ class LocalCheckTests(_Repository):
             self._project(project, "protected/**")
             path = project / ".embraion/validation.yaml"
             validation = read_yaml(path)
-            validation["profiles"]["affected"] = [f'"{sys.executable}" -c "raise SystemExit(3)"']
+            failing = [f'"{sys.executable}" -c "raise SystemExit(3)"']
+            # The gate's profile can be slow, so the author's check leaves it to CI.
+            validation["profiles"]["affected"] = failing
+            write_yaml(path, validation)
+            skipped = check_local_changes(project=project)
+            self.assertTrue(skipped["passed"])
+            self.assertEqual("not-run", self._statuses(skipped)["validation"])
+            self.assertIn("'fast'", skipped["checks"][1]["reason"])
+            validation["profiles"]["fast"] = failing
             write_yaml(path, validation)
             record = check_local_changes(project=project)
             self.assertFalse(record["passed"])

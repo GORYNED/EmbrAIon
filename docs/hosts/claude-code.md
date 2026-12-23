@@ -39,7 +39,7 @@ Generated files are projections. Project policy, knowledge, validation, agents, 
 
 ## Routing
 
-Apply the [canonical assignment routing contract](https://github.com/GORYNED/EmbrAIon/blob/main/core/skills/orchestration/SKILL.md) before every new or reused assignment. Core owns classification, resolution, reuse, evidence, and cross-host handoff with fresh privacy/access checks; the [native adapter](https://github.com/GORYNED/EmbrAIon/blob/main/adapters/claude-code/orchestration.md) owns host mechanisms. Concrete deployment choices belong in `.embraion/`; generated specialist profiles remain model-neutral.
+Apply the [canonical assignment routing contract](https://github.com/GORYNED/EmbrAIon/blob/main/core/skills/orchestration/references/delegation.md) before every new or reused assignment. Core owns classification, resolution, reuse, evidence, and cross-host handoff with fresh privacy/access checks; the [native adapter](https://github.com/GORYNED/EmbrAIon/blob/main/adapters/claude-code/orchestration.md) owns host mechanisms. Concrete deployment choices belong in `.embraion/`; generated specialist profiles remain model-neutral.
 
 Inspect the installed `Agent`/`Task` schema: its `model` argument may accept only aliases, not full IDs. The planner puts explicit model and/or effort into a complete scoped definition with the role prompt, description, and tools. Load and select that definition before invoking it. Invocation overrides, environment settings, allowlists, fork inheritance, and effort caps can still change the result; verify effective settings.
 
@@ -53,7 +53,7 @@ The opt-in `embraion dispatch --native-surface` planner supports `claude-agent`;
 
 ## Selective adoption
 
-The `skills` component also owns `.claude/rules/embraion.md`, an unconditional entry point that asks each Thread to load orchestration and applicable `AGENTS.md` files, and `.claude/rules/embraion-core.md`, every Core rule in one unconditional rule file. Installation preserves user-owned `CLAUDE.md` and unrelated skills. Rule loading still depends on the active Claude surface and must be checked there.
+The `skills` component also owns `.claude/rules/embraion.md`, an unconditional entry point that asks each Thread to load orchestration and applicable `AGENTS.md` files, and `.claude/rules/embraion-core.md`, the Core rules that apply to every task. Rules needed only for some tasks are listed there with their condition and stored in `references/rules/` of the `orchestration` skill. Installation preserves user-owned `CLAUDE.md` and unrelated skills. Rule loading still depends on the active Claude surface and must be checked there.
 
 From 0.18.0, Claude profile names use machine IDs such as `reviewer` rather than display titles such as `Reviewer` or `Video/CV`. Long IDs receive a bounded hashed name. Regenerate profiles and use their emitted native names; human titles remain in the instruction heading.
 

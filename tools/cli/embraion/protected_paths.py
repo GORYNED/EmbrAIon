@@ -72,9 +72,9 @@ def protected_paths_section(patterns: list[str]) -> str:
         "change, ask, and wait for the answer. Meanwhile do only the work that does not depend on it.",
         "- An approval covers only the change it names. Never remove an entry from the list or work around a "
         "refused edit to get past the protection.",
-        "- Before reporting work as done, before a push, and when asked to check the changes, run "
-        "`embraion enforcement check --local`. Name every protected file it reports and say whether the owner "
-        "approved that change.",
+        "- Before a push, before reporting work as done, and when asked to check the changes, run "
+        "`embraion enforcement check --local`. It checks protected files and runs the short `fast` profile; the "
+        "full set runs in CI. Name every protected file it reports and say whether the owner approved that change.",
     ])
 
 

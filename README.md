@@ -134,7 +134,7 @@ For engineers, see [Engineering Model Deep Dive](docs/reference/engineering-mode
 
 ## New in 0.26
 
-- Core rules are projected into each host's startup instructions: Claude Code and Copilot rule files and the managed Codex instructions. Whether a surface applies them is checked on that surface; see [Claude Code](docs/hosts/claude-code.md) and [Copilot](docs/hosts/copilot.md).
+- Core rules that apply to every task are projected into each host's startup instructions: Claude Code and Copilot rule files and the managed Codex instructions. The other rules are read when needed. Whether a surface applies them is checked on that surface; see [Claude Code](docs/hosts/claude-code.md) and [Copilot](docs/hosts/copilot.md).
 - [API execution](docs/configuration/execution.md#context-envelopes) builds fail-closed context envelopes from committed files, records each attempt in a local ledger that feeds candidate health, and checks readiness without a provider call.
 - [Code organization](docs/configuration/organization.md#filenames) checks file names and can require a `.meta` for every file under its Unity roots, with orphan detection.
 - [Security scan](docs/security.md#scan-findings) finds provider-prefixed tokens and home-directory paths, and `--all-files` extends the precise checks to source code.
@@ -163,4 +163,4 @@ Source code and documentation are licensed under the [MIT License](LICENSE) exce
 
 ---
 
-<sub>Last updated: 2026-12-22 22:17 UTC</sub>
+<sub>Last updated: 2026-12-23 16:01 UTC</sub>

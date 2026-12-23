@@ -59,7 +59,7 @@ project knowledge / policy / optional routing
 implementation
 ```
 
-Reasoning и изменения по-прежнему выполняет AI host. В Codex проекция `config` помещает Lead guidance в корневой `developer_instructions`, поэтому достаточно обычного запроса без названий ролей. Lead выполняет тривиальную работу напрямую; для более крупных задач он сам выбирает только полезные роли: Analyst для requirements, Architect для boundaries, Researcher для неизвестных фактов, Worker для bounded implementation, Validator для проверок, Reviewer для независимого review, Steward для compatibility и persistence.
+Reasoning и изменения по-прежнему выполняет AI host. В Codex проекция `config` помещает короткую точку входа Lead в корневой `developer_instructions`, поэтому достаточно обычного запроса без названий ролей. Работу, которая помещается в один контекст, Lead делает сам; для остальной выбирает только полезные роли: Analyst для requirements, Architect для boundaries, Researcher для неизвестных фактов, Worker для bounded implementation, Validator для проверок, Reviewer для независимого review, Steward для compatibility и persistence.
 
 Каждое делегированное задание ограничено scope, ownership, acceptance criteria и ожидаемыми evidence. Lead может распараллеливать read-only discovery и независимые изменения; общие файлы, shared contracts и зависимости требуют последовательной работы или явной isolation. Перед native spawn Lead классифицирует каждое задание и разрешает его routing, затем объединяет результаты и сохраняет окончательное право приёмки. Пустой project `agents: []` сохраняет Core roles.
 

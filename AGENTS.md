@@ -14,7 +14,7 @@ EmbrAIon is the upstream source of truth for reusable AI-First engineering behav
 ## Capability loading
 
 - `core/catalog.yaml` is the canonical discovery index.
-- Prefer conditional capability loading over injecting the entire Core into every task. Core rules are the exception: they are short, apply to every task, and are projected into each host's startup instructions.
+- Prefer conditional capability loading over injecting the entire Core into every task. Only the Core rules that apply to every task are projected into each host's startup instructions; keep them short. [`core/rules/README.md`](core/rules/README.md) lists the rules that are read on demand and their conditions.
 - Every catalog path must resolve to exactly one canonical capability.
 - Skills use one directory per skill with `SKILL.md` as the entry point.
 
@@ -134,8 +134,9 @@ Spec Kit is a recommended external capability for substantial specification-driv
 
 ## When a change is done
 
-- All local checks pass: `embraion validation run full` (repository validation, unit and integration tests, security scan,
-  private names, generated host files and recorded evals; `fast` runs only the validation and the unit tests).
+- The short local checks pass: `embraion enforcement check --local` (protected files, repository validation and private names)
+  and the tests of the changed behavior. The full unit and integration suites and the security scan run in CI.
+  Run `embraion validation run full` locally when CI cannot, or when the change affects a recorded eval.
 - The changed part was really used, not only tested with fakes: install this checkout, point `EMBRAION_HOME` at it
   ([version resolution](docs/reference/runtime-version-resolution.md)) and use the changed command in an empty project folder, as a user would.
   A change to host files needs a new session of that host.

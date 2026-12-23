@@ -25,17 +25,6 @@ LATER_CATALOG_ENTRIES = ("handling-review-findings", "authorization", "owner-int
 # Wording edits made to packaged files after the package was applied, as
 # (current, package-era) pairs. The replay restores the package-era text.
 LATER_FILE_EDITS = {
-    "core/skills/orchestration/SKILL.md": (
-        ("task, invoke\n`embraion worktree prepare --task-id <stable-task-id>`. Respect",
-         "task, load the worktree workflow and\ninvoke `embraion worktree prepare --task-id <stable-task-id>`. Respect"),
-        ("No hosted bot review or cross-host external review is required by default.",
-         "No Copilot Review or cross-host external review is required by default."),
-        ("For an assignment that may make an architecture-level decision (dependency direction, ownership, "
-         "a persisted format or stable identifier, a platform or build strategy, a foundational dependency, "
-         "or a new or removed package), load the architecture-decision skill during planning so the record, "
-         "or a stated waiver, is part of the implementation scope and the project's configured decisions "
-         "check is among the required checks.\n\n", ""),
-    ),
     "core/skills/planning/SKILL.md": (
         ("5. Decide whether the task makes an architecture-level decision: dependency direction, ownership, "
          "a persisted format or stable identifier, a platform or build strategy, a foundational dependency, "
@@ -51,13 +40,18 @@ LATER_FILE_EDITS = {
         (" A failed migration must leave the source data intact and recoverable: keep the original until the "
          "new form is verified.", ""),
     ),
-    "core/skills/review/SKILL.md": (
-        ("especially architecture, decisions, source authority,", "especially architecture, source authority,"),
-        ("For a change that makes an architecture-level decision, check that the decision is recorded in the "
-         "project's decisions folder, or that its waiver states a reason you accept, that any record it "
-         "supersedes is linked both ways, and that no accepted record's decision text was rewritten; use "
-         "architecture-decision. ", ""),
+    "core/skills/verification/SKILL.md": (
+        ("reviewed the candidate and explicitly confirmed the final PR source HEAD SHA, reviewed base/diff, and "
+         "current evidence. A later commit needs a new confirmation, which may cover only what changed and what it "
+         "affects.",
+         "reviewed the cumulative candidate and explicitly confirmed the final PR source HEAD SHA, reviewed "
+         "base/diff, and current evidence. Any later candidate content or commit change invalidates confirmation."),
     ),
+}
+# Packaged files that were rewritten later. The fixtures hold their package-era text.
+LATER_REWRITES = {
+    "core/skills/orchestration/SKILL.md": "orchestration.md",
+    "core/skills/review/SKILL.md": "review.md",
 }
 
 
@@ -69,6 +63,9 @@ def restore_package_era_catalog(path: Path) -> None:
 
 
 def restore_package_era_files(root: Path) -> None:
+    for name, fixture in LATER_REWRITES.items():
+        original = (ROOT / "tests/fixtures/core-skill-package" / fixture).read_text(encoding="utf-8")
+        (root / name).write_bytes(original.encode("utf-8"))
     for name, edits in LATER_FILE_EDITS.items():
         path = root / name
         text = path.read_text(encoding="utf-8")

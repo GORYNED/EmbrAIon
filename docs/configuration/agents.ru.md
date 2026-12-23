@@ -6,7 +6,7 @@ Core уже предоставляет переиспользуемые roles: L
 
 Пустой `agents: []` не добавляет project specialists, но не отключает Core roles или Lead orchestration. Пользователь может просить обычный инженерный результат без названий ролей и отдельной просьбы о delegation.
 
-Lead выбирает минимальный полезный набор ролей по назначению: Analyst уточняет requirements, Architect решает architecture и boundaries, Researcher проверяет неизвестные факты, Worker выполняет bounded implementation, Validator собирает свежие проверки, Reviewer независимо оценивает существенную реализацию, Steward отвечает за compatibility и persistence. Lead выполняет тривиальную работу напрямую и сам делегирует задания, когда специалисты улучшают качество, ownership, evidence или safe parallelism.
+Lead выбирает минимальный полезный набор ролей по назначению: Analyst уточняет requirements, Architect решает architecture и boundaries, Researcher проверяет неизвестные факты, Worker выполняет bounded implementation, Validator собирает свежие проверки, Reviewer независимо оценивает существенную реализацию, Steward отвечает за compatibility и persistence. Работу, которая помещается в один контекст, Lead делает сам и делегирует, когда отдельный контекст, параллельная работа или независимая оценка заметно улучшают результат.
 
 Задание содержит bounded intent, owned paths или read-only scope, contracts, dependencies, acceptance criteria и ожидаемые evidence. Read-only discovery и независимые изменения можно выполнять параллельно; общие файлы, shared contracts и зависимая работа требуют последовательности или явной isolation. Существенная реализация получает независимый read-only review, когда Core или более строгая project policy этого требует. Lead объединяет результаты, разрешает findings, обновляет evidence после fixes и сохраняет окончательное право приёмки. Канонические responsibilities находятся в [Core Lead role](https://github.com/GORYNED/EmbrAIon/blob/main/core/agents/lead.yaml).
 
@@ -64,7 +64,7 @@ Claude Code    .claude/agents/<id>.md
 
 `embraion sync` без consuming project остаётся Core-only и не придумывает project specialists.
 
-В Codex component `config` также проецирует Lead orchestration в корневой `developer_instructions`, а `agents` предоставляет specialist files. Generated Codex role files не содержат model/effort, чтобы native spawn применял resolved assignment choice. Host-default задания используют Codex defaults или inheritance. Trust, permissions, инструкции более высокого приоритета и host capabilities определяют исполнение guidance; static files не гарантируют delegation и не заменяют исполняемые evidence gates. Merge ownership и host limits описаны в [Codex](../hosts/codex.md).
+В Codex component `config` также проецирует короткую точку входа Lead в корневой `developer_instructions`, она указывает на skill `orchestration`, а `agents` предоставляет specialist files. Generated Codex role files не содержат model/effort, чтобы native spawn применял resolved assignment choice. Host-default задания используют Codex defaults или inheritance. Trust, permissions, инструкции более высокого приоритета и host capabilities определяют исполнение guidance; static files не гарантируют delegation и не заменяют исполняемые evidence gates. Merge ownership и host limits описаны в [Codex](../hosts/codex.md).
 
 Codex, Copilot, Claude Code и Portable projections также содержат canonical `orchestration` skill с generated Core Lead contract. Общий guidance передаётся через native skill surfaces; загрузку skill выбирает каждый host.
 

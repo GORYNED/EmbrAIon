@@ -39,7 +39,7 @@ Generated files — projections. Project policy, knowledge, validation, agents �
 
 ## Routing
 
-Применяйте [канонический assignment routing contract](https://github.com/GORYNED/EmbrAIon/blob/main/core/skills/orchestration/SKILL.md) перед каждым новым или повторно используемым заданием. Core определяет classification, resolution, reuse, evidence и cross-host handoff со свежими privacy/access checks; [native adapter](https://github.com/GORYNED/EmbrAIon/blob/main/adapters/claude-code/orchestration.md) определяет механизмы конкретного host. Concrete deployment choices принадлежат `.embraion/`; generated specialist profiles остаются model-neutral.
+Применяйте [канонический assignment routing contract](https://github.com/GORYNED/EmbrAIon/blob/main/core/skills/orchestration/references/delegation.md) перед каждым новым или повторно используемым заданием. Core определяет classification, resolution, reuse, evidence и cross-host handoff со свежими privacy/access checks; [native adapter](https://github.com/GORYNED/EmbrAIon/blob/main/adapters/claude-code/orchestration.md) определяет механизмы конкретного host. Concrete deployment choices принадлежат `.embraion/`; generated specialist profiles остаются model-neutral.
 
 Проверьте схему установленного `Agent`/`Task`: его аргумент `model` может принимать только короткие имена, а не полные ID. Планировщик помещает явно выбранные model и/или effort в полное временное описание агента вместе с инструкциями роли и разрешёнными инструментами. Это описание нужно загрузить и выбрать перед запуском. Настройки среды, разрешённые модели, наследование при fork и ограничения effort могут изменить результат — проверяйте фактические настройки.
 
@@ -53,7 +53,7 @@ Opt-in planner `embraion dispatch --native-surface` поддерживает `cl
 
 ## Selective adoption
 
-Компонент `skills` также управляет `.claude/rules/embraion.md`. Это правило без ограничения по путям: оно просит каждый Thread прочитать orchestration и применимые `AGENTS.md`. Рядом лежит `.claude/rules/embraion-core.md`: все правила Core в одном безусловном файле. Установка сохраняет пользовательский `CLAUDE.md` и чужие skills. Загрузка правила зависит от конкретного режима Claude — её нужно проверить в самом приложении.
+Компонент `skills` также управляет `.claude/rules/embraion.md`. Это правило без ограничения по путям: оно просит каждый Thread прочитать orchestration и применимые `AGENTS.md`. Рядом лежит `.claude/rules/embraion-core.md`: правила Core, которые действуют в каждой задаче. Правила, нужные только в некоторых задачах, перечислены там с условием, а их текст лежит в `references/rules/` skill `orchestration`. Установка сохраняет пользовательский `CLAUDE.md` и чужие skills. Загрузка правила зависит от конкретного режима Claude — её нужно проверить в самом приложении.
 
 Начиная с 0.18.0 имена профилей Claude используют машинные ID, например `reviewer`, вместо названий вроде `Reviewer` или `Video/CV`. Длинные ID получают сокращённое имя с хешем. Пересоздайте профили и используйте полученные имена; заголовки инструкций сохраняют удобные для чтения названия.
 

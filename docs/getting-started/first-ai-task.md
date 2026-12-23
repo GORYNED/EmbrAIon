@@ -59,7 +59,7 @@ project knowledge / policy / optional routing
 implementation
 ```
 
-The AI host still performs the reasoning and edits. In Codex, the `config` projection places Lead guidance in root `developer_instructions`, so you can use ordinary language without naming roles. Lead handles trivial work directly; for larger work it proactively selects only roles that add value: Analyst for requirements, Architect for boundaries, Researcher for uncertain facts, Worker for bounded implementation, Validator for checks, Reviewer for independent review, and Steward for compatibility and persistence.
+The AI host still performs the reasoning and edits. In Codex, the `config` projection places a short Lead entry point in root `developer_instructions`, so you can use ordinary language without naming roles. Lead does work that fits in one context itself; otherwise it selects only roles that add value: Analyst for requirements, Architect for boundaries, Researcher for uncertain facts, Worker for bounded implementation, Validator for checks, Reviewer for independent review, and Steward for compatibility and persistence.
 
 Each delegated assignment has bounded scope, ownership, acceptance criteria, and expected evidence. Lead may parallelize read-only discovery and independent writes; overlapping files, shared contracts, and dependencies require serialization or explicit isolation. Lead classifies and resolves routing for each assignment before native spawn, integrates specialist results, and retains final acceptance authority. Empty project `agents: []` preserves Core roles.
 
