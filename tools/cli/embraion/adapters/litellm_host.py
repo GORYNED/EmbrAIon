@@ -91,6 +91,8 @@ class _Handler(BaseHTTPRequestHandler):
             import litellm  # Optional dependency, loaded only by the selected child.
 
             litellm.num_retries = 0
+            called_providers: list[object] = []
+            litellm.input_callback = [lambda call: called_providers.append(call.get("custom_llm_provider"))]
             response = litellm.responses(
                 model=os.environ["EMBRAION_UPSTREAM_MODEL"], input=input_value,
                 metadata={"correlationId": data["correlationId"], "workItemId": data["workItemId"]},
@@ -101,6 +103,9 @@ class _Handler(BaseHTTPRequestHandler):
             hidden = getattr(response, "_hidden_params", {}) or {}
             attempted = os.environ["EMBRAION_UPSTREAM_MODEL"].split("/", 1)[0]
             reported = hidden.get("custom_llm_provider")
+            if reported is None and len(called_providers) == 1:
+                # LiteLLM leaves the field empty for Anthropic models; it named the provider when it made the call.
+                reported = called_providers[0]
             if not isinstance(reported, str) or reported != attempted:
                 raise ValueError("provider identity")
             result = {"status": "completed", "correlationId": data["correlationId"],
