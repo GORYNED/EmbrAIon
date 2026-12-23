@@ -7,8 +7,8 @@ description: Handle ordinary-language engineering requests as Lead, choosing pro
 
 Apply the canonical Lead role (`core/agents/lead.yaml`) to the user's engineering request. Load only relevant catalog capabilities and configured project contracts. Use the planning, implementation, validation, review, and verification skills when the assignment warrants their procedures.
 
-Before the first writable action of an independent task, load the worktree workflow and
-invoke `embraion worktree prepare --task-id <stable-task-id>`. Respect project opt-in,
+Before the first writable action of an independent task, invoke
+`embraion worktree prepare --task-id <stable-task-id>`. Respect project opt-in,
 current-repository boundaries, and preservation reports. Continued chats, subtasks,
 review and plan/read-only work do not trigger destructive housekeeping.
 
@@ -98,9 +98,9 @@ CLI native preparation translates project `options.modelPolicy` only as `require
 Identify the surface and inspect its installed schema; Copilot CLI, VS Code, and cloud agents have different controls.
 
 - **CLI:** custom-agent definitions support `model`, ordered `models`, `modelPolicy`, and `reasoningEffort`; `models` takes precedence over `model`. Verified `task` or `session.startSubagent` schemas may expose per-call model/effort settings. Precedence is call overrides, `settings.subagents`, agent definition, then parent. Use `modelPolicy: required` when supported for a mandatory model; `preferred` permits inheritance when the selection is incompatible. Auto mode can force parent inheritance, so verify its behavior before dispatch.
-- **VS Code:** subagent invocation can select a model; custom-agent definitions accept a model string or ordered array. A higher-cost model tier than the parent may be refused. Development-source customization documents `reasoning-effort`, but support must be proven by the installed version/schema; do not assume the CLI's `reasoningEffort` field works here. Without that proof an explicit effort is a capability limitation.
+- **VS Code:** subagent invocation can select a model; custom-agent definitions accept a model string or ordered array. A higher-cost model tier than the parent may be refused. The custom agent file reference documents `reasoning-effort` and `model-policy` (`preferred` or `required`), but support must be proven by the installed version/schema; do not assume the CLI's `reasoningEffort` and `modelPolicy` spellings work here. VS Code's Local harness, which provides `runSubagent`, is deprecated and planned for removal in February 2027. Without that proof an explicit effort is a capability limitation.
 - **Cloud/general custom agents:** the published configuration supports `model`; CLI-only effort, policy, and ordered-model fields are not established for this surface. Unknown controls require capability proof or a supported handoff.
 
 Prepare assignment-specific definition/settings overrides when the verified surface requires them; do not persist a route choice into a reusable static role profile. Confirm precedence and the effective choice: mandatory route settings cannot silently inherit, substitute another candidate, or be capped. An ordered native model list is usable only when it agrees with the resolved project selection/fallback policy. Scope settings to the assignment instead of changing unrelated session or project defaults.
 
-Checked 2026-09-29 against official [CLI reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference), [VS Code subagents](https://code.visualstudio.com/docs/agents/run/subagents), [VS Code development customization source](https://github.com/microsoft/vscode/blob/main/extensions/copilot/assets/prompts/skills/agent-customization/references/agents.md), and [custom-agent configuration](https://docs.github.com/en/copilot/reference/custom-agents-configuration). Runtime schema and effective-setting evidence qualify these capabilities.
+Checked 2026-12-23 against official [CLI reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference), [VS Code subagents](https://code.visualstudio.com/docs/agents/run/subagents), [VS Code custom agent file reference](https://code.visualstudio.com/docs/agents/reference/custom-agent-file-reference), and [custom-agent configuration](https://docs.github.com/en/copilot/reference/custom-agents-configuration). Runtime schema and effective-setting evidence qualify these capabilities.

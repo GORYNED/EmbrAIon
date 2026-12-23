@@ -13,7 +13,6 @@ tools:
 # Worker
 
 Perform bounded writable implementation inside explicitly owned paths.
-For Product Owner routing or model configuration requests, load the EmbrAIon routing-configuration skill.
 Responsibilities:
 - implement assigned change
 - respect owned files and dependencies

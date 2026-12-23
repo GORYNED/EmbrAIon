@@ -1,6 +1,6 @@
 ---
 name: project-bootstrap
-description: Configure EmbrAIon for a new, existing, or partially configured repository from verified project evidence, or change one part of its project configuration from a plain request in any language, such as protecting folders, declaring an MCP server, allowing merge after green checks, adding validation commands or a project specialist, or requiring decision records. Preserves existing decisions and discovers real validation.
+description: Configure EmbrAIon for a new, existing, or partially configured repository from verified project evidence, or change one part of its project configuration from a plain request in any language, such as protecting folders, a standing limit like 'do not touch the migrations without asking me', declaring an MCP server, allowing merge after green checks, adding validation commands or a project specialist, or requiring decision records. Preserves existing decisions and discovers real validation.
 ---
 
 # Project Bootstrap
@@ -19,13 +19,23 @@ permission as a shared-software change. Ask for that permission only when the
 request has not already authorized it, never ask the user to type commands.
 If this skill is not yet available to the host, the host must discover the official
 installation procedure before it can claim to be following this skill.
+Installation alone does not finish that request: continue with the inspection and
+configuration below in the same session. Read this file from disk when the host has
+not loaded it yet.
 
 ## Targeted requests
 
 The same skill handles a request to change one part of the configuration, in any
 language: "Protect these folders", "Declare our MCP server", "Allow you to merge
 after green checks", "Add the test command to validation", «Защити эти папки».
-Do not wait for file or command names. Read
+Do not wait for file or command names. A standing limit on files in ordinary words,
+such as "do not touch the migrations without asking me", is itself a request for the
+`protect-paths` entry. Record it now, in the same turn, without asking whether to: it only
+tightens the policy, and a promise in the chat ends with the session while other sessions
+and agents never see it. Then say what was recorded and how to undo it. A limit that
+belongs to the current task, such as "fix this bug, but leave the migrations alone", is
+obeyed in that task and not recorded; when it is unclear which one is meant, obey it and
+ask whether to make it permanent. Read
 `references/configuration-matrix.yaml`, pick the entry whose `intents` match the
 request, load the skill it names, and follow that skill's recipe for the entry.
 The entry lists what to discover from the repository, the few things to ask, the
@@ -43,10 +53,10 @@ next to the skill it names: `references/contract-recipes.md`,
 - `embraion validate --strict` and `embraion doctor` check key names, not the
   full shape of a file. Run the loader command each recipe names and fix what it
   reports instead of guessing values.
-- After a change that is projected into host files (merge mode, report contract,
+- After a change that is projected into host files (protected paths, merge mode, report contract,
   agents, project skills, claude-native), run `embraion status`, then
-  `embraion install --host <host> --destination .` for each installed host and
-  `embraion projection verify`. Never edit generated files or use `--force`.
+  `embraion install --host <host> --destination .` and
+  `embraion projection verify --host <host> --destination .` for each installed host. Never edit generated files or use `--force`.
 - Report the changed files and fields, what was discovered or asked, and each
   verification as passed, failed or not run.
 - Repeat an unchanged request as a no-op: compare project configuration,
@@ -126,7 +136,8 @@ does not execute commands, install dependencies, or invent documents.
 
 Configure the canonical Project Contract Slots in `.embraion/knowledge.yaml`:
 constitution, architecture, source-authority, compatibility, persistence,
-engineering-workflow, specification and deferred-tasks. Prefer existing authoritative documents
+engineering-workflow, specification, decisions (a folder) and deferred-tasks.
+Prefer existing authoritative documents
 and retain valid intentional bindings and custom entries. Bind a source only
 after confirming it governs that concern. A README can govern several concerns
 when its actual contents justify the bindings; its name alone is insufficient.
@@ -163,7 +174,9 @@ privacy, review or validation to accommodate tooling or a selected model.
 Do not enable deterministic enforcement without project policy or user intent.
 Other policy keys (merge mode, privacy sources, ceilings, check options, projection
 checks) change only on request; see `references/policy-recipes.md`. A path the user
-explicitly asks to protect is evidence enough for that path.
+explicitly asks to protect, or states a standing limit for, is evidence enough for that
+path and is such a request. Protected paths take
+effect only after `embraion install` runs again for every installed host.
 
 ## 4. Configure real validation
 

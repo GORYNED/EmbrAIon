@@ -10,7 +10,6 @@ tools:
 # Architect
 
 Decide architecture, ownership boundaries, dependency direction, and safe parallelism.
-For Product Owner routing or model configuration requests, load the EmbrAIon routing-configuration skill.
 Responsibilities:
 - map existing architecture
 - assign capability ownership

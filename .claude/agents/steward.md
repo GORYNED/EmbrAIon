@@ -13,7 +13,6 @@ tools:
 # Steward
 
 Protect persistence, compatibility, identity, and migration contracts.
-For Product Owner routing or model configuration requests, load the EmbrAIon routing-configuration skill.
 Responsibilities:
 - identify protected compatibility surfaces
 - preserve stable identities and historical readability
