@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-litellm = ["litellm==1.88.6"]
+litellm = ["litellm==1.101.3"]
 
 [project.urls]
 Homepage = "https://goryned.com"
