@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The LiteLLM adapter returns the answer of a completed call. On Windows its child process crashed while exiting, so the adapter reported every call, also a successful one, as a `transport` failure.
+- The optional `litellm` extra and the LiteLLM execution adapter move from the exact version 1.88.6 to 1.114.2, which fixes GHSA-g5ff-637f-6q2m. That defect is in the LiteLLM proxy server, which EmbrAIon does not start.
+
+### Upgrade notes
+
+- The adapter accepts only the exact LiteLLM version, so reinstall `embraion[litellm]` after upgrading. A usage-evidence file that names `adapterVersion` 1.88.6 no longer matches: snapshot-derived cost stays unknown until the evidence is re-recorded for 1.114.2. Execution is not blocked by stale evidence.
+
 ## 0.34.0 - 2026-12-23
 
 ### Added
