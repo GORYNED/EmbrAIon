@@ -37,6 +37,20 @@ class PushTests(unittest.TestCase):
                 self.assertEqual([(other, ["HEAD"])], hook.pushes(command, here), command)
             self.assertEqual([(here, ["a", "b"])], hook.pushes("git push -u origin a +b:c", here))
 
+    def test_a_windows_path_without_quotes_is_read_as_the_shell_reads_it(self):
+        here = Path("start")
+        for command in (r"git -C D:\work\x push", r"cd D:\work\x; git push", r"Set-Location D:\work\x; git push",
+                        r"set-location -LiteralPath 'D:\work\x'; git push", r"sl D:\work\x; git push"):
+            self.assertEqual([(here / r"D:\work\x", ["HEAD"])], hook.pushes(command, here, powershell=True), command)
+        self.assertEqual([(here / "D:workx", ["HEAD"])], hook.pushes(r"git -C D:\work\x push", here), "Bash removes the backslashes")
+
+    def test_a_push_of_many_refs_checks_all_of_them(self):
+        here = Path("start")
+        for command, refs in (("git push --all", ["--branches"]), ("git push origin --branches", ["--branches"]), ("git push --mirror", ["--all"]),
+                              ("git push --tags", ["HEAD", "--tags"]), ("git push origin a --tags", ["a", "--tags"]),
+                              ("git push origin 'refs/heads/*'", ["--branches"])):
+            self.assertEqual([(here, refs)], hook.pushes(command, here), command)
+
     def test_other_commands_are_not_a_push(self):
         for command in ("git status", "git stash push", 'git commit -m "git push"', "echo git push", "git log --grep push", ""):
             self.assertEqual([], hook.pushes(command, REPOSITORY), command)
@@ -91,6 +105,22 @@ class PushedCommitsTests(unittest.TestCase):
         self.git("checkout", "-q", "main")
         self.assertEqual(0, self.push()[0])
         self.assertEqual(2, self.push("git push origin other")[0])
+
+    def test_every_branch_and_tag_that_is_pushed_is_checked(self):
+        self.git("checkout", "-q", "-b", "other")
+        self.commit("a.txt", self.PRIVATE)
+        self.git("checkout", "-q", "main")
+        self.assertEqual(0, self.push()[0])
+        self.assertEqual(2, self.push("git push --all")[0])
+        self.assertEqual(0, self.push("git push --tags")[0])
+        self.git("tag", "x", "other")
+        self.assertEqual(2, self.push("git push --tags")[0])
+
+    def test_a_folder_that_cannot_be_found_stops_the_push(self):
+        for command in ("git -C missing push", 'cd "$FOLDER" && git push'):
+            code, reason = self.push(command)
+            self.assertEqual(2, code, command)
+            self.assertIn("folder", reason)
 
     def test_another_repository_is_left_alone(self):
         (self.repo / "tools" / "check_privacy.py").unlink()

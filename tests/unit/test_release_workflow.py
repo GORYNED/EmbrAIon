@@ -65,8 +65,9 @@ class SelfHostUpgradeWorkflowTests(unittest.TestCase):
         self.assertNotIn("git push origin main", run)
         self.assertIn("gh pr create", run)
         self.assertNotIn("gh pr merge", run)
-        self.assertIn("gh workflow run ci.yml", run)
-        self.assertIn("workflow_dispatch", _triggers(_workflow("ci.yml")))
+        for workflow in ("ci.yml", "privacy.yml"):  # both are required checks; the resumed branch needs them too
+            self.assertEqual(2, run.count(f"gh workflow run {workflow}"), workflow)
+            self.assertIn("workflow_dispatch", _triggers(_workflow(workflow)))
 
     def test_docs_deploy_only_from_a_push_to_main(self) -> None:
         workflow = _workflow("docs.yml")

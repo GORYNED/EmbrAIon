@@ -505,6 +505,7 @@ jobs:
             fi
             gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" --title "$TITLE" --body "$BODY"
             gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+            gh workflow run privacy.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
             exit 0
           fi
 
@@ -524,6 +525,7 @@ jobs:
 
           # Pull requests opened with the workflow token do not trigger pull_request workflows.
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+          gh workflow run privacy.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
 
   pypi-publish:
     name: Publish to PyPI

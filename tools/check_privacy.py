@@ -50,6 +50,8 @@ PLACEHOLDER_USERS = {"dev", "user", "users", "you", "me", "name", "username", "e
                      "all", "shared", "<user>", "<name>", "%username%", "$user", "your-name", "yourname", "someone", "jdoe", "ci", "agent",
                      "builder", "tester", "test", "admin", "host", "home", "owner"}
 SAFE_EMAIL_DOMAINS = {"example.com", "example.org", "example.net", "users.noreply.github.com", "anthropic.com", "localhost"}
+#: Dependabot signs its commits with this address; without it none of its pull requests could be merged.
+SAFE_EMAILS = {"support@github.com"}  # privacy: ok
 #: Addresses that are made up on purpose: the documentation ranges and `10.0.x.x` (what tests and examples use).
 DOCUMENTATION_NETWORKS = [ipaddress.ip_network(n) for n in ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24", "10.0.0.0/16")]
 PRIVATE_NETWORKS = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "169.254.0.0/16")]  # privacy: ok
@@ -116,8 +118,8 @@ def check_text(text: str, where: str, hashes: set[str], terms: Sequence[str]) ->
                 found.append(Finding(where, "user-folder", "a real-looking user folder name in a path"))
     for match in _EMAIL.finditer(text):
         domain = match.group(1).lower()
-        local = text[match.start():match.end()].split("@", 1)[0].lower()
-        if local == "git" or domain in SAFE_EMAIL_DOMAINS or domain.endswith((".example", ".invalid", ".test")):
+        address = match.group(0).lower()
+        if address.startswith("git@") or address in SAFE_EMAILS or domain in SAFE_EMAIL_DOMAINS or domain.endswith((".example", ".invalid", ".test")):
             continue  # `git@github.com:owner/repo.git` is a remote, not a person
         found.append(Finding(where, "email", "an e-mail address"))
     for match in _IPV4.finditer(text):

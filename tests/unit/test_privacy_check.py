@@ -34,6 +34,11 @@ class PatternTests(unittest.TestCase):
         for text in ("git@github.com:owner/repo.git", "a@example.com", "noreply@anthropic.com", "123+name@users.noreply.github.com"):
             self.assertEqual([], rules(text), text)
 
+    def test_the_signature_of_dependabot_is_allowed_but_not_its_whole_domain(self):
+        self.assertEqual([], rules("Bumps x from 1.0 to 1.1.\n\nSigned-off-by: dependabot[bot] <support@github.com>"))
+        for text in ("someone@github.com", "it-support@github.com", "support@github.com.example-company.org"):  # privacy: ok
+            self.assertEqual(["email"], rules(text), text)
+
     def test_a_private_network_address_is_found_but_made_up_ranges_are_not(self):
         for text in ("ssh dev@192.168.1.20", "http://100.101.102.103:80", "172.20.0.4", "10.20.30.40"):  # privacy: ok
             self.assertEqual(["private-address"], rules(text), text)
