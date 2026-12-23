@@ -8,7 +8,7 @@ The `skills` component includes the canonical [orchestration skill](../../core/s
 
 Config merge uses `tomlkit` to preserve user TOML and updates only the named orchestration subsection inside the parsed root `developer_instructions` string, between `# >>> EmbrAIon managed: orchestration` and `# <<< EmbrAIon managed: orchestration`. User instruction text outside the subsection is preserved. The existing `[agents]` comment markers manage `enabled = true` and `max_concurrent_threads_per_session = 3`; unrelated options, comments, tables, and user `default_subagent_model` / `default_subagent_reasoning_effort` remain intact. Invalid TOML or malformed, duplicate, or ambiguous markers fail closed even with `--force`. Whole-file replacement remains an explicit alternative.
 
-Core agent access is projected through Codex-native `sandbox_mode`: `read-only` remains read-only and `workspace-write` remains workspace-write. Codex or organization policy may further restrict access but EmbrAIon does not widen it.
+Core agent access is projected as Codex-native `sandbox_mode`, but it does not restrict a spawned agent: Codex applies the parent session's sandbox and approval settings to every child, so a `read-only` role started from a writable session can write. The role's instructions still forbid it. Run the assignment from a read-only session when the boundary must be enforced.
 
 EmbrAIon does not maintain a Codex model catalog. When a project does not define a routing override, Codex keeps ownership of its default/automatic model selection. When a project does define an override, EmbrAIon treats the model selector, effort, and optional host settings as opaque Codex-owned values.
 
@@ -18,4 +18,4 @@ Canonical role, complexity, access, privacy, validation, and review policy remai
 
 The opt-in `embraion dispatch --native-surface` planner supports `codex-native` for this adapter and accepts `--task-class` for configured assignment routing. Its `native-plan` contains `status`, `arguments`, `definition-overrides`, `requirements`, `limitations`, and `executed: false`. A `prepared` result is static translation; `handoff-required` needs a supported native loading/session step, and `capability-limitation` prevents invocation until resolved. None proves native execution. Unsupported native options block planning until their application is established.
 
-<sub>Last updated: 2026-09-29 01:14 UTC</sub>
+<sub>Last updated: 2026-12-23 00:00 UTC</sub>

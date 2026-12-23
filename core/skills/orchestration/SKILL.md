@@ -7,8 +7,8 @@ description: Handle ordinary-language engineering requests as Lead, choosing pro
 
 Apply the canonical Lead role (`core/agents/lead.yaml`) to the user's engineering request. Load only relevant catalog capabilities and configured project contracts. Use the planning, implementation, validation, review, and verification skills when the assignment warrants their procedures.
 
-Before the first writable action of an independent task, load the worktree workflow and
-invoke `embraion worktree prepare --task-id <stable-task-id>`. Respect project opt-in,
+Before the first writable action of an independent task, invoke
+`embraion worktree prepare --task-id <stable-task-id>`. Respect project opt-in,
 current-repository boundaries, and preservation reports. Continued chats, subtasks,
 review and plan/read-only work do not trigger destructive housekeeping.
 

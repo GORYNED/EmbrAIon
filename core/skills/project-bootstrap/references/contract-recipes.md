@@ -168,8 +168,8 @@ Fills `project.yaml` `framework.repository`, `framework.version`, `framework.art
   or failed verification blocks the pin change.
 - Run `embraion update` to record the exact release artifact lock. Preserve
   unrelated project values, then run `embraion install --host <host> --destination .`
-  for each installed host, `embraion projection verify`, `embraion doctor`, and
-  `embraion status`. Use a fresh host session to test loading when available.
+  and `embraion projection verify --host <host> --destination .` for each installed host,
+  `embraion doctor`, and `embraion status`. Use a fresh host session to test loading when available.
   After a partial failure, inspect state and retry only the failed idempotent
   step. A repeated unchanged request makes no project or projection changes.
 

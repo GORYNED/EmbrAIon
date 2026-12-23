@@ -71,7 +71,7 @@ Rows marked ● widen access or lower a safety setting: housekeeping that delete
 | `claude-native-agents` | Make the reviewer route available as a native Claude agent | `claude-native.yaml`: bindings, assignments, read-policy |  | `embraion claude-native status` |
 | `project-skill` | Add a project skill for our release process | `.embraion/skills/`: `<name>/SKILL.md` |  | `embraion install --host <installed-host> --destination .`<br>`embraion projection verify --host <installed-host> --destination .` |
 
-`embraion validate --strict` and `embraion doctor` check key names, not the full shape of a file. The commands in the last column load the file and check its full shape, so the agent always runs them. After a change that is copied into host files (protected paths, merge mode, report contract, agents, project skills, native Claude agents), the agent also runs `embraion install --host <host> --destination .` and `embraion projection verify` for each installed host.
+`embraion validate --strict` and `embraion doctor` check key names, not the full shape of a file. The commands in the last column load the file and check its full shape, so the agent always runs them. After a change that is copied into host files (protected paths, merge mode, report contract, agents, project skills, native Claude agents), the agent also runs `embraion install --host <host> --destination .` and `embraion projection verify --host <host> --destination .` for each installed host.
 
 ## Not configured by request
 

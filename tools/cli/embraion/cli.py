@@ -2210,7 +2210,7 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "Codex config ownership mode. 'replace' keeps whole-file projection "
             "semantics; 'merge' manages only EmbrAIon's [agents] keys and "
-            "preserves project-owned Codex settings."
+            "its marked developer_instructions block, and preserves project-owned Codex settings."
         ),
     )
     install_parser.add_argument("--force", action="store_true")

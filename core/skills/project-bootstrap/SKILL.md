@@ -55,8 +55,8 @@ next to the skill it names: `references/contract-recipes.md`,
   reports instead of guessing values.
 - After a change that is projected into host files (protected paths, merge mode, report contract,
   agents, project skills, claude-native), run `embraion status`, then
-  `embraion install --host <host> --destination .` for each installed host and
-  `embraion projection verify`. Never edit generated files or use `--force`.
+  `embraion install --host <host> --destination .` and
+  `embraion projection verify --host <host> --destination .` for each installed host. Never edit generated files or use `--force`.
 - Report the changed files and fields, what was discovered or asked, and each
   verification as passed, failed or not run.
 - Repeat an unchanged request as a no-op: compare project configuration,

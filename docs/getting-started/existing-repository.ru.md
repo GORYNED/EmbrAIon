@@ -51,7 +51,7 @@ embraion projection diff   --host codex   --component config   --config-mode mer
 embraion install   --host codex   --component config   --config-mode merge
 ```
 
-Так project-owned Codex settings сохраняются, а EmbrAIon управляет только необходимыми ключами `[agents]`.
+Так project-owned Codex settings сохраняются, а EmbrAIon управляет только необходимыми ключами `[agents]` и своим отмеченным блоком внутри `developer_instructions`.
 
 ## 4. Разрешайте конфликты осознанно
 

@@ -10,7 +10,7 @@ A host-specific generated or adapted representation of canonical Core content.
 
 ## Route class
 
-A provider-neutral capability tier selected by Core routing and resolved to concrete models by an adapter.
+A provider-neutral description of the work and its risk. It resolves to the execution host's default model unless the project declares an override in `.embraion/`.
 
 ## Protected decision
 

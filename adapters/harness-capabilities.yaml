@@ -13,7 +13,8 @@ delegation-surfaces:
       fork_turns:
         location: arguments
         field: fork_turns
-        schema: {type: string, pattern: '^(none|[1-9][0-9]*)$'}
+        # Codex treats a turn count as the full history, so only 'none' bounds the child.
+        schema: {enum: [none]}
     sources: [https://learn.chatgpt.com/docs/agent-configuration/subagents]
   copilot-cli:
     host: copilot
@@ -35,7 +36,7 @@ delegation-surfaces:
     model: {location: arguments, field: model}
     effort: null
     conditional-effort: {location: definition-overrides, field: reasoning-effort}
-    sources: [https://code.visualstudio.com/docs/agents/run/subagents, https://github.com/microsoft/vscode/blob/main/extensions/copilot/assets/prompts/skills/agent-customization/references/agents.md]
+    sources: [https://code.visualstudio.com/docs/agents/run/subagents, https://code.visualstudio.com/docs/agents/reference/custom-agent-file-reference]
   copilot-cloud:
     host: copilot
     mechanism: unknown delegated runtime

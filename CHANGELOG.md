@@ -13,11 +13,18 @@
 - The Claude Code guidance matches current host behavior: `AGENTS.md` loads by itself when no `CLAUDE.md` applies, and `Agent` can accept a per-call `effort`. Routing and `dispatch` are unchanged.
 - One setup request now covers the whole setup. The README and the getting-started pages describe configuration as the second part of setup, and `embraion install` and `embraion doctor` report the setup as not finished until the project is configured. Before, `doctor` said that everything looked good.
 - A standing limit in ordinary words, such as "do not change this folder without asking me", is recorded as a protected path at once. Before, the agent only promised it in the chat, and the next session did not know.
+- Codex dispatch refuses a turn count in the project option `fork_turns`. Current Codex treats a count such as `"3"` as the full history, so the child received the whole conversation instead of a bounded part.
+- The Codex documentation no longer says that a read-only role stays read-only. Codex gives a spawned agent the parent session's permissions; a boundary that must hold needs a read-only session.
+- Claude Code subagents are no longer told to read the Lead contract, and only Lead is pointed at the `routing-configuration` skill.
+- The setup skill and the update recipe name the required `--host` of `embraion projection verify`, and the orchestration skill no longer refers to a workflow file that is not installed into projects.
+- Statements about Claude Code, Codex, and Copilot match their current documentation. The generated enforcement workflow uses `actions/checkout@v7`, and `regex` releases of 2027 are accepted.
+- CI runs in one workflow, `ci`, which also builds the documentation, covers Python 3.11 to 3.15, and ends with one summary check, `ci passed`. Actions, including those inside the reusable `actions/setup` and `actions/check`, are pinned to commits, and Dependabot proposes updates monthly.
 - The list of Project Contract Slots in the Project Bootstrap skill and the documentation includes `decisions`.
 
 ### Upgrade notes
 
-- A project that already declares `sources.protected` gets the new rules on its next `embraion install`. Claude Code then asks before editing those paths, `.embraion/policy.yaml`, and `.claude/settings.json`; non-interactive runs without a permission handler have such edits refused. Projects without protected paths get the same files as before.
+- A project that already declares `sources.protected` gets the new rules on its next `embraion install`. Claude Code then asks before editing those paths, `.embraion/policy.yaml`, and `.claude/settings.json`; non-interactive runs without a permission handler have such edits refused. Projects without protected paths get no new permission rules or protected-path text.
+- A project route with a Codex `fork_turns` turn count is now blocked by `embraion dispatch`. Set `fork_turns: none` and pass the needed context in the assignment.
 
 ## 0.33.4 - 2026-10-08
 

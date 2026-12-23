@@ -661,7 +661,9 @@ def load_agents(
 
 def _agent_instructions(agent: dict[str, Any]) -> str:
     lines = [agent.get("purpose", "")]
-    lines.append("For Product Owner routing or model configuration requests, load the EmbrAIon routing-configuration skill.")
+    # Owner requests go through Lead, so specialists do not need this pointer.
+    if agent.get("id") == "lead":
+        lines.append("For Product Owner routing or model configuration requests, load the EmbrAIon routing-configuration skill.")
 
     if agent.get("responsibilities"):
         lines.append("Responsibilities:")

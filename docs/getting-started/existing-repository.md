@@ -64,7 +64,7 @@ embraion install \
   --config-mode merge
 ```
 
-This preserves project-owned Codex settings while EmbrAIon manages only its required `[agents]` keys.
+This preserves project-owned Codex settings while EmbrAIon manages only its required `[agents]` keys and its marked block inside `developer_instructions`.
 
 ## 4. Resolve conflicts deliberately
 

@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from embraion.common import framework_root, read_yaml, write_yaml
-from embraion.project import init_project, install, load_agents
+from embraion.project import _agent_instructions, init_project, install, load_agents
 from embraion.runtime import route
 from embraion.validation import find_model_agnostic_violations
 
@@ -204,6 +204,25 @@ class OrchestrationTests(unittest.TestCase):
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, text)
+
+    def test_core_guidance_names_the_host_for_projection_verify(self) -> None:
+        for path in sorted((framework_root() / "core").rglob("*")):
+            if path.suffix not in {".md", ".yaml"}:
+                continue
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if "embraion projection verify" in line:
+                    with self.subTest(path=path.name, line=line.strip()):
+                        self.assertIn("embraion projection verify --host", line)
+
+    def test_only_lead_is_pointed_at_the_routing_configuration_skill(self) -> None:
+        for agent in load_agents(framework_root()):
+            with self.subTest(role=agent["id"]):
+                self.assertEqual(agent["id"] == "lead",
+                                 "routing-configuration skill" in _agent_instructions(agent))
+
+    def test_claude_entry_point_excludes_subagents_from_the_lead_role(self) -> None:
+        text = (framework_root() / "adapters/claude-code/activation.md").read_text(encoding="utf-8")
+        self.assertLess(text.index("started as a subagent"), text.index("orchestration/SKILL.md"))
 
     def test_codex_dispatch_contract_maps_resolved_routes_to_spawn_fields(self) -> None:
         root = framework_root()
