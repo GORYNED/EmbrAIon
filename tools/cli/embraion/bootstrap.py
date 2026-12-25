@@ -47,6 +47,13 @@ _CREDENTIAL_VALUE = re.compile(r"(?i)\b(?:api[_-]?key|secret|token|password|cred
 _ENVIRONMENT_OPTION = re.compile(r"(?i)[-_]env(?:[-_]var(?:iable)?)?$")
 
 
+_COMMAND_DOCUMENTS = ("README.md", "CONTRIBUTING.md", "AGENTS.md")
+# A small allowlist admits literal check commands; anything else stays for the skill to judge.
+_KNOWN_CHECK = re.compile(
+    r"(?:python(?:3)? -m pytest|pytest|python(?:3)? -m unittest(?: discover)?|python(?:3)? -m ruff check|ruff check)"
+    r"(?: [A-Za-z0-9_./=-]+)*")
+
+
 def _credential_bearing(text: str) -> bool:
     # An option such as --api-key-env names an environment variable, not a credential value.
     return (any(_SENSITIVE_OPTION.search(match.group(1)) and not _ENVIRONMENT_OPTION.search(match.group(1))
@@ -134,6 +141,47 @@ def _inventory(root: Path) -> tuple[list[str], list[str]]:
             else:
                 limitations.append(f"Linked file cannot serve as bootstrap evidence: {relative}.")
     return sorted(result), limitations
+
+
+def _documented_commands(path: Path) -> list[str]:
+    """Return the literal check commands shown in a document's fenced or indented code blocks.
+
+    A block that changes folder is skipped: its commands do not run from the project root.
+    """
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError):
+        return []
+    blocks: list[list[str]] = [[]]
+    fence = ""
+    indented = False
+    previous = ""
+    for line in lines:
+        text = line.strip()
+        marker = re.match(r"(`{3,}|~{3,})", text)
+        if fence:
+            if marker and marker[1].startswith(fence) and text == marker[1]:
+                fence = ""
+                blocks.append([])
+            else:
+                blocks[-1].append(text)
+        elif marker:
+            fence = marker[1]
+            blocks.append([])
+        elif line.startswith(("    ", "\t")) and (indented or not previous):
+            indented = True
+            blocks[-1].append(text)
+        elif text:
+            indented = False
+            blocks.append([])
+        previous = text
+    found: list[str] = []
+    for block in blocks:
+        commands = [item.removeprefix("$ ") for item in block]
+        if any(item.startswith("cd ") for item in commands):
+            continue
+        found += [item for item in commands if _KNOWN_CHECK.fullmatch(item)]
+    return list(dict.fromkeys(found))
 
 
 def plan_bootstrap(project: Path) -> dict[str, Any]:
@@ -252,7 +300,7 @@ def plan_bootstrap(project: Path) -> dict[str, Any]:
                     # A small allowlist admits literal, context-free check commands.
                     # Interpolation, shell composition, installs and arbitrary tools
                     # remain evidence for the skill rather than executable guesses.
-                    known = re.fullmatch(r"(?:python(?:3)? -m pytest|pytest|python(?:3)? -m unittest discover|python(?:3)? -m ruff check|ruff check)(?: [A-Za-z0-9_./=-]+)*", command)
+                    known = _KNOWN_CHECK.fullmatch(command)
                     if plain_context and known:
                         record(relative, "command-candidate", command=command, **{"context-review": True, "job": str(job_name), "step": step_index})
                         commands["full"].append(command)
@@ -263,6 +311,21 @@ def plan_bootstrap(project: Path) -> dict[str, Any]:
                     limitations.append(f"CI command in {relative} needs local context review; inspect its source.")
         elif filename in {"Makefile", "Taskfile.yml", "Taskfile.yaml", "justfile", "pyproject.toml", "tox.ini", "setup.cfg"} or filename.endswith((".csproj", ".sln", ".md")):
             record(relative, "workflow-source")
+    documented: list[str] = []
+    for relative in _COMMAND_DOCUMENTS:
+        if relative not in inventory:
+            continue
+        for command in _documented_commands(root / relative):
+            if _credential_bearing(command):
+                limitations.append(f"Credential-bearing command omitted in {relative}; use environment references and review its safety.")
+                continue
+            record(relative, "command-candidate", command=command, **{"context-review": True})
+            limitations.append(f"Command taken from {relative}; confirm that the documentation is current.")
+            documented.append(command)
+    # Prose can be stale, so it only fills profiles that manifests and CI left empty.
+    for profile, discovered in commands.items():
+        if not discovered:
+            discovered += [command for command in documented if profile != "fast" or "ruff check" in command]
     validation = copy.deepcopy(configs["validation"])
     for profile, discovered in commands.items():
         existing = validation["profiles"].get(profile)

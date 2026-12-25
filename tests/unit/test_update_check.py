@@ -3,6 +3,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -10,7 +11,7 @@ from unittest.mock import patch
 
 from embraion import cli
 from embraion.artifacts import resolve_latest_release_artifact
-from embraion.versioning import update_check_report
+from embraion.versioning import describe_launcher, update_check_report
 
 DIGEST = "sha256:" + ("b" * 64)
 
@@ -140,7 +141,7 @@ class UpdateCheckReportTests(unittest.TestCase):
         self.assertTrue(report["update-available"])
         self.assertTrue(report["artifact-locked"])
         self.assertEqual(2, len(report["actions"]))
-        self.assertIn("pipx upgrade embraion", report["actions"][0])
+        self.assertIn(report["launcher"]["upgrade-command"], report["actions"][0])
         self.assertIn("embraion update", report["actions"][1])
 
     def test_current_launcher_with_outdated_project_suggests_only_update(self) -> None:
@@ -305,6 +306,40 @@ class UpdateCheckCliTests(unittest.TestCase):
 
         self.assertEqual(2, code)
         self.assertIn("Could not resolve EmbrAIon release metadata", stderr)
+
+    def test_names_the_tool_that_installed_the_launcher_and_the_others(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            name = "embraion.exe" if os.name == "nt" else "embraion"
+            executables = []
+            for folder in ("first", "second"):
+                (base / folder).mkdir()
+                executable = base / folder / name
+                executable.write_text("", encoding="utf-8")
+                executable.chmod(0o755)
+                executables.append(str(executable))
+            path = os.pathsep.join(str(base / folder) for folder in ("first", "second"))
+            for receipt, tool, command in (
+                ("uv-receipt.toml", "uv", "uv tool install --force embraion==1.5.0"),
+                ("pipx_metadata.json", "pipx", "pipx install --force embraion==1.5.0"),
+                (None, "pip", "-m pip install --upgrade embraion==1.5.0"),
+            ):
+                prefix = base / tool
+                prefix.mkdir()
+                if receipt:
+                    (prefix / receipt).write_text("", encoding="utf-8")
+                with self.subTest(tool=tool), patch.dict(os.environ, {"PATH": path}), \
+                        patch("embraion.versioning.sys.prefix", str(prefix)), \
+                        patch("embraion.versioning._installed_from_local_source", return_value=True):
+                    launcher = describe_launcher("1.5.0")
+                    self.assertEqual(tool, launcher["tool"])
+                    self.assertTrue(str(launcher["upgrade-command"]).endswith(command))
+                    self.assertEqual(executables[0], launcher["first-on-path"])
+                    self.assertEqual(executables[1:], launcher["other-launchers"])
+                    with _urlopen_returning(_release_payload("1.5.0")):
+                        actions = " ".join(update_check_report("1.4.0", start=base)["actions"])
+                    self.assertIn("ask the owner first", actions)
+                    self.assertIn("More than one EmbrAIon launcher", actions)
 
 
 if __name__ == "__main__":

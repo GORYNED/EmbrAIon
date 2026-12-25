@@ -41,8 +41,8 @@ GitHub — поддерживаемая платформа хостинга и �
 pipx install embraion
 
 cd MyProject
+embraion update --check   # устаревший launcher обновить до init
 embraion init
-embraion update --check
 embraion update
 embraion framework install
 embraion install --host codex --destination .   # или copilot, claude-code
@@ -50,7 +50,7 @@ embraion install --host codex --destination .   # или copilot, claude-code
 
 Затем агент настраивает проект ([Project Bootstrap](../configuration/bootstrap.md)).
 
-Если `update --check` сообщает, что launcher устарел, агент обновляет его (`pipx upgrade embraion`) до `update`. Если проверка релиза или runtime не прошла, настройка не закончена, и агент сообщает об этом.
+Порядок важен: старый launcher, выполнивший `init` первым, настроит проект по-старому. Если `update --check` сообщает, что launcher устарел, агент обновляет его до `init` ([какой командой](updating.ru.md#upgrade-the-launcher-that-runs)). Если проверка релиза или runtime не прошла, настройка не закончена, и агент сообщает об этом.
 
 Если `pipx` нет, установите launcher в виртуальное окружение (`python -m venv`, затем `pip install embraion`) и добавьте `embraion` в `PATH`, чтобы следующие сессии его находили.
 

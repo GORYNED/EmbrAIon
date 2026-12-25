@@ -101,7 +101,8 @@ def outdated_host_files(project: Path | None = None) -> list[dict[str, Any]]:
         if changed:
             command = row["command"] + (" --prune" if plan["obsolete-owned"] else "")
             edited = len(plan["conflict"] + plan["obsolete-modified"])
-            rows.append({**row, "files": len(changed), "edited-files": edited, "command": command})
+            paths = [item if row["destination"] == "." else f"{row['destination']}/{item}" for item in changed]
+            rows.append({**row, "files": len(changed), "paths": paths, "edited-files": edited, "command": command})
     return rows
 
 
@@ -109,7 +110,10 @@ def outdated_message(row: dict[str, Any]) -> str:
     """Say in one line what is outdated and which command fixes it."""
     if "error" in row:
         return f"{HOST_TITLES[row['host']]} files could not be compared: {row['error']}"
-    text = f"{HOST_TITLES[row['host']]} files are out of date ({row['files']}). Run: {row['command']}"
+    names = ", ".join(row["paths"][:5])
+    if len(row["paths"]) > 5:
+        names += f" (+{len(row['paths']) - 5} more)"
+    text = f"{HOST_TITLES[row['host']]} files are out of date ({names}). Run: {row['command']}"
     if row["edited-files"]:
         text += f". Before that, review {row['edited-files']} edited file(s): {row['diff-command']}"
     return text

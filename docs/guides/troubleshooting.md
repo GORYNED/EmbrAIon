@@ -87,7 +87,7 @@ Ordinary commands run the pinned release from the cache, so a difference is fine
 ### Commands the agent runs
 
 ```bash
-pipx upgrade embraion
+pipx upgrade embraion   # for a pipx install; `embraion update --check` names the right command
 cd MyProject
 embraion update
 ```

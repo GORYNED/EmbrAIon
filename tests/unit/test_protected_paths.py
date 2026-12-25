@@ -18,7 +18,7 @@ from embraion.project import (
     CLAUDE_CORE_RULES, CLAUDE_SETTINGS, COPILOT_CORE_RULES, _projection_state_path, init_project, install,
     projection_is_verified, projection_plan,
 )
-from embraion.protected_paths import GUARD_FILES, claude_edit_rules, protected_patterns
+from embraion.protected_paths import GUARD_FILES, SHELL_GUARD_HOOK, claude_edit_rules, protected_patterns
 
 GUARDS = [f"Edit(/{path})" for path in GUARD_FILES]
 
@@ -88,7 +88,7 @@ class ProtectedPathsTests(unittest.TestCase):
         self.assertEqual(user["env"], installed["env"])
         self.assertEqual(user["permissions"]["allow"], installed["permissions"]["allow"])
         self.assertEqual(user["permissions"]["deny"], installed["permissions"]["deny"])
-        self.assertNotIn("hooks", installed)
+        self.assertEqual({"PreToolUse": [SHELL_GUARD_HOOK]}, installed["hooks"])
         before = self.settings.read_bytes()
         install("claude-code", self.project)
         self.assertEqual(before, self.settings.read_bytes())

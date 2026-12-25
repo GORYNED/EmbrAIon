@@ -34,6 +34,8 @@ embraion bootstrap plan --output .embraion/state/bootstrap-plan.json
 embraion bootstrap apply --plan .embraion/state/bootstrap-plan.json
 ```
 
+План берёт и буквальные команды проверок, например `python -m unittest`, из блоков кода в `README.md`, `CONTRIBUTING.md` и `AGENTS.md`. Они заполняют только профили, оставшиеся пустыми после `package.json` и CI.
+
 `plan` сообщает evidence, proposed knowledge/policy/validation changes и limitations. Перед применением прочитайте оригинальные источники: имя документа не доказывает authority, CI commands требуют проверки локального контекста и безопасности. `--path` выбирает инициализированный проект. Output должен находиться в локальном `.embraion/state/` или вне репозитория.
 
 `apply` принимает только неизменённый проверенный план, совпадающий с текущими discovery, source hashes, configuration и project root. Он заполняет unbound slots/empty profiles и консервативно пустые canonical sources; populated settings и более строгие ограничения сохраняются. Он не настраивает routing/agents, не создаёт docs, не устанавливает зависимости, не запускает команды и не заявляет validation pass. Семантическая коррекция выполняется bounded project edits с последующим новым планом. Lead отвечает за дальнейшую verification.
@@ -118,6 +120,12 @@ embraion policy check
 embraion policy check --json
 ```
 
+```bash
+embraion policy guard-shell
+```
+
+Спросить перед тем, как команда shell запишет в защищённый путь. Это hook Claude Code `PreToolUse`, который `embraion install` добавляет вместе с правилами разрешений: он читает событие hook из stdin и печатает решение `ask` или ничего. Если проверить не удалось, код выхода 1, и команда не блокируется. См. [что он видит](../guides/enforcement.ru.md).
+
 ### `embraion report`
 
 Вывести или проверить контракт итогового отчёта проекта, объявленный в `.embraion/report.yaml` (см. [Completion report](../configuration/report.ru.md)):
@@ -146,6 +154,8 @@ embraion update --framework-version <published-version>
 embraion update --check
 embraion update --check --json
 ```
+
+Отчёт описывает и работающий launcher (`launcher`): инструмент установки (`tool`), `location`, `upgrade-command`, установлен ли он из локального файла, папки или URL (`local-source`), а также `first-on-path` и `other-launchers`. См. [обновление](../getting-started/updating.ru.md#upgrade-the-launcher-that-runs).
 
 `--check` читает последнюю stable GitHub Release, проверяет её tag и digest ожидаемого wheel и сообщает статус launcher и project pin (`current`, `outdated`, `ahead` или `not-comparable`), наличие artifact lock в проекте и следующие шаги. Код выхода `0` независимо от наличия обновления; ответ содержится в поле `update-available` JSON-отчёта. Недоступные или некорректные release metadata дают ненулевой код выхода. `--check` нельзя сочетать с `--framework-version`.
 
@@ -252,7 +262,7 @@ embraion execution health --json
 
 ### `embraion doctor`
 
-Запустить framework/project diagnostics. Пока в проекте нет knowledge bindings, validation commands и protected paths, отчёт сообщает, что настройка не закончена, и называет оставшийся шаг (`project-setup` в JSON: `configured`, `not-configured`, `not-installed` или `unknown`, если файл проекта не удаётся прочитать); на код завершения это не влияет. Устаревшие файлы установленных хостов дают предупреждение с нужной командой `embraion install`, а хост, чьи файлы не удалось сравнить, предупреждение с причиной (`outdated-host-files`). Файл `.embraion` с неверным YAML считается ошибкой, и код завершения равен 1 (`project-config-issues`).
+Запустить framework/project diagnostics. Пока в проекте нет knowledge bindings, validation commands и protected paths, отчёт сообщает, что настройка не закончена, и называет оставшийся шаг (`project-setup` в JSON: `configured`, `not-configured`, `not-installed` или `unknown`, если файл проекта не удаётся прочитать); на код завершения это не влияет. Устаревшие файлы установленных хостов дают предупреждение с нужной командой `embraion install`, а хост, чьи файлы не удалось сравнить, предупреждение с причиной (`outdated-host-files`, имена файлов в `paths`). Файл `.embraion` с неверным YAML считается ошибкой, и код завершения равен 1 (`project-config-issues`).
 
 ```bash
 embraion doctor

@@ -53,7 +53,7 @@ embraion doctor
 Upgrade later with:
 
 ```bash
-pipx upgrade embraion
+pipx upgrade embraion   # for a pipx install; `embraion update --check` names the right command
 ```
 
 The global `pipx` installation makes the CLI available from every project on that machine, but repositories opt in explicitly with `embraion init`. It does not auto-discover or modify all repositories.
@@ -95,4 +95,4 @@ For framework development from a source checkout, `EMBRAION_HOME` may point the 
 
 Python source modules use standard `snake_case` naming as an ecosystem-specific exception to the repository's general kebab-case convention.
 
-<sub>Last updated: 2026-09-27 16:58 UTC</sub>
+<sub>Last updated: 2026-12-25 23:05 UTC</sub>

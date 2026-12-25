@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+Findings of a live check of 1.0.0 in Claude Code.
+
+### Added
+
+- With protected paths, the Claude Code installation also adds a `PreToolUse` hook, `embraion policy guard-shell`. It asks before a Bash or PowerShell command that plainly writes into a protected path; before, only the editing tools were asked about. It does not see what scripts do. Reinstall the host files to get it.
+- `embraion update --check` says which tool installed the running launcher, gives the command that upgrades it, and lists other launchers on `PATH` (`launcher` in JSON).
+- `embraion bootstrap plan` takes literal check commands from code blocks in `README.md`, `CONTRIBUTING.md` and `AGENTS.md` for profiles that nothing else filled.
+
+### Changed
+
+- The warning about outdated host files names the files (`paths` in JSON).
+- The setup instructions check the launcher before `embraion init`.
+
 ## 1.0.0 - 2026-12-25
 
 The first stable release. The commands, project files, exit codes and JSON fields listed as stable in [SUPPORT.md](SUPPORT.md#compatibility) now change incompatibly only in a new major version. The commands `execute`, `execution`, `pricing`, `learning`, `eval`, `claude-native` and `capabilities` are marked experimental and may change in any release.

@@ -33,14 +33,20 @@ EmbrAIon полезен, когда важные правила проекта �
 
 > Исправь retry flow и добавь regression coverage.
 
+<p>
+  <img src="docs/assets/screenshots/doctor.png" alt="embraion doctor в настроенном проекте" width="720">
+</p>
+
+*Настоящее окно консоли: `embraion doctor` в тестовом проекте после настройки агентом с EmbrAIon 1.0.0.*
+
 ### Команды, которые выполняет агент
 
 ```bash
 pipx install embraion
 
 cd MyProject
+embraion update --check   # устаревший launcher обновить до init
 embraion init
-embraion update --check
 embraion update
 embraion framework install
 embraion install --host codex --destination .   # или copilot, claude-code
@@ -76,4 +82,4 @@ embraion install --host codex --destination .   # или copilot, claude-code
 
 ---
 
-<sub>Последнее обновление: 2026-12-25 18:31 UTC</sub>
+<sub>Последнее обновление: 2026-12-25 23:05 UTC</sub>

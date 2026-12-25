@@ -16,6 +16,10 @@ You do not need to name EmbrAIon, agents, models or checks: that setup belongs t
 
 The Lead reads the project rules, does small work itself or picks only the roles that add value, classifies each delegated task and applies project routing, runs the checks, obtains an independent read-only review when Core or project policy requires it, and reports what was not run. See [Codex](../hosts/codex.md) for how hosts receive this guidance. It is guidance, not a guarantee: checks and review still need real evidence.
 
+![A code change checked before it is reported done](../assets/screenshots/code-task.png){ loading=lazy }
+
+*A card drawn from the log of a real new session with EmbrAIon 1.0.0 (a selection of commands and an excerpt of the answer).*
+
 ## What you are asked
 
 Decisions that change the goal or are hard to undo, edits of protected files, and whether to merge. You review the change.

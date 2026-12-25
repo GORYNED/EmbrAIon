@@ -16,8 +16,8 @@ EmbrAIon можно добавить в зрелый репозиторий, н�
 pipx install embraion
 
 cd MyProject
+embraion update --check   # устаревший launcher обновить до init
 embraion init
-embraion update --check
 embraion update
 embraion framework install
 embraion doctor

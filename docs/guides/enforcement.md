@@ -8,15 +8,26 @@ Policy can exist without installing executable CI. Enforcement is explicit and o
 
 ## What protects a path right after setup
 
-Declaring a path in `sources.protected` and running `embraion install` gives three layers without any CI file:
+Declaring a path in `sources.protected` and running `embraion install` gives these layers without any CI file:
 
 | Layer | Where | What it does |
 | --- | --- | --- |
 | Startup rule | every host | The agent knows the paths in each session, names the files, and asks before it changes them. |
 | Permission rule | Claude Code | `permissions.ask` in `.claude/settings.json` makes Claude Code ask you before its editing tools touch a protected path, even when edits are accepted automatically. |
+| Shell guard | Claude Code | A `PreToolUse` hook (`embraion policy guard-shell`) asks before a Bash or PowerShell command that plainly writes into a protected path. |
 | Local check | any host, on request | `embraion enforcement check --local` lists protected files changed since the default branch, including uncommitted ones, and runs the `fast` profile. |
 
-The permission rule works in sessions started at the project root: Claude Code does not read `.claude/settings.json` from a parent folder, and cloud threads in a Claude project do not apply its permission rules. It does not cover every shell command or script, and Codex and Copilot have only the instruction. Such changes are found by the local check, and blocked at merge only by the opt-in gate below.
+The permission rule and the shell guard work in sessions started at the project root: Claude Code does not read `.claude/settings.json` from a parent folder, and cloud threads in a Claude project do not apply its permission rules.
+
+What happens to a change in a protected path:
+
+| When | Changes |
+| --- | --- |
+| Asked about before it happens | Claude Code's editing tools. In Bash and PowerShell: redirections (`>`, `>>`), `tee`, `rm`, `mv`, the destination of `cp`, `sed -i`, `perl -i`, `dd of=`, `git rm`, `mv`, `restore` and `checkout --`, and PowerShell's content and item commands, when the path is written out in the command. |
+| Found afterwards by the local check or the gate | Scripts and programs that open files themselves (`python fix.py`, a formatter, a build), a path held in a variable or produced by a glob or another command (`xargs`, `find -delete`), other commands the guard does not know, and everything done outside Claude Code. |
+| Not found | A change that is undone before the check, and files that Git ignores or that are marked `assume-unchanged` or `skip-worktree`. |
+
+The shell guard reads command text; it is not a sandbox and is easy to get around on purpose. It only asks. If it cannot run (no `embraion` on `PATH`, a broken policy file) the command goes on as without it. It can ask about a command that would not change anything, because it does not run it. Codex and Copilot have only the instruction.
 
 ### Check your changes locally
 
@@ -186,6 +197,6 @@ This separation is intentional: repository administration remains an explicit hu
 
 ## What EmbrAIon does not do silently
 
-`embraion init`, host `install`, and `harness audit` do not silently install executable hooks or enforcement workflows. With declared protected paths, host `install` for Claude Code adds permission rules, which run no code, and nothing else to `.claude/settings.json`.
+`embraion init`, host `install`, and `harness audit` do not silently install executable hooks or enforcement workflows. With declared protected paths, host `install` for Claude Code adds two things to `.claude/settings.json`: permission rules, and the shell guard hook, which runs `embraion policy guard-shell` before each Bash or PowerShell command. Both go away when nothing is protected.
 
 `harness audit` reports available surfaces; it is not an installer.

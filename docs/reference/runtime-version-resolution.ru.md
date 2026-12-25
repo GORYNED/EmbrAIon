@@ -49,7 +49,7 @@ Artifact lock принадлежит самому framework. Consumer CI бол�
 Сначала обновите global launcher, затем проект:
 
 ```bash
-pipx upgrade embraion
+pipx upgrade embraion   # для установки через pipx; нужную команду называет `embraion update --check`
 cd MyProject
 embraion update
 ```
