@@ -19,7 +19,6 @@ from jsonschema import Draft202012Validator
 
 _CONFIG = Path(".embraion/external-capabilities.yaml")
 _SCHEMA = Path("schemas/external-capabilities.schema.json")
-_REMOVED_BUNDLE = "Built-in Unity bundle has been removed; remove its legacy inventory entry before projection or update."
 _STAGES = ("declared", "installed-config", "host-discovered", "instructions-read", "tools-ready", "executed")
 _OBSERVED_STAGES = frozenset(_STAGES[1:])
 _MAX_FILE_BYTES = 65536
@@ -106,7 +105,7 @@ def read_external_capabilities(framework_root: Path, project: Path) -> dict[str,
         seen.add(entry["id"])
         if not set(entry.get("host-requirements", {})) <= set(entry["hosts"]):
             raise RuntimeError("Capability requirements name an undeclared host.")
-        if entry["kind"] == "host-managed" and not _source_valid(entry["source"]):
+        if not _source_valid(entry["source"]):
             raise RuntimeError("Invalid host-managed capability source.")
     return inventory
 
@@ -119,10 +118,8 @@ def _framework_version(framework_root: Path) -> str:
 
 
 def projected_skills(framework_root: Path, project: Path, host: str) -> dict[str, Path]:
-    """Reject a removed legacy bundle before projecting a selected host."""
-    inventory = read_external_capabilities(framework_root, project)
-    if any(item["kind"] == "managed-bundle" and host in item["hosts"] for item in inventory["capabilities"]):
-        raise RuntimeError(_REMOVED_BUNDLE)
+    """Fail on an invalid inventory before projecting; host-managed entries add no skills."""
+    read_external_capabilities(framework_root, project)
     return {}
 
 
@@ -186,12 +183,11 @@ def diagnose_external_capabilities(framework_root: Path, project: Path, host: st
     for entry in inventory["capabilities"]:
         if host not in entry["hosts"]:
             continue
-        removed = entry["kind"] == "managed-bundle"
         required_env = [{"name": name, "present": bool(environment.get(name))} for name in entry["env-vars"]]
         stages: dict[str, dict[str, Any]] = {}
         stages["declared"] = {"status": "verified", "provenance": _CONFIG.as_posix(), "observed-at": at.isoformat()}
         for stage in _STAGES[1:]:
-            if not removed and stage in claims.get(entry["id"], set()):
+            if stage in claims.get(entry["id"], set()):
                 stages[stage] = {"status": "self-reported", "provenance": "supplied observation", "observed-at": observation["observed-at"]}
             else:
                 stages[stage] = {"status": "unverified", "provenance": None, "observed-at": None}
@@ -200,6 +196,6 @@ def diagnose_external_capabilities(framework_root: Path, project: Path, host: st
                      "license": entry["license"], "access": entry["access"], "data-class": entry["data-class"],
                      "host-requirements": entry.get("host-requirements", {}).get(host, []),
                      "required-env": required_env, "stages": stages, "ready": False,
-                     "issue": _REMOVED_BUNDLE if removed else ("required environment missing" if any(not row["present"] for row in required_env) else None)})
+                     "issue": "required environment missing" if any(not row["present"] for row in required_env) else None})
     return {"schema-version": 1, "host": host, "scope": scope, "diagnosed-at": at.isoformat(),
             "observation-status": observation_status, "capabilities": rows}

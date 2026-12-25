@@ -19,7 +19,6 @@ from embraion.versioning import (
     ensure_cached_runtime,
     find_project_manifest,
     install_project_runtime,
-    package_version_for_pin,
     read_project_pin,
     resolve_project_runtime,
 )
@@ -137,9 +136,6 @@ class VersioningTests(unittest.TestCase):
             nested.mkdir(parents=True)
 
             self.assertEqual(manifest.resolve(), find_project_manifest(nested))
-
-    def test_legacy_release_pin_maps_to_published_package(self) -> None:
-        self.assertEqual("0.1.0", package_version_for_pin("0.1.0-dev"))
 
     def test_reads_canonical_project_pin(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

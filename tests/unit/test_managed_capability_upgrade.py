@@ -25,14 +25,8 @@ class ManagedCapabilityUpgradeTests(unittest.TestCase):
         self.inventory = self.config / "external-capabilities.yaml"
         self._write(self.manifest, {
             "framework": {"repository": "GORYNED/EmbrAIon", "version": OLD_PIN},
-            "project": {"name": "Legacy Consumer"}, "capabilities": {},
+            "project": {"name": "Consumer"}, "capabilities": {},
         })
-        self.bundle = {
-            "id": "unity", "kind": "managed-bundle", "source": "builtin:unity",
-            "version": OLD_PIN, "license": "MIT", "hosts": ["codex"],
-            "env-vars": [], "access": "workspace-write", "data-class": "PRIVATE",
-            "selected-skills": ["unity-asset-audit"],
-        }
         self.host_managed = {
             "id": "spec-kit", "kind": "host-managed", "source": "host:spec-kit",
             "version": "1.2.3", "license": "MIT", "hosts": ["codex"],
@@ -58,44 +52,17 @@ class ManagedCapabilityUpgradeTests(unittest.TestCase):
                 "asset": f"embraion-{__version__}-py3-none-any.whl",
                 "digest": "sha256:" + "b" * 64}
 
-    def test_update_rejects_removed_bundle_before_any_config_writes(self) -> None:
-        self._inventory(self.bundle, self.host_managed, self.digest_managed)
+    def test_invalid_inventory_rejects_update_before_any_config_writes(self) -> None:
+        self._inventory({**self.host_managed, "kind": "unsupported"}, self.digest_managed)
         before = (self.manifest.read_bytes(), self.inventory.read_bytes())
         with patch("embraion.project.resolve_release_artifact", return_value=self._artifact()):
-            with self.assertRaisesRegex(RuntimeError, "Unity bundle has been removed"):
+            with self.assertRaisesRegex(RuntimeError, "Invalid external capability inventory"):
                 update_project(self.project)
         self.assertEqual(before, (self.manifest.read_bytes(), self.inventory.read_bytes()))
         self.assertFalse((self.config / "routing.yaml").exists())
-
-    def test_target_version_already_prepared_is_rejected(self) -> None:
-        self._inventory({**self.bundle, "version": __version__})
-        before = (self.manifest.read_bytes(), self.inventory.read_bytes())
-        with self.assertRaisesRegex(RuntimeError, "removed"):
-            normalize_project_config(self.project, version=__version__)
-        self.assertEqual(before, (self.manifest.read_bytes(), self.inventory.read_bytes()))
-
-    def test_unsupported_selected_skill_rejects_entire_update_before_writes(self) -> None:
-        self._inventory({**self.bundle, "selected-skills": ["unity-unknown-skill"]})
-        before = (self.manifest.read_bytes(), self.inventory.read_bytes())
-        with patch("embraion.project.resolve_release_artifact", return_value=self._artifact()):
-            with self.assertRaisesRegex(RuntimeError, "removed"):
-                update_project(self.project)
-        self.assertEqual(before, (self.manifest.read_bytes(), self.inventory.read_bytes()))
-        self.assertFalse((self.config / "routing.yaml").exists())
-
-    def test_unrelated_builtin_version_or_unknown_source_rejects_before_writes(self) -> None:
-        for entry in ({**self.bundle, "version": "0.18.0"},
-                      {**self.bundle, "source": "builtin:unknown"}):
-            with self.subTest(entry=entry):
-                self._inventory(entry)
-                before = (self.manifest.read_bytes(), self.inventory.read_bytes())
-                with self.assertRaises(RuntimeError):
-                    normalize_project_config(self.project, version=__version__)
-                self.assertEqual(before, (self.manifest.read_bytes(), self.inventory.read_bytes()))
-                self.assertFalse((self.config / "routing.yaml").exists())
 
     def test_invalid_inventory_is_rejected_without_echoing_secret(self) -> None:
-        self._inventory({**self.bundle, "token": "sensitive-value"})
+        self._inventory({**self.host_managed, "token": "sensitive-value"})
         with self.assertRaises(RuntimeError) as failure:
             normalize_project_config(self.project, version=__version__)
         self.assertNotIn("sensitive-value", str(failure.exception))

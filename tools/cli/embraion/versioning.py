@@ -40,7 +40,6 @@ DISABLE_RESOLUTION_ENV = "EMBRAION_DISABLE_VERSION_RESOLUTION"
 _BYPASS_COMMANDS = {"init", "update", "status", "cache", "help", "framework"}
 _VERSION_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+!-]{0,127}$")
 _STABLE_VERSION_PATTERN = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
-_LEGACY_DEV_PATTERN = re.compile(r"^(\d+\.\d+\.\d+)-dev$")
 
 _LOCK_TIMEOUT_SECONDS = 60.0
 _STALE_LOCK_SECONDS = 600.0
@@ -88,10 +87,6 @@ def read_project_pin(manifest: Path) -> str:
 
 
 def package_version_for_pin(version: str) -> str:
-    legacy = _LEGACY_DEV_PATTERN.fullmatch(version)
-    if legacy:
-        version = legacy.group(1)
-
     if not _VERSION_PATTERN.fullmatch(version):
         raise RuntimeError(
             f"Unsupported EmbrAIon version '{version}'. "

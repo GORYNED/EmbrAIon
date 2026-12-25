@@ -37,19 +37,10 @@ class CapabilityProjectionTests(unittest.TestCase):
         )
         self.project = base / "consumer"
         init_project(self.project, name="Consumer")
-        self.extension = self.framework / "extensions/unity"
-        skill = self.extension / "skills/unity-asset-audit"
-        skill.mkdir(parents=True)
-        (skill / "SKILL.md").write_bytes(b"# Asset audit\r\nUse Unity.\r\n")
-        self._yaml(self.extension / "manifest.yaml", {
-            "schema-version": 1, "id": "unity", "version": __version__, "license": "MIT",
-            "skills": {"unity-asset-audit": "skills/unity-asset-audit"},
-        })
-        self.bundle = {
-            "id": "unity", "kind": "managed-bundle", "source": "builtin:unity",
-            "version": __version__, "license": "MIT", "hosts": list(DESTINATIONS),
-            "host-requirements": {}, "env-vars": [], "access": "workspace-write",
-            "data-class": "PRIVATE", "selected-skills": ["unity-asset-audit"],
+        self.invalid = {
+            "id": "spec-kit", "kind": "unsupported", "source": "host:spec-kit",
+            "version": "1.0.0", "license": "MIT", "hosts": list(DESTINATIONS),
+            "env-vars": [], "access": "read-only", "data-class": "PUBLIC",
         }
 
     @staticmethod
@@ -73,23 +64,23 @@ class CapabilityProjectionTests(unittest.TestCase):
                     core = relative.parent.parent / "code-organization/SKILL.md"
                     self.assertTrue((output / core).is_file())
 
-    def test_legacy_bundle_stops_all_host_projections_before_output_writes(self) -> None:
-        self._inventory(self.bundle)
+    def test_invalid_inventory_stops_all_host_projections_before_output_writes(self) -> None:
+        self._inventory(self.invalid)
         with patch("embraion.project.framework_root", return_value=self.framework):
             for host, relative in DESTINATIONS.items():
                 with self.subTest(host=host):
                     output = self.project.parent / f"generated-{host}"
                     components = ["bundle"] if host == "portable" else ["skills"]
-                    with self.assertRaisesRegex(RuntimeError, "Unity bundle has been removed"):
+                    with self.assertRaisesRegex(RuntimeError, "Invalid external capability inventory"):
                         generate_host(self.framework, host, output, components, project=self.project)
                     self.assertFalse(output.exists())
 
-    def test_legacy_bundle_stops_install_and_plan_before_destination_writes(self) -> None:
-        self._inventory(self.bundle)
+    def test_invalid_inventory_stops_install_and_plan_before_destination_writes(self) -> None:
+        self._inventory(self.invalid)
         with patch("embraion.project.framework_root", return_value=self.framework):
-            with self.assertRaisesRegex(RuntimeError, "removed"):
+            with self.assertRaisesRegex(RuntimeError, "Invalid external capability inventory"):
                 projection_plan("codex", self.project, components=["skills"])
-            with self.assertRaisesRegex(RuntimeError, "removed"):
+            with self.assertRaisesRegex(RuntimeError, "Invalid external capability inventory"):
                 install("codex", self.project, components=["skills"])
         self.assertFalse((self.project / DESTINATIONS["codex"]).exists())
 
@@ -130,7 +121,7 @@ class CapabilityProjectionTests(unittest.TestCase):
             install("codex", self.project, components=["skills"], prune=True)
             self.assertFalse(target.exists())
 
-    def test_unowned_legacy_skill_is_preserved(self) -> None:
+    def test_unowned_skill_is_preserved(self) -> None:
         self._inventory()
         target = self.project / DESTINATIONS["codex"]
         target.parent.mkdir(parents=True)

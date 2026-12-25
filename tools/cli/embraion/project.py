@@ -29,7 +29,7 @@ from .common import (
     write_yaml,
 )
 from .codex_config import codex_root_findings, merge_codex_config, orchestration_block
-from .capabilities import _REMOVED_BUNDLE, projected_skills, read_external_capabilities
+from .capabilities import projected_skills, read_external_capabilities
 from .policy import read_agents_config
 from .versioning import ensure_cached_runtime
 
@@ -434,8 +434,6 @@ def normalize_project_config(
         read_external_capabilities(framework_root(), destination)
         if has_external_inventory else None
     )
-    if validated_external and any(item["kind"] == "managed-bundle" for item in validated_external["capabilities"]):
-        raise RuntimeError(_REMOVED_BUNDLE)
 
     for config_path, (defaults, schema_path) in definitions.items():
         loaded = (validated_external if config_path == external_inventory
@@ -1318,14 +1316,6 @@ def _projection_recovery_record(
     return data
 
 
-def _projection_evidence_path(project: Path, host: str, destination: Path, *, recovery: bool = False) -> Path:
-    scoped = (_projection_recovery_path if recovery else _projection_state_path)(project, host, destination)
-    if scoped.exists():
-        return scoped
-    suffix = ".recovery.json" if recovery else ".json"
-    return _projection_target(project, f".embraion/state/projections/{host}{suffix}")
-
-
 def _host_has_projection_candidates(host: str, destination: Path) -> bool:
     hints = {
         "codex": (
@@ -1470,7 +1460,7 @@ def _load_projection_recovery(
     # stale recovery evidence as an alternative authority.
     if _projection_state_path(project, host, destination).exists():
         return None
-    path = _projection_evidence_path(project, host, destination, recovery=True)
+    path = _projection_recovery_path(project, host, destination)
     return _projection_recovery_record(project, path, host, destination)
 
 
@@ -1479,7 +1469,7 @@ def _load_projection_state(
     host: str,
     destination: Path,
 ) -> dict[str, Any] | None:
-    path = _projection_evidence_path(project, host, destination)
+    path = _projection_state_path(project, host, destination)
     return _projection_record(path, host, destination)
 
 
@@ -1505,10 +1495,9 @@ def projection_ledger_outputs(project: Path) -> list[str]:
         return []
     outputs: set[str] = set()
     for host in HOST_COMPONENTS:
-        candidates = [state / f"{host}.json"]
-        if (state / host).is_dir() and not (state / host).is_symlink():
-            candidates += sorted((state / host).glob("*.json"))
-        for path in candidates:
+        if not (state / host).is_dir() or (state / host).is_symlink():
+            continue
+        for path in sorted((state / host).glob("*.json")):
             if path.name.endswith(".recovery.json") or path.is_symlink() or not path.is_file():
                 continue
             try:
@@ -1818,22 +1807,10 @@ def install(
         # Capture cleanup candidates before mutation. Never remove evidence
         # replaced by another operation or belonging to another destination.
         cleanup: dict[Path, bytes] = {}
-        legacy = project / ".embraion" / "state" / "projections"
-        for candidate in (
-            legacy / f"{host}.json",
-            legacy / f"{host}.recovery.json",
-            _projection_recovery_path(project, host, destination),
-        ):
-            _projection_target(project, candidate.relative_to(project).as_posix())
-            if not candidate.is_file():
-                continue
+        candidate = _projection_recovery_path(project, host, destination)
+        if candidate.is_file():
             original = candidate.read_bytes()
-            record = (
-                _projection_recovery_record(project, candidate, host, destination, payload=original)
-                if candidate.name.endswith(".recovery.json")
-                else _projection_record(candidate, host, destination, payload=original)
-            )
-            if record is not None:
+            if _projection_recovery_record(project, candidate, host, destination, payload=original) is not None:
                 cleanup[candidate] = original
 
         conflicts = list(plan["conflict"])

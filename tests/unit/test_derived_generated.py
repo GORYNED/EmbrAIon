@@ -64,7 +64,7 @@ class DerivedGeneratedSourceTests(unittest.TestCase):
         damaged = _projection_state_path(self.project, "codex")
         damaged.parent.mkdir(parents=True, exist_ok=True)
         damaged.write_text("{", encoding="utf-8")
-        recovery = damaged.parent.parent / "portable.recovery.json"
+        recovery = damaged.parent.parent / "portable" / "root.recovery.json"
         write_json(recovery, {"schema-version": 1, "host": "portable", "destination": str(self.project),
                               "files": {"embraion/recovered.md": "d" * 64}})
         self.assertEqual([".claude/agents/kept.md"], projection_ledger_outputs(self.project))

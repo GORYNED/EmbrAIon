@@ -406,7 +406,7 @@ See [Pricing & cost](pricing.md) for refresh, snapshot, staleness, usage-semanti
 
 This strict, versioned inventory declares independently installed host-managed capabilities. The file is absent by default. Include only version/digest, source, license, host requirements, access, data class, and environment-variable **names**. A declaration is not an installation, authorization, or proof of host loading. `embraion capabilities --path . --host codex --json` reports what local evidence can establish; later host stages remain unverified without trusted live observation. See [External capabilities](capabilities.md).
 
-Schema v1 can read legacy `builtin:unity` declarations for diagnostics, but the bundle is no longer shipped. Remove such an entry explicitly before installing for its selected host or updating; install the desired replacement independently through the host first. See [External capabilities](capabilities.md).
+See [External capabilities](capabilities.md).
 
 ## Optional `.embraion/integrations.yaml`
 
@@ -490,7 +490,7 @@ Projected host guidance links to Core files that do not exist in a consuming pro
 
 See [AI host examples](ai-hosts.md) for concrete workflows.
 
-Projection ownership is scoped by host and canonical destination: `.embraion/state/projections/<host>/<destination-id>.json`, with matching `<destination-id>.recovery.json` evidence. The root projection uses `root`; alternate destinations use a SHA-256 identity of the canonical project-relative path, or absolute path for external destinations. Filenames contain no absolute paths. Installs, inventories, config-mode evidence, and pruning are independent per destination. Matching legacy host-only ledgers are read without mutation and migrate automatically after a successful install; mismatched or ambiguous evidence is never assigned to another destination. A relocated project does not automatically inherit ownership from a recorded absolute destination.
+Projection ownership is scoped by host and canonical destination: `.embraion/state/projections/<host>/<destination-id>.json`, with matching `<destination-id>.recovery.json` evidence. The root projection uses `root`; alternate destinations use a SHA-256 identity of the canonical project-relative path, or absolute path for external destinations. Filenames contain no absolute paths. Installs, inventories, config-mode evidence, and pruning are independent per destination. Mismatched or ambiguous evidence is never assigned to another destination. A relocated project does not automatically inherit ownership from a recorded absolute destination.
 
 ## `.embraion/claude-native.yaml`
 

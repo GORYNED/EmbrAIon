@@ -144,7 +144,10 @@ def write_json(path: Path, data: Any) -> None:
 
 def framework_version(root: Path) -> str:
     data = read_yaml(root / "framework.yaml") or {}
-    return str(data.get("version", "0.1.0-dev"))
+    version = data.get("version")
+    if not version:
+        raise RuntimeError(f"Missing version in {root / 'framework.yaml'}")
+    return str(version)
 
 
 def iter_text_files(root: Path) -> Iterable[Path]:

@@ -98,9 +98,6 @@ def _recount(item: dict[str, Any]) -> None:
     count = len(evidence["observation-ids"])
     evidence["count"] = count
     item["confidence"] = min(0.95, 0.5 + 0.1 * max(0, count - 1))
-    # Accept legacy optional null targets, but write the canonical omission.
-    if item.get("proposed-target", {}).get("id", "") is None:
-        item["proposed-target"].pop("id", None)
 
 
 def _proposal_ready(item: dict[str, Any]) -> bool:
