@@ -1,5 +1,7 @@
 # Живые оценки skills
 
+**Экспериментально:** может измениться в любом релизе; см. [совместимость](https://github.com/GORYNED/EmbrAIon/blob/main/SUPPORT.md#compatibility).
+
 `embraion eval skills run --suite evals/skills/code-organization.json --host codex --route-class substantial --attempts 2 --output build/skill-evals.json` запускает реальные сессии хоста. Требуется установленный CLI хоста с авторизацией. Команда не устанавливает агентов, skills или зависимости.
 
 Поддерживаются три хоста:

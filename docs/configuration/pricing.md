@@ -1,5 +1,7 @@
 # Pricing & Cost
 
+**Experimental:** may change in any release; see [compatibility](https://github.com/GORYNED/EmbrAIon/blob/main/SUPPORT.md#compatibility).
+
 EmbrAIon can calculate provider cost deterministically without fetching live pricing during every execution.
 
 The project owns concrete pricing facts. EmbrAIon owns the generic refresh, validation, snapshot, staleness, and calculation mechanics.

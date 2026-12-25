@@ -46,7 +46,7 @@ EmbrAIon предоставляет девять канонических semant
 
 Slots встроены в EmbrAIon; проект предоставляет только ссылки на свои файлы. Исключение — slot `decisions`: он связывает папку, которую `embraion context` не загружает как текст.
 
-Начиная с EmbrAIon v0.10.0 top-level `slots` в `.embraion/knowledge.yaml` зарезервирован framework. Это намеренная pre-1.0 cleanup, а не compatibility shim для произвольного старого knowledge ID с именем `slots`.
+Начиная с EmbrAIon v0.10.0 top-level `slots` в `.embraion/knowledge.yaml` зарезервирован framework. Не используйте `slots` как произвольный knowledge ID.
 
 ```yaml
 slots:

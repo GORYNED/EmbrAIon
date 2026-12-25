@@ -1,88 +1,16 @@
 # Five-Minute Sandbox
 
-You can try EmbrAIon without touching an existing codebase.
+Try EmbrAIon in a new empty repository, without touching existing code.
 
-This sandbox creates a new empty Git repository, initializes the project contract, installs one host projection, and lets you inspect routing and validation behavior.
+## Ask your agent
 
-## 1. Create a disposable repository
+> Create a new Git repository in a folder named embraion-playground, install EmbrAIon there from https://github.com/GORYNED/EmbrAIon and set it up.
 
-```bash
-mkdir embraion-playground
-cd embraion-playground
-git init
-```
+The agent creates the folder, installs EmbrAIon, configures the project and shows you the result under `.embraion/`. You allow installing the launcher and open the new folder in a new session.
 
-## 2. Initialize EmbrAIon
+## What you should see
 
-```bash
-embraion init --name EmbrAIonPlayground
-```
-
-Inspect what was created:
-
-```text
-.embraion/
-├── project.yaml
-├── knowledge.yaml
-├── policy.yaml
-├── deployments.yaml
-├── routing.yaml
-├── validation.yaml
-└── agents.yaml
-```
-
-Runtime-only `.embraion/state/` and `.embraion/cache/` stay ignored.
-
-## 3. Install one host projection
-
-For Codex:
-
-```bash
-embraion install --host codex --destination .
-```
-
-Or use:
-
-```bash
-embraion install --host copilot --destination .
-embraion install --host claude-code --destination .
-```
-
-## 4. Inspect the project
-
-```bash
-embraion doctor
-embraion status
-embraion policy show
-embraion validation list
-```
-
-A fresh project's validation profiles may be empty. If so, running them reports `skipped`, not a false pass.
-
-## 5. Inspect routing without calling a model
-
-```bash
-embraion route \
-  --host codex \
-  --route-class substantial \
-  --data PRIVATE
-```
-
-With no project override, the result should resolve to `host-default`: EmbrAIon classifies the work, while the host remains responsible for its actual model selection.
-
-## 6. Ask the AI to configure the sandbox
-
-Open the repository with your installed AI client and try a natural-language configuration request:
-
-> Configure EmbrAIon for this project.
-
-Then inspect the canonical diff under `.embraion/`.
-
-Bootstrap must report that an empty repository has no application test workflow; it should preserve unbound optional slots and `skipped` profiles rather than invent checks. See [Project Bootstrap](../configuration/bootstrap.md).
-
-## What this proves
-
-The sandbox lets you see the core lifecycle without risking production code:
+An empty repository has no tests, so the validation profiles stay empty and report `skipped`, not a false pass. Without overrides, routing resolves to `host-default`: the host still chooses the model. The agent must not invent checks ([Project Bootstrap](../configuration/bootstrap.md)).
 
 ```text
 init
@@ -96,20 +24,33 @@ normal AI conversation
 routing / validation / policy inspection
 ```
 
-It intentionally does not simulate paid provider calls or complex application validation.
+The sandbox does not simulate paid provider calls or application tests.
 
-For a checked-in example, use the [Minimal reference project](../examples/minimal.md).
+## Commands the agent runs
 
-## What next?
+```bash
+mkdir embraion-playground
+cd embraion-playground
+git init
 
-If the sandbox made sense, continue with a checked-in example:
+pipx install embraion
+embraion init --name EmbrAIonPlayground
+embraion update --check
+embraion update
+embraion framework install
+embraion install --host codex --destination .   # or copilot, claude-code
 
-- [Minimal](../examples/minimal.md) — the smallest complete current project overlay;
-- [Python](../examples/python.md) — ordinary application code and tests;
-- [Unity](../examples/unity.md) — Unity 6 with EmbrAIon outside the game runtime.
+embraion doctor
+embraion status
+embraion policy show
+embraion validation list
+embraion route --host codex --route-class substantial --data PRIVATE
+```
 
-Then move to [Add EmbrAIon to a Project](first-project.md) or [Adopt an Existing Repository](existing-repository.md).
+Then the agent configures the project following the installed `project-bootstrap/SKILL.md`. Runtime-only `.embraion/state/` and `.embraion/cache/` stay ignored.
 
-## Clean up
+## Next
 
-Delete the `embraion-playground` directory whenever you are finished.
+Look at the reference projects [Minimal](../examples/minimal.md), [Python](../examples/python.md) and [Unity](../examples/unity.md), then [Add EmbrAIon to a Project](first-project.md) or [Adopt an Existing Repository](existing-repository.md).
+
+To clean up, ask the agent to delete the `embraion-playground` folder.

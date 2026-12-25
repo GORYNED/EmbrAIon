@@ -1,5 +1,8 @@
 # Codex
 
+!!! note
+    Текущий релиз не проверялся вживую в Codex и GitHub Copilot. Предыдущие версии в них работали, потому что изначально EmbrAIon разрабатывался именно в них. Сгенерированные файлы покрыты автоматическими тестами.
+
 ## Project Bootstrap
 
 Проецируемый канонический Core skill `project-bootstrap` поддерживает «Настрой EmbrAIon для этого проекта». Установите component `skills` и используйте его в активной сессии; trust, permissions и загрузка skills определяются хостом. Lead изучает истину репозитория, сохраняет настройки, находит реальную validation и оставляет routing необязательным. См. [Project Bootstrap](../configuration/bootstrap.md).

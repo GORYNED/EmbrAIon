@@ -1,5 +1,7 @@
 # Live skill evaluations
 
+**Experimental:** may change in any release; see [compatibility](https://github.com/GORYNED/EmbrAIon/blob/main/SUPPORT.md#compatibility).
+
 `embraion eval skills run --suite evals/skills/code-organization.json --host codex --route-class substantial --attempts 2 --output build/skill-evals.json` runs actual native host sessions. It requires an installed, authenticated host CLI. The command does not install agents, skills, or dependencies.
 
 Three hosts are supported:

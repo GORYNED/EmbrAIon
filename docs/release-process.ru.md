@@ -51,9 +51,9 @@ Tagged build снова проверяет version/tag contract, строит di
 
 Assignment-routing eval fixtures проверяют grading и regression behavior, но не подтверждают live native execution. Evidence различает prepared arguments, capability limitations, handoffs и действительно применённые settings.
 
-## Совместимость pre-1.0
+## Совместимость
 
-Patch releases предназначены для совместимых fixes/improvements. Minor releases могут намеренно развивать framework contracts. Project pinning сохраняет upgrades explicit.
+Номер версии выбирается по правилам [о совместимости](https://github.com/GORYNED/EmbrAIon/blob/main/SUPPORT.md#compatibility).
 
 ## Изменения необязательных capabilities
 

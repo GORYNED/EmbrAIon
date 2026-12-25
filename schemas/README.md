@@ -2,7 +2,7 @@
 
 Machine-readable EmbrAIon contracts live here.
 
-Current foundation schemas include:
+Schemas include:
 
 - `framework.schema.json`
 - `project.schema.json`
@@ -26,4 +26,4 @@ Current foundation schemas include:
 
 Schemas should describe executable or validated contracts rather than speculative future structure.
 
-<sub>Last updated: 2026-10-07 11:03 UTC</sub>
+<sub>Last updated: 2026-12-25 18:20 UTC</sub>

@@ -1,49 +1,91 @@
 # Решение проблем
 
-Начните с:
+Сначала попросите агента: команды ниже выполнит он.
+
+## С чего начать
+
+Напишите:
+
+> Проверь настройку EmbrAIon в этом проекте и исправь то, что не так.
+
+### Команды, которые выполняет агент
 
 ```bash
 embraion doctor
 embraion status
 ```
 
-Эти команды обычно быстрее отвечают на configuration/runtime вопросы, чем ручной разбор generated files.
+## Команда `embraion` не найдена
+
+Напишите:
+
+> Сделай команду `embraion` доступной в новых сессиях.
+
+Launcher не попал в `PATH`, часто после установки в виртуальное окружение. После исправления откройте новую сессию.
+
+### Команды, которые выполняет агент
+
+```bash
+embraion --version
+pipx ensurepath
+```
 
 ## `Invalid .embraion/...`
 
-EmbrAIon валидирует canonical project configuration по schema и fail-closed при malformed values.
+Напишите:
 
-Частые причины:
+> Исправь неверную конфигурацию EmbrAIon.
 
-- list записан как string;
-- отсутствует required agent field;
-- использован unsupported data class/access value;
-- configuration записана не в тот `.embraion/` file.
+`embraion doctor` сообщает о сломанном файле `.embraion` как об ошибке и завершается с кодом 1. Частые причины: строка вместо списка, нет обязательного поля, неподдерживаемый класс данных или уровень доступа, настройка не в том файле. Исправляется [канонический файл](../configuration/project-files.md), а не сгенерированные файлы хоста.
 
-Исправляйте canonical file, а не generated host output. См. [Файлы конфигурации проекта](../configuration/project-files.md).
+### Команды, которые выполняет агент
+
+```bash
+embraion doctor
+embraion validate
+```
 
 ## `Projection conflicts with user-modified or unowned files`
 
-Preview ownership:
+Напишите:
+
+> Покажи конфликты файлов EmbrAIon и установи только то, что не заменяет наши файлы.
+
+`--force` агент применяет только после вашего решения заменить файл.
+
+### Команды, которые выполняет агент
 
 ```bash
 embraion projection diff --host codex --destination .
-```
-
-Для mature repo принимайте только нужные components:
-
-```bash
 embraion projection diff --host codex --destination . --component skills
 embraion install --host codex --destination . --component skills
 ```
 
-`--force` используйте только после осознанного решения, что EmbrAIon должен заменить конфликтующий файл.
+## Файлы хоста устарели
 
-## Launcher/project version mismatch
+Напишите:
 
-Проект pin'ит release EmbrAIon в `.embraion/project.yaml`. Обычные команды могут разрешить эту точную published runtime из cache.
+> Обнови файлы EmbrAIon для нашего AI-клиента.
 
-Для намеренного update:
+`update` не переписывает файлы хоста, а перечисляет нужные команды `install`. `status`, `doctor` и `check` сообщают об устаревших файлах, в том числе после изменения защищённых путей. После обновления откройте новую сессию.
+
+### Команды, которые выполняет агент
+
+```bash
+embraion status
+embraion projection diff --host codex --destination .
+embraion install --host codex --destination .
+```
+
+## Версии launcher и проекта различаются
+
+Напишите:
+
+> Переведи проект на текущий релиз EmbrAIon.
+
+Обычные команды запускают закреплённый релиз из кэша, поэтому различие не мешает, пока вы не захотите [обновиться](../getting-started/updating.md).
+
+### Команды, которые выполняет агент
 
 ```bash
 pipx upgrade embraion
@@ -51,88 +93,98 @@ cd MyProject
 embraion update
 ```
 
-Safe normalization целится в installed launcher version. См. [Runtime и разрешение версий](../reference/runtime-version-resolution.md).
+## `Validation ... skipped` или `NOT RUN  validation`
 
-## `Validation ... skipped`
+Напишите:
 
-Profile существует, но не содержит commands.
+> Запиши наши настоящие команды тестов и включи их в проверку EmbrAIon.
+
+`skipped` значит, что в профиле нет команд. `NOT RUN  validation` значит, что `check` не запускает тесты проекта; перечислите профили в `check.validation-profiles` файла `.embraion/policy.yaml`.
+
+### Команды, которые выполняет агент
 
 ```bash
 embraion validation list
+embraion validation run affected
+embraion check
 ```
 
-Добавьте реальные commands в `.embraion/validation.yaml`. `skipped` не считается `passed`.
+## Проверка не прошла
 
-## Validation failed
+Напишите:
+
+> Запусти упавшую проверку, найди причину и исправь её.
+
+Агент исправляет проект и не ослабляет policy ради зелёного результата.
+
+### Команды, которые выполняет агент
 
 ```bash
 embraion validation run affected
 ```
 
-Исправьте project failure. Не ослабляйте policy только ради зелёного gate.
+## `Unknown validation profile`
 
-## Enforcement disabled
+Напишите:
 
-Это default.
+> Исправь имя профиля проверки.
+
+Запрошен профиль, которого нет в `.embraion/validation.yaml`.
+
+## Enforcement выключен
+
+Напишите:
+
+> Добавь проверку EmbrAIon в CI.
+
+По умолчанию он выключен. Чтобы проверка блокировала merge, сделайте её обязательной в настройках репозитория на GitHub. См. [Enforcement](enforcement.md).
+
+### Команды, которые выполняет агент
 
 ```bash
 embraion enforcement status
 ```
 
-Когда проект готов, установите enforcement явно. См. [Enforcement](enforcement.md).
+## Изменён защищённый путь
 
-## `Unknown validation profile`
+Напишите:
 
-CLI/enforcement ссылается на profile, которого нет в `.embraion/validation.yaml`. Настройте его или выберите существующий.
+> Проверь, менялись ли защищённые файлы.
 
-## `Unknown route` или неожиданный `host-default`
+Файлы хоста это инструкции, а не sandbox; изменение обнаруживают validation и enforcement. Без remote `check --local` в основной ветке видит только незакоммиченные изменения и сообщает об этом; для более ранних коммитов добавляется `--base-ref`.
 
-`host-default` — нормальный результат: AI client использует свой default/automatic model selection.
+### Команды, которые выполняет агент
+
+```bash
+embraion enforcement status
+embraion enforcement check --local
+embraion enforcement check --base-ref origin/main
+embraion enforcement check --local --base-ref <commit>
+```
+
+## Неожиданный `host-default` или модель не переключилась
+
+Напишите:
+
+> Покажи, какой routing получается для этой задачи.
+
+`host-default` это норма: модель выбирает сам AI-клиент. `.embraion/routing.yaml` не управляет выбором модели в интерфейсе клиента. `embraion execute` это [отдельный путь](../configuration/execution.md).
+
+### Команды, которые выполняет агент
 
 ```bash
 embraion route --host codex --route-class substantial --data PRIVATE
 ```
 
-Добавляйте routing overrides только если проекту нужен explicit host-specific selection.
+## Кэш runtime занимает место
 
-## AI всё равно изменил protected path
+Напишите:
 
-Host projection — guidance для AI-клиента, а не filesystem sandbox.
+> Покажи старые runtime EmbrAIon и удали ненужные.
 
-Deterministic protection обеспечивается validation/enforcement:
+Перед `--apply` агент покажет пробный запуск.
 
-```bash
-embraion enforcement status
-embraion enforcement check --base-ref origin/main
-```
-
-Если check должен блокировать merge, настройте branch rules.
-
-## Routing override не переключил модель в UI
-
-Для host-native work это ожидаемо.
-
-`.embraion/routing.yaml` описывает project routing contract. EmbrAIon не забирает под свой контроль Codex/Copilot/Claude UI model picker. Host остаётся authoritative для фактической model availability и execution.
-
-Проверить resolution:
-
-```bash
-embraion route --host codex --route-class complex --data PRIVATE
-```
-
-Provider-neutral `embraion execute` — отдельный путь, где EmbrAIon владеет bounded attempt loop.
-
-## После `embraion update`
-
-```bash
-embraion doctor
-embraion status
-embraion projection diff --host codex --destination .
-```
-
-`update` меняет project config/pin, но не reinstall generated host projections. Reinstall нужен только если diff показывает намеренное обновление, которое вы хотите принять.
-
-## Runtime cache problems
+### Команды, которые выполняет агент
 
 ```bash
 embraion cache list
@@ -140,20 +192,6 @@ embraion cache prune --older-than 90
 embraion cache prune --older-than 90 --apply
 ```
 
-Сначала проверяйте dry-run candidates, затем применяйте `--apply`.
+## Не помогло?
 
-## Generated files выглядят stale после update
-
-Это намеренно. Project config update не переписывает host projections.
-
-Сначала:
-
-```bash
-embraion projection diff --host codex --destination .
-```
-
-Затем reinstall, если он действительно нужен.
-
-## Всё ещё проблема?
-
-См. [Поддержку](../oss/support.md) или откройте focused GitHub Issue с версией EmbrAIon, OS, command, error output и minimal reproduction. Не включайте secrets или private project data.
+См. [Поддержку](../oss/support.md) или попросите агента подготовить GitHub Issue с версией EmbrAIon, операционной системой, командой, текстом ошибки и минимальным примером, без секретов и приватных данных проекта.

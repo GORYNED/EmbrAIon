@@ -1,83 +1,16 @@
 # Песочница за пять минут
 
-Вы можете попробовать EmbrAIon, не меняя существующую кодовую базу.
+Попробуйте EmbrAIon в новом пустом репозитории, не трогая существующий код.
 
-Песочница создаёт новый пустой Git-репозиторий, инициализирует project contract, устанавливает одну host projection и позволяет посмотреть routing и validation.
+## Что попросить у агента
 
-## 1. Создайте одноразовый репозиторий
+> Создай новый Git-репозиторий в папке embraion-playground, установи туда EmbrAIon из https://github.com/GORYNED/EmbrAIon и настрой его.
 
-```bash
-mkdir embraion-playground
-cd embraion-playground
-git init
-```
+Агент создаст папку, установит EmbrAIon, настроит проект и покажет результат в `.embraion/`. Вам нужно разрешить установку launcher и открыть новую папку в новой сессии.
 
-## 2. Инициализируйте EmbrAIon
+## Что вы должны увидеть
 
-```bash
-embraion init --name EmbrAIonPlayground
-```
-
-Что появилось:
-
-```text
-.embraion/
-├── project.yaml
-├── knowledge.yaml
-├── policy.yaml
-├── deployments.yaml
-├── routing.yaml
-├── validation.yaml
-└── agents.yaml
-```
-
-Runtime-only каталоги `.embraion/state/` и `.embraion/cache/` остаются gitignored.
-
-## 3. Установите одну host projection
-
-Для Codex:
-
-```bash
-embraion install --host codex --destination .
-```
-
-Или:
-
-```bash
-embraion install --host copilot --destination .
-embraion install --host claude-code --destination .
-```
-
-## 4. Посмотрите состояние проекта
-
-```bash
-embraion doctor
-embraion status
-embraion policy show
-embraion validation list
-```
-
-В свежем проекте validation profiles могут быть пустыми. Тогда запуск вернёт `skipped` — это не ложный pass.
-
-## 5. Проверьте routing без вызова модели
-
-```bash
-embraion route   --host codex   --route-class substantial   --data PRIVATE
-```
-
-Без project override результат должен быть `host-default`: EmbrAIon классифицирует работу, а host остаётся ответственным за фактический выбор модели.
-
-## 6. Попросите AI настроить песочницу
-
-Откройте репозиторий в установленном AI-клиенте и попробуйте естественный запрос:
-
-> Настрой EmbrAIon для этого проекта.
-
-Затем посмотрите канонический diff в `.embraion/`.
-
-Bootstrap должен сообщить, что в пустом репозитории нет application test workflow; optional slots остаются unbound, profiles — `skipped`, вместо выдуманных проверок. См. [Project Bootstrap](../configuration/bootstrap.md).
-
-## Что это показывает
+В пустом репозитории нет тестов, поэтому профили проверок остаются пустыми и дают `skipped`, а не ложный успех. Без overrides routing даёт `host-default`: модель по-прежнему выбирает хост. Агент не должен придумывать проверки ([Project Bootstrap](../configuration/bootstrap.md)).
 
 ```text
 init
@@ -91,16 +24,33 @@ normal AI conversation
 routing / validation / policy inspection
 ```
 
-Песочница намеренно не имитирует платные provider calls или сложную validation приложения.
+Песочница не имитирует платные вызовы провайдеров и тесты приложения.
 
-## Что дальше?
+## Команды, которые выполняет агент
 
-- [Minimal](../examples/minimal.md) — минимальный полноценный project overlay;
-- [Python](../examples/python.md) — обычный application code + tests;
-- [Unity](../examples/unity.md) — Unity 6 с EmbrAIon вне runtime приложения.
+```bash
+mkdir embraion-playground
+cd embraion-playground
+git init
 
-После этого переходите к [добавлению EmbrAIon в проект](first-project.md) или [подключению существующего репозитория](existing-repository.md).
+pipx install embraion
+embraion init --name EmbrAIonPlayground
+embraion update --check
+embraion update
+embraion framework install
+embraion install --host codex --destination .   # или copilot, claude-code
 
-## Очистка
+embraion doctor
+embraion status
+embraion policy show
+embraion validation list
+embraion route --host codex --route-class substantial --data PRIVATE
+```
 
-Удалите каталог `embraion-playground`, когда закончите.
+Затем агент настраивает проект по установленному `project-bootstrap/SKILL.md`. Локальные `.embraion/state/` и `.embraion/cache/` не попадают в Git.
+
+## Дальше
+
+Посмотрите примеры [Minimal](../examples/minimal.md), [Python](../examples/python.md) и [Unity](../examples/unity.md), затем [добавьте EmbrAIon в проект](first-project.md) или [подключите существующий репозиторий](existing-repository.md).
+
+Чтобы убрать за собой, попросите агента удалить папку `embraion-playground`.

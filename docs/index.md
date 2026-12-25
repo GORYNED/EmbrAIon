@@ -54,23 +54,26 @@ EmbrAIon becomes useful when:
 
 ## Quick start
 
+Open your repository in your AI client and ask:
+
+> Install EmbrAIon from https://github.com/GORYNED/EmbrAIon in this project and set it up.
+
+The agent installs EmbrAIon and [configures the project](configuration/bootstrap.md). You allow the installation and open a new session: see [what remains for you](getting-started/installation.md#what-remains-for-you). Then ask for the engineering outcome:
+
+> Fix the retry flow and add regression coverage.
+
+### Commands the agent runs
+
 ```bash
 pipx install embraion
 
 cd MyProject
 embraion init
-embraion install --host codex --destination .
+embraion update --check
+embraion update
+embraion framework install
+embraion install --host codex --destination .   # or copilot, claude-code
 ```
-
-Open the repository in your AI client and ask:
-
-> Configure EmbrAIon for this project.
-
-[Project Bootstrap](configuration/bootstrap.md) discovers project truth and real validation while preserving settings and optional routing. Then ask for the engineering outcome:
-
-> Fix the retry flow and add regression coverage.
-
-Use `copilot` or `claude-code` instead of `codex` when that is your host.
 
 Not ready to touch a real repository? [Try the Five-Minute Sandbox](getting-started/playground.md).
 

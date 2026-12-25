@@ -1,5 +1,7 @@
 # Learning
 
+**Экспериментально:** может измениться в любом релизе; см. [совместимость](https://github.com/GORYNED/EmbrAIon/blob/main/SUPPORT.md#compatibility).
+
 Learning в EmbrAIon основан на evidence и контролируется governance.
 
 Система может собирать privacy-safe observations из runtime, validation, review и eval outcomes. Повторяющееся evidence может стать candidate для reusable rule, skill, workflow, routing adjustment, knowledge entry или eval.

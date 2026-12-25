@@ -3,9 +3,11 @@
 !!! tip "Простыми словами"
     Вы по-прежнему пишете обычный запрос в Codex, Copilot или Claude Code. У AI-хоста уже есть сгенерированные native-файлы, которые связывают его с контрактом EmbrAIon в репозитории. EmbrAIon не перехватывает чат: он даёт AI-хосту общие правила проекта и предоставляет реальные команды для validation, enforcement и опционального provider execution.
 
-## Bootstrap и выполнение задачи
+## Что попросить у агента
 
-Сначала попросите «Настрой EmbrAIon для этого проекта». [Project Bootstrap](../configuration/bootstrap.md) исследует репозиторий и настраивает канонический контракт. Дальнейшая работа следует потоку:
+> Установи EmbrAIon из https://github.com/GORYNED/EmbrAIon в этот проект и настрой его.
+
+Агент установит и настроит EmbrAIon ([команды](installation.md)); вам нужно разрешить установку и открыть новую сессию. [Project Bootstrap](../configuration/bootstrap.md) записывает контракт проекта. Дальше каждый запрос идёт так:
 
 ```text
 Запрос пользователя → Lead → выбор специалистов
@@ -52,6 +54,8 @@ Routing, custom deployments, provider execution, pricing и enforcement можн
     Сгенерированные agents и skills — это host-native инструкции. Они направляют AI-клиент, но не являются исполняемыми проверками EmbrAIon.
 
 ![Инструкции и enforcement](../assets/diagrams/en/16-guidance-vs-enforcement.svg){ loading=lazy }
+
+### Команды, которые выполняет агент
 
 ```bash
 embraion validation run affected

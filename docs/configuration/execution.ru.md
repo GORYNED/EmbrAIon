@@ -1,5 +1,7 @@
 # Execution и провайдеры
 
+**Экспериментально:** может измениться в любом релизе; см. [совместимость](https://github.com/GORYNED/EmbrAIon/blob/main/SUPPORT.md#compatibility).
+
 Provider-neutral execution runtime EmbrAIon — **опциональная** возможность проекта.
 
 Он отделён от обычных разговоров Codex/Copilot/Claude. Используйте его, когда проекту нужен versioned bounded request через reviewed provider bindings с нормализованными attempts, failures, health, usage и cost evidence.

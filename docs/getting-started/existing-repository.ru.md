@@ -1,25 +1,35 @@
 # Подключить существующий репозиторий
 
-EmbrAIon можно добавить в зрелый репозиторий, не забирая ownership файлов, которыми уже управляет проект или AI-клиент.
+EmbrAIon можно добавить в зрелый репозиторий, не забирая себе файлы, которыми уже управляет проект или AI-клиент.
 
-Самый безопасный подход — пошаговое подключение.
+## Что попросить у агента
 
-## 1. Инициализируйте конфигурацию проекта
+> Установи EmbrAIon из https://github.com/GORYNED/EmbrAIon в этот проект и настрой его. Сохрани нашу конфигурацию AI-клиента и покажи конфликты до замены файлов.
 
-Из корня репозитория:
+Агент изучит `.embraion/**` и файлы хоста, покажет, что изменится, установит только согласованные компоненты и настроит проект по существующим документам, policy и CI ([Project Bootstrap](../configuration/bootstrap.md)). Он спросит вас, что делать с каждым конфликтом, и не заменит файл без вашего согласия. См. также [что остаётся вам](installation.md#what-remains-for-you).
+
+## Команды, которые выполняет агент
+
+### 1. Инициализация
 
 ```bash
+pipx install embraion
+
+cd MyProject
 embraion init
+embraion update --check
+embraion update
+embraion framework install
 embraion doctor
 ```
 
-Это создаёт `.embraion/` и local state/cache ignore rules. Исполняемые hooks и enforcement не устанавливаются.
+`init` создаёт `.embraion/` и правила ignore для локальных state и cache. Hooks и enforcement не устанавливаются. Если проект уже инициализирован, его конфигурация сохраняется.
 
-## 2. Подготовьте установку Bootstrap
+### 2. Подготовка к настройке
 
-Сначала проверьте существующие `.embraion/**` и ownership host files. Если проект уже инициализирован, сохраните его конфигурацию. Следующий шаг устанавливает canonical skills без слепой перезаписи host settings. После установки напишите «Настрой EmbrAIon для этого проекта». Bootstrap изучит существующие документы, policy и CI, сохранит намеренные settings и свяжет реальные sources/validation commands. См. [Project Bootstrap](../configuration/bootstrap.md).
+После установки skills (шаг 3) агент настраивает проект по установленному `project-bootstrap/SKILL.md`.
 
-## 3. Сначала просмотрите host adoption
+### 3. Сначала просмотрите host adoption
 
 Если в репозитории уже есть Codex/Copilot/Claude configuration, не перезаписывайте её сразу.
 
@@ -53,7 +63,7 @@ embraion install   --host codex   --component config   --config-mode merge
 
 Так project-owned Codex settings сохраняются, а EmbrAIon управляет только необходимыми ключами `[agents]` и своим отмеченным блоком внутри `developer_instructions`.
 
-## 4. Разрешайте конфликты осознанно
+### 4. Разрешайте конфликты осознанно
 
 EmbrAIon отличает сгенерированные файлы, которые можно безопасно обновить, от user-owned или локально изменённых.
 
@@ -68,7 +78,7 @@ Projection ownership state в `.embraion/state/` локален и gitignored. �
 3. предпочитайте selective installation, если нужны только некоторые components;
 4. используйте `--force` только при явно намеренной замене.
 
-## 5. Проверьте контракт проекта
+### 5. Проверьте контракт проекта
 
 ```bash
 embraion doctor
@@ -93,7 +103,7 @@ embraion projection verify --host copilot
 
 Чистая проверка завершается с кодом 0. Любой create/update/conflict/obsolete drift даёт non-zero, поэтому команда подходит для CI.
 
-## 6. Enforcement добавляйте последним
+### 6. Enforcement добавляйте последним
 
 Не начинайте adoption с merge enforcement. Сначала сделайте project policy и validation надёжными.
 

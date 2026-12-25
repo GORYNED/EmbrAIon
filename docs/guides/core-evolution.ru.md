@@ -1,5 +1,7 @@
 # Доказательства для развития Core
 
+**Экспериментально:** может измениться в любом релизе; см. [совместимость](https://github.com/GORYNED/EmbrAIon/blob/main/SUPPORT.md#compatibility).
+
 AI-First Engineering System EmbrAIon меняет Core только после фиксации достоверного live baseline, калибровки доверенного oracle, сопоставимых результатов и обычного [review workflow](runs-review.md). Результат эксперимента рекомендательный: `eligible` означает готовность evidence к review, но не разрешает изменение Core, merge, релиз, публикацию или внешнее действие. Promotion использует существующий [learning workflow](../learning.md); confidence и число наблюдений сами по себе недостаточны.
 
 ## Этап 0: Создать основу

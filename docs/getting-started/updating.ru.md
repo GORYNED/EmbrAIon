@@ -1,87 +1,37 @@
 # Безопасное обновление
 
-У EmbrAIon есть две версии, о которых нужно помнить:
-
-1. глобальный launcher, установленный на машине;
-2. точная framework release, закреплённая каждым проектом.
-
-Обновление проекта всегда намеренное.
+Версий две: launcher на машине и релиз, который закрепил каждый проект. Обновление launcher не мигрирует проекты.
 
 ![Безопасное обновление](../assets/diagrams/en/11-safe-update.svg){ loading=lazy }
 
-## Проверка новой release
+## Что попросить у агента
 
-```bash
-embraion update --check
-embraion update --check --json
-```
+> Обнови EmbrAIon в этом проекте.
 
-Проверка только читает: она сравнивает launcher и pin текущего проекта с последней stable GitHub Release, проверяет, что release содержит ожидаемый wheel и SHA-256 digest, и выводит следующие шаги. Файлы проекта не меняются.
+Агент обновит launcher, переведёт pin проекта, обновит файлы хоста, запустит проверки и исправит то, о чём они сообщат. Вам нужно разрешить обновление и открыть новую сессию AI-клиента. См. [что остаётся вам](installation.md#what-remains-for-you).
 
-## Обычный процесс обновления
-
-Сначала обновите launcher:
+## Команды, которые выполняет агент
 
 ```bash
 pipx upgrade embraion
-```
 
-Затем внутри проекта:
-
-```bash
 cd MyProject
+embraion update --check
 embraion update
+embraion framework install
+embraion projection diff --host codex --destination .
+embraion install --host codex --destination .
 embraion doctor
 embraion status
+embraion check
 ```
 
-Обновление launcher не мигрирует все репозитории автоматически.
+`update --check` только читает: сравнивает launcher и pin с последним стабильным релизом и проверяет его wheel и SHA-256 digest (`--json` для скриптов).
 
-## Почему launcher должен соответствовать target version
+В конце `embraion update` перечисляет команды `embraion install --host ...` для каждого установленного хоста, чьи файлы устарели; выполните каждую. `status`, `doctor` и `check` тоже сообщают об устаревших файлах хоста, в том числе после изменения защищённых путей.
 
-Safe configuration normalization принадлежит установленной версии launcher.
+## Что меняет update
 
-Поэтому `embraion update` целится в установленную launcher version, а не пытается заставить одну версию угадывать schema/defaults другой.
+`update` переводит проект на версию установленного launcher, поэтому для другого релиза сначала установите другой launcher. Команда меняет pin, добавляет недостающие совместимые значения по умолчанию и сохраняет значения проекта. Новую конфигурацию она проверяет до записи и при несовместимости ничего не меняет. Миграцию неполной структуры она не угадывает и файлы хоста сама не переписывает.
 
-Если нужна другая опубликованная release, сначала установите нужную launcher version, затем запускайте `embraion update`.
-
-## Что update может изменить
-
-Для совместимого modular layout `.embraion/` update может:
-
-- переместить project pin на активную launcher version;
-- добавить отсутствующие совместимые defaults;
-- сохранить существующие project-owned values.
-
-До записи EmbrAIon строит и валидирует candidate configuration всех канонических project files.
-
-## Что update не делает
-
-`embraion update` **не**:
-
-- угадывает migration для неполного/legacy layout;
-- эвристически переписывает несовместимые user-owned values;
-- автоматически обновляет Codex/Copilot/Claude/Portable projections;
-- переписывает projection ownership state.
-
-При несовместимости update завершается до перезаписи канонических файлов.
-
-## Отдельно проверяйте host projections
-
-После update:
-
-```bash
-embraion projection diff --host codex --destination .
-```
-
-Переустанавливайте projection только если осознанно хотите принять новое generated output.
-
-## Version resolution
-
-Старые проекты могут оставаться на старых опубликованных releases, даже если глобальный launcher новее. Обычные команды могут разрешить точный project runtime из локального cache.
-
-См. [Runtime и разрешение версий](../reference/runtime-version-resolution.md).
-
-## Совместимость pre-1.0
-
-Patch releases предназначены для совместимых исправлений и улучшений. Minor releases могут развивать framework contracts. Перед обновлением production-репозитория между minor versions проверяйте release notes.
+Проект может оставаться на старом релизе; см. [Runtime и разрешение версий](../reference/runtime-version-resolution.md). Что остаётся стабильным между версиями, описано в разделе [о совместимости](https://github.com/GORYNED/EmbrAIon/blob/main/SUPPORT.md#compatibility).

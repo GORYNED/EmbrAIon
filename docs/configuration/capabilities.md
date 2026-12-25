@@ -1,5 +1,7 @@
 # External capabilities
 
+**Experimental:** may change in any release; see [compatibility](https://github.com/GORYNED/EmbrAIon/blob/main/SUPPORT.md#compatibility).
+
 External capabilities are optional project declarations in `.embraion/external-capabilities.yaml`. They describe independently installed software or host features that a project may need. EmbrAIon Core rules and project contracts remain authoritative. The file is absent by default; absence means an empty inventory. Declarations never install software, fetch sources, enable a host plugin, grant access, or prove that a skill ran.
 
 The inventory has a strict, versioned [schema](https://github.com/GORYNED/EmbrAIon/blob/main/schemas/external-capabilities.schema.json). The host or user controls installation and discovery of `host-managed` capabilities. EmbrAIon records metadata and reports bounded diagnostics; it does not install, copy, or replace host capabilities. A project can ask in natural language to install a capability through its host's supported workflow, verify that installation there, then ask EmbrAIon to register its actual source, version or digest, license, host, access, and data class. Registration describes the project requirement; it is not a gate that makes an installed capability available to the host.

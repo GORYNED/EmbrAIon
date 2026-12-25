@@ -3,9 +3,11 @@
 !!! tip "In plain English"
     You still type a normal request into Codex, Copilot, or Claude Code. The host already has generated native files that point it at the repository's EmbrAIon contract. EmbrAIon does not intercept the chat; it gives the host shared project rules and provides real commands for validation, enforcement, and optional provider execution.
 
-## Bootstrap and task execution
+## Ask your agent
 
-First ask “Configure EmbrAIon for this project.” [Project Bootstrap](../configuration/bootstrap.md) discovers the repository and configures its canonical contract. Subsequent work follows this flow:
+> Install EmbrAIon from https://github.com/GORYNED/EmbrAIon in this project and set it up.
+
+The agent installs and configures EmbrAIon ([commands](installation.md#commands-the-agent-runs)); you allow the installation and open a new session. [Project Bootstrap](../configuration/bootstrap.md) records the project's contract. Each later request follows this flow:
 
 ```text
 User prompt → Lead → specialist selection
@@ -52,6 +54,8 @@ Routing, custom deployments, provider execution, pricing, and enforcement can st
     Generated agents and skills are host-native instructions. They guide the AI client. They are not the same thing as executable framework checks.
 
 ![Guidance vs enforcement](../assets/diagrams/en/16-guidance-vs-enforcement.svg){ loading=lazy }
+
+### Commands the agent runs
 
 ```bash
 embraion validation run affected

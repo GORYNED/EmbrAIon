@@ -1,49 +1,91 @@
 # Troubleshooting
 
-Start with:
+Ask your agent first; it runs the commands below.
+
+## Start here
+
+Ask:
+
+> Check the EmbrAIon setup of this project and fix what is wrong.
+
+### Commands the agent runs
 
 ```bash
 embraion doctor
 embraion status
 ```
 
-These commands resolve most configuration/runtime questions faster than manually inspecting generated files.
+## `embraion` is not found
+
+Ask:
+
+> Make the `embraion` command available in new sessions.
+
+The launcher is not on `PATH`, often after an installation into a virtual environment. Open a new session afterwards.
+
+### Commands the agent runs
+
+```bash
+embraion --version
+pipx ensurepath
+```
 
 ## `Invalid .embraion/...`
 
-EmbrAIon validates canonical project configuration against its schema and fails closed on malformed values.
+Ask:
 
-Common causes:
+> Fix the invalid EmbrAIon configuration.
 
-- a list was written as a string;
-- a required agent field is missing;
-- an unsupported data class/access value was used;
-- configuration was placed in the wrong `.embraion/` file.
+`embraion doctor` reports a broken `.embraion` file as an error and exits 1. Typical causes: a string instead of a list, a missing field, an unsupported data class or access value, settings in the wrong file. Fix the [canonical file](../configuration/project-files.md), not generated host output.
 
-Use the [Project Configuration Files](../configuration/project-files.md) reference and correct the canonical file rather than editing generated host output.
+### Commands the agent runs
+
+```bash
+embraion doctor
+embraion validate
+```
 
 ## `Projection conflicts with user-modified or unowned files`
 
-Preview ownership:
+Ask:
+
+> Show me the EmbrAIon file conflicts and install only the parts that do not replace our files.
+
+The agent uses `--force` only after you decide that EmbrAIon should replace the file.
+
+### Commands the agent runs
 
 ```bash
 embraion projection diff --host codex --destination .
-```
-
-For a mature repository, adopt only the component you want:
-
-```bash
 embraion projection diff --host codex --destination . --component skills
 embraion install --host codex --destination . --component skills
 ```
 
-Use `--force` only after deciding EmbrAIon should intentionally replace the conflicting file.
+## Host files are outdated
 
-## Launcher/project version mismatch
+Ask:
 
-A project pins its EmbrAIon release in `.embraion/project.yaml`. Ordinary commands can resolve that exact published runtime from the cache.
+> Refresh the EmbrAIon files for our AI client.
 
-To intentionally move the project forward:
+`update` does not rewrite host files; it lists the `install` commands to run. `status`, `doctor` and `check` report outdated files, also after a change of protected paths. Open a new session afterwards.
+
+### Commands the agent runs
+
+```bash
+embraion status
+embraion projection diff --host codex --destination .
+embraion install --host codex --destination .
+```
+
+## Launcher and project versions differ
+
+Ask:
+
+> Move this project to the current EmbrAIon release.
+
+Ordinary commands run the pinned release from the cache, so a difference is fine until you want to [update](../getting-started/updating.md).
+
+### Commands the agent runs
 
 ```bash
 pipx upgrade embraion
@@ -51,131 +93,105 @@ cd MyProject
 embraion update
 ```
 
-Safe configuration normalization targets the installed launcher version. Do not ask a different launcher release to guess another version's configuration contract.
+## `Validation ... skipped` or `NOT RUN  validation`
 
-See [Runtime & Version Resolution](../reference/runtime-version-resolution.md).
+Ask:
 
-## `Validation ... skipped`
+> Record our real test commands and include them in the EmbrAIon check.
 
-The profile exists but contains no commands.
+`skipped` means the profile has no commands. `NOT RUN  validation` means `check` does not run project tests; list profiles under `check.validation-profiles` in `.embraion/policy.yaml`.
 
-Inspect:
+### Commands the agent runs
 
 ```bash
 embraion validation list
+embraion validation run affected
+embraion check
 ```
-
-Then add real commands to `.embraion/validation.yaml`. `skipped` is intentionally not treated as `passed`.
 
 ## Validation failed
 
-Run the profile directly and inspect its redacted command output:
+Ask:
+
+> Run the failing check, find the cause and fix it.
+
+The agent fixes the project and does not weaken policy to get a pass.
+
+### Commands the agent runs
 
 ```bash
 embraion validation run affected
 ```
 
-Fix the project failure first. Do not weaken policy merely to make the gate green.
+## `Unknown validation profile`
+
+Ask:
+
+> Fix the validation profile name.
+
+The request names a profile that `.embraion/validation.yaml` does not declare.
 
 ## Enforcement is disabled
 
-That is the default.
+Ask:
 
-Inspect:
+> Add the EmbrAIon check to CI.
+
+It is off by default. To block merges, you make the check required in the GitHub repository settings. See [Enforcement](enforcement.md).
+
+### Commands the agent runs
 
 ```bash
 embraion enforcement status
 ```
 
-When the project is ready, install enforcement explicitly. See [Enforcement](enforcement.md).
+## A protected path was changed
 
-## `Unknown validation profile`
+Ask:
 
-The enforcement or CLI request names a profile not declared in `.embraion/validation.yaml`. Either configure the profile or select an existing one.
+> Check whether protected files were changed.
 
-## `Unknown route` or unexpected `host-default`
+Host files are guidance, not a sandbox; validation and enforcement detect the change. Without a remote, `check --local` on the default branch covers uncommitted changes only and says so; add `--base-ref` for earlier commits.
 
-`host-default` is normal. It means EmbrAIon is allowing the AI client to use its own default/automatic model selection.
+### Commands the agent runs
 
-Inspect routing:
+```bash
+embraion enforcement status
+embraion enforcement check --local
+embraion enforcement check --base-ref origin/main
+embraion enforcement check --local --base-ref <commit>
+```
+
+## Unexpected `host-default` or the model did not switch
+
+Ask:
+
+> Show how routing resolves for this task.
+
+`host-default` is normal: the AI client chooses its own model. `.embraion/routing.yaml` does not control the model picker of the client. `embraion execute` is a [separate path](../configuration/execution.md).
+
+### Commands the agent runs
 
 ```bash
 embraion route --host codex --route-class substantial --data PRIVATE
 ```
 
-Only add `.embraion/routing.yaml` overrides when explicit host-specific selection is actually needed.
+## Runtime cache takes space
 
-## AI still changed a protected path
+Ask:
 
-A host projection is guidance delivered to the AI client; it is not a filesystem sandbox.
+> Show old EmbrAIon runtimes and remove the ones we do not need.
 
-If a host-native agent writes a protected path anyway, the deterministic protection point is validation/enforcement:
+The agent shows the dry run before `--apply`.
 
-```bash
-embraion enforcement status
-embraion enforcement check --base-ref origin/main
-```
-
-Configure branch rules if the enforcement status check must block merge.
-
-## A routing override did not switch the model in the UI
-
-That can be expected for host-native work.
-
-`.embraion/routing.yaml` expresses the project routing contract. EmbrAIon does not transparently take control of the Codex/Copilot/Claude UI model picker. The host remains authoritative for actual host-native model availability and execution.
-
-Use `embraion route` to inspect what the project contract resolves:
-
-```bash
-embraion route --host codex --route-class complex --data PRIVATE
-```
-
-Provider-neutral execution through `embraion execute` is a separate path where EmbrAIon owns the bounded attempt loop.
-
-## After `embraion update`
-
-Run:
-
-```bash
-embraion doctor
-embraion status
-embraion projection diff --host codex --destination .
-```
-
-`embraion update` changes the project configuration/pin but does not silently reinstall generated host projections. Reinstall a projection only when the diff shows an intentional update you want to adopt.
-
-## Runtime cache problems
-
-Inspect:
+### Commands the agent runs
 
 ```bash
 embraion cache list
-```
-
-Dry-run cleanup:
-
-```bash
 embraion cache prune --older-than 90
-```
-
-Apply only after reviewing candidates:
-
-```bash
 embraion cache prune --older-than 90 --apply
 ```
 
-## Generated files look stale after `embraion update`
-
-That is intentional. Updating the project configuration does not silently rewrite host projections.
-
-Preview first:
-
-```bash
-embraion projection diff --host codex --destination .
-```
-
-Then reinstall deliberately if wanted.
-
 ## Still stuck?
 
-See [Support](../oss/support.md) or open a focused GitHub Issue with the EmbrAIon version, operating system, command, error output, and minimal reproduction. Do not include secrets or private project data.
+See [Support](../oss/support.md), or ask the agent to prepare a GitHub Issue with the EmbrAIon version, operating system, command, error output and a minimal reproduction, without secrets or private project data.
