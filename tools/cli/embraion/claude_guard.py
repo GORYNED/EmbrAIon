@@ -6,6 +6,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+from yaml import YAMLError
+
 from .claude_native import _SAFE_ID, _installation, observer_status, read_config
 from .policy import effective_policy, path_matches
 from .project import _projection_target
@@ -105,7 +107,7 @@ def _search_scope(tool: str, inputs: dict[str, Any], root: Path, *, cwd: Path | 
 def _verified(root: Path) -> bool:
     try:
         return observer_status(root).get("installation") == "verified"
-    except (OSError, ValueError, RuntimeError):
+    except (OSError, ValueError, RuntimeError, YAMLError):
         return False
 
 
@@ -114,7 +116,7 @@ def _protected_patterns(root: Path) -> list[str] | None:
         patterns = list(effective_policy(root)["sources"].get("protected") or [])
         path_matches("", patterns)  # Validate bounded pattern complexity for every read tool.
         return patterns
-    except (OSError, ValueError, RuntimeError):
+    except (OSError, ValueError, RuntimeError, YAMLError):
         return None
 
 
@@ -122,6 +124,20 @@ def _matches_protected(path: str, patterns: list[str], root: Path) -> bool:
     if _case_insensitive_paths(root):
         return path_matches(path.casefold(), [pattern.casefold() for pattern in patterns])
     return path_matches(path, patterns)
+
+
+def deny_scoped(payload: Any) -> dict[str, Any]:
+    """Deny only a scoped identity, for a project whose configuration cannot be read."""
+    if not isinstance(payload, dict) or payload.get("hook_event_name") != "PreToolUse":
+        return {}
+    tool, inputs = payload.get("tool_name"), payload.get("tool_input")
+    if tool in _LAUNCH_TOOLS:
+        identity = inputs.get("subagent_type") if isinstance(inputs, dict) else None
+    else:
+        identity = payload.get("agent_type") if tool in _READ_TOOLS else None
+    if isinstance(identity, str) and identity.startswith(_SCOPED_PREFIX):
+        return _deny("Scoped agent configuration is unavailable.")
+    return {}
 
 
 def guard(payload: Any, project: Path | None = None) -> dict[str, Any]:
@@ -145,13 +161,9 @@ def guard(payload: Any, project: Path | None = None) -> dict[str, Any]:
     try:
         config = read_config(root)
         installation, assignments = _installation(root) if config is not None else ("missing", [])
-    except (OSError, ValueError, RuntimeError):
+    except (OSError, ValueError, RuntimeError, YAMLError):
         # A malformed configuration cannot authorize a scoped invocation.
-        if tool in _LAUNCH_TOOLS and isinstance(inputs, dict) and str(inputs.get("subagent_type", "")).startswith(_SCOPED_PREFIX):
-            return _deny("Scoped agent configuration is unavailable.")
-        if tool in _READ_TOOLS and isinstance(agent_type, str) and agent_type.startswith(_SCOPED_PREFIX):
-            return _deny("Scoped agent configuration is unavailable.")
-        return {}
+        return deny_scoped(payload)
 
     scoped_names = {record["plan"]["scoped-definition"]["name"] for record in assignments}
     if tool in _LAUNCH_TOOLS:

@@ -18,7 +18,7 @@
       "required": ["id", "kind", "source", "license", "hosts", "env-vars", "access", "data-class"],
       "properties": {
         "id": {"type": "string", "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$", "maxLength": 80},
-        "kind": {"enum": ["managed-bundle", "host-managed"]},
+        "kind": {"enum": ["host-managed"]},
         "source": {"type": "string", "minLength": 1, "maxLength": 512},
         "version": {"type": "string", "pattern": "^v?[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?$", "maxLength": 100},
         "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
@@ -40,22 +40,11 @@
           "items": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "maxLength": 128}
         },
         "access": {"enum": ["read-only", "workspace-write", "external-execution"]},
-        "data-class": {"enum": ["PUBLIC", "PRIVATE", "CONFIDENTIAL"]},
-        "selected-skills": {
-          "type": "array", "uniqueItems": true,
-          "items": {"type": "string", "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$", "maxLength": 80}
-        }
+        "data-class": {"enum": ["PUBLIC", "PRIVATE", "CONFIDENTIAL"]}
       },
       "oneOf": [
         {"required": ["version"], "not": {"required": ["digest"]}},
         {"required": ["digest"], "not": {"required": ["version"]}}
-      ],
-      "allOf": [
-        {"$comment": "Legacy Unity bundle inventory is retained for read-only diagnostics; projection and update reject it because the bundle was removed.",
-         "if": {"properties": {"kind": {"const": "managed-bundle"}}},
-         "then": {"properties": {"id": {"const": "unity"}, "source": {"const": "builtin:unity"}, "selected-skills": {"minItems": 1}}, "required": ["version", "selected-skills"]}},
-        {"if": {"properties": {"kind": {"const": "host-managed"}}},
-         "then": {"properties": {"selected-skills": {"maxItems": 0}}}}
       ],
       "additionalProperties": false
     }

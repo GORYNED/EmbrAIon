@@ -46,7 +46,7 @@ EmbrAIon provides nine canonical semantic slots for project-specific truth:
 
 The slots are built into EmbrAIon; the project supplies only its own file references. The `decisions` slot is the exception: it binds a folder, which `embraion context` does not load as text.
 
-Starting with EmbrAIon v0.10.0, the top-level `slots` key in `.embraion/knowledge.yaml` is framework-reserved for this contract. This is an intentional pre-1.0 breaking cleanup; do not use `slots` as an arbitrary custom knowledge ID.
+Starting with EmbrAIon v0.10.0, the top-level `slots` key in `.embraion/knowledge.yaml` is framework-reserved for this contract. Do not use `slots` as an arbitrary custom knowledge ID.
 
 ```yaml
 slots:

@@ -36,12 +36,6 @@ class ExternalCapabilitiesTests(unittest.TestCase):
             "framework": {"repository": "GORYNED/EmbrAIon", "version": "0.20.0"},
             "project": {"name": "Consumer"},
         })
-        self.unity = {
-            "id": "unity", "kind": "managed-bundle", "source": "builtin:unity",
-            "version": "0.20.0", "license": "MIT", "hosts": ["codex"],
-            "env-vars": [], "access": "workspace-write", "data-class": "PRIVATE",
-            "selected-skills": ["unity-asset-audit"],
-        }
         self.external = {
             "id": "spec-kit", "kind": "host-managed",
             "source": "https://github.com/github/spec-kit", "version": "1.2.3",
@@ -59,45 +53,16 @@ class ExternalCapabilitiesTests(unittest.TestCase):
             "schema-version": 1, "capabilities": list(entries),
         })
 
-    def _manifest(self) -> Path:
-        extension = self.root / "extensions/unity"
-        skill = extension / "skills/unity-asset-audit"
-        skill.mkdir(parents=True)
-        (skill / "SKILL.md").write_text("# Audit\n", encoding="utf-8")
-        self._yaml(extension / "manifest.yaml", {
-            "schema-version": 1, "id": "unity", "version": "0.20.0", "license": "MIT",
-            "skills": {"unity-asset-audit": "skills/unity-asset-audit"},
-        })
-        return skill
-
     def test_absent_inventory_is_empty(self) -> None:
         self.assertEqual([], read_external_capabilities(self.root, self.project)["capabilities"])
         self.assertEqual([], diagnose_external_capabilities(self.root, self.project, "codex", now=NOW)["capabilities"])
         self.assertEqual({}, projected_skills(self.root, self.project, "codex"))
 
-    def test_legacy_bundle_is_readable_but_projection_is_removed(self) -> None:
-        self._manifest()
-        self._inventory(self.unity)
-        self.assertEqual(self.unity, read_external_capabilities(self.root, self.project)["capabilities"][0])
-        with self.assertRaisesRegex(RuntimeError, "Unity bundle has been removed"):
-            projected_skills(self.root, self.project, "codex")
-        self.assertEqual({}, projected_skills(self.root, self.project, "claude-code"))
-
-    def test_legacy_bundle_cannot_use_existing_source_files(self) -> None:
-        self._manifest()
-        self._inventory({**self.unity, "selected-skills": ["unity-not-listed"]})
-        with self.assertRaisesRegex(RuntimeError, "removed"):
-            projected_skills(self.root, self.project, "codex")
-
     def test_stage_separation_and_environment_name_only(self) -> None:
-        self._manifest()
-        self._inventory(self.unity, self.external)
+        self._inventory(self.external)
         report = diagnose_external_capabilities(self.root, self.project, "codex",
                                                 environ={"SPEC_KIT_TOKEN": "sensitive-value"}, now=NOW)
         rows = {row["id"]: row for row in report["capabilities"]}
-        self.assertEqual("unverified", rows["unity"]["stages"]["installed-config"]["status"])
-        self.assertEqual("unverified", rows["unity"]["stages"]["host-discovered"]["status"])
-        self.assertIn("removed", rows["unity"]["issue"])
         self.assertEqual("unverified", rows["spec-kit"]["stages"]["installed-config"]["status"])
         self.assertEqual("unverified", rows["spec-kit"]["stages"]["executed"]["status"])
         self.assertEqual([{"name": "SPEC_KIT_TOKEN", "present": True}], rows["spec-kit"]["required-env"])
@@ -125,22 +90,11 @@ class ExternalCapabilitiesTests(unittest.TestCase):
         forged = diagnose_external_capabilities(self.root, self.project, "codex", observation=observed, now=NOW)
         self.assertEqual("identity-mismatch", forged["observation-status"])
 
-    def test_legacy_observation_cannot_verify_removed_bundle(self) -> None:
-        self._manifest()
-        self._inventory(self.unity)
-        observed = {"schema-version": 1, "scope": observation_scope(self.root, self.project, "codex"),
-                    "host": "codex", "observed-at": NOW.isoformat(), "capabilities": [{
-                        "id": "unity", "source": "builtin:unity", "version-or-digest": "0.20.0",
-                        "stages": ["installed-config", "executed"]}]}
-        report = diagnose_external_capabilities(self.root, self.project, "codex", observation=observed, now=NOW)
-        row = report["capabilities"][0]
-        self.assertIn("removed", row["issue"])
-        self.assertTrue(all(stage["status"] == "unverified" for stage in row["stages"].values()
-                            if stage is not row["stages"]["declared"]))
-
     def test_invalid_metadata_and_embedded_secrets_rejected_without_echo(self) -> None:
         for entry in (
             {**self.external, "token": "sensitive-value"},
+            {**self.external, "kind": "managed-bundle"},
+            {**self.external, "selected-skills": ["some-skill"]},
             {**self.external, "source": "https://user:sensitive-value@github.com/github/spec-kit"},  # privacy: ok
             {**self.external, "source": "https://github.com/github/spec-kit?token=sensitive-value"},
             {**self.external, "data-class": "UNKNOWN"},

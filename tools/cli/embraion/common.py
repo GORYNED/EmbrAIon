@@ -111,6 +111,21 @@ def read_yaml(path: Path) -> Any:
         if error.problem_mark is not None:
             error.problem_mark.name = str(path)
         raise
+    except yaml.reader.ReaderError as error:
+        error.name = str(path)
+        raise
+
+
+def yaml_error_text(error: yaml.YAMLError) -> str:
+    """Name the file, place and problem of a YAML error without quoting the file content."""
+    mark = getattr(error, "problem_mark", None)
+    if mark is not None:
+        place = f"{mark.name}, line {mark.line + 1}, column {mark.column + 1}: "
+    else:
+        name = getattr(error, "name", None)
+        place = f"{name}: " if name else ""
+    problem = getattr(error, "problem", None) or getattr(error, "reason", None) or "the file cannot be read"
+    return f"{place}not valid YAML: {problem}"
 
 
 def atomic_write_bytes(path: Path, content: bytes, *, mode: int | None = None) -> None:
@@ -144,7 +159,10 @@ def write_json(path: Path, data: Any) -> None:
 
 def framework_version(root: Path) -> str:
     data = read_yaml(root / "framework.yaml") or {}
-    return str(data.get("version", "0.1.0-dev"))
+    version = data.get("version")
+    if not version:
+        raise RuntimeError(f"Missing version in {root / 'framework.yaml'}")
+    return str(version)
 
 
 def iter_text_files(root: Path) -> Iterable[Path]:

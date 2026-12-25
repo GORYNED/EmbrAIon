@@ -20,93 +20,58 @@ GitHub — поддерживаемая платформа хостинга и �
 
 Универсальные правила остаются в workflow [worktree](https://github.com/GORYNED/EmbrAIon/blob/main/core/workflows/worktree.md) и [delivery](https://github.com/GORYNED/EmbrAIon/blob/main/core/workflows/delivery.md). Их механика Git и GitHub описана в [одном месте](https://github.com/GORYNED/EmbrAIon/blob/main/core/workflows/git.md). Решение записано в [ADR 0001](../architecture/decisions/0001-git-is-a-prerequisite-git-mechanics-live-in-one-place.md).
 
-## Установите launcher
+## Что попросить у агента
+
+Откройте проект в своём AI-клиенте и напишите:
+
+> Установи EmbrAIon из https://github.com/GORYNED/EmbrAIon в этот проект и настрой его.
+
+Агент проверит Python, Git и репозиторий, установит launcher, закрепит релиз, установит файлы для вашего AI-клиента и настроит проект: запишет его документы, проверки и защищённые пути по установленному `project-bootstrap/SKILL.md` (`.claude/skills/` для Claude Code, `.agents/skills/` для Codex, `.github/skills/` для Copilot). Просьба «настрой EmbrAIon» включает и установку, и настройку. Пока не сделано и то и другое, `embraion doctor` сообщает, что настройка не закончена. Если хост ещё не загрузил skill, агент сначала читает официальные инструкции по установке.
+
+## Что остаётся вам {#what-remains-for-you}
+
+- разрешить установку launcher;
+- открыть новую сессию AI-клиента: новые правила он загружает при её старте;
+- подтверждать изменения защищённых файлов, когда клиент спросит;
+- если хотите сделать проверку обязательной, включить это в настройках репозитория на GitHub.
+
+## Команды, которые выполняет агент
 
 ```bash
 pipx install embraion
+
+cd MyProject
+embraion init
+embraion update --check
+embraion update
+embraion framework install
+embraion install --host codex --destination .   # или copilot, claude-code
 ```
 
-Проверьте установку:
+Затем агент настраивает проект ([Project Bootstrap](../configuration/bootstrap.md)).
+
+Если `update --check` сообщает, что launcher устарел, агент обновляет его (`pipx upgrade embraion`) до `update`. Если проверка релиза или runtime не прошла, настройка не закончена, и агент сообщает об этом.
+
+Если `pipx` нет, установите launcher в виртуальное окружение (`python -m venv`, затем `pip install embraion`) и добавьте `embraion` в `PATH`, чтобы следующие сессии его находили.
+
+Проверка launcher:
 
 ```bash
 embraion --version
 embraion help
 ```
 
-Если EmbrAIon уже установлен:
+## Один launcher, разные версии проектов
 
-```bash
-pipx upgrade embraion
-```
+Установка launcher не меняет ни один репозиторий. Каждый проект записывает свою версию в `.embraion/project.yaml`. Если она отличается от версии launcher, EmbrAIon запускает именно этот опубликованный релиз из `~/.embraion/versions/<version>/`.
 
-## Что происходит после `pipx install`?
+## Особенности платформ
 
-На этом этапе **ни один репозиторий не изменён**.
-
-Вы установили только launcher-команду.
-
-Репозиторий становится EmbrAIon-проектом по вашему запросу агенту. Агент
-проверяет launcher и репозиторий, закрепляет официальный release artifact,
-устанавливает runtime проекта и проекцию хоста, затем по возможности проверяет
-результат в новой сессии.
-Для установки общего ПО на машине может понадобиться ваше разрешение; вводить
-команды или править YAML самому не требуется. Если хост ещё не загрузил
-`project-bootstrap`, агент сначала должен найти официальные инструкции.
-Проверка файлов сама по себе не доказывает загрузку skill хостом.
-
-Настройка состоит из двух частей, и просьба «настрой EmbrAIon для этого проекта» включает
-обе. Команды устанавливают EmbrAIon. Затем агент в той же сессии настраивает его: изучает
-проект и записывает его документы, проверки и защищённые пути по установленному
-`project-bootstrap/SKILL.md` (`.claude/skills/` для Claude Code, `.agents/skills/` для Codex,
-`.github/skills/` для Copilot). До этого `embraion doctor` сообщает, что настройка не
-закончена. После неё откройте новую сессию: хост загружает новые правила при её старте.
-
-Для ручной настройки доступна эквивалентная команда:
-
-```bash
-cd MyProject
-embraion init
-embraion update --check
-embraion update
-embraion framework install
-```
-
-Если `update --check` сообщает об устаревшем launcher, обновите его до команды
-`update`: pin проекта не меняется автоматически вслед за глобальным обновлением.
-Ошибка проверки релиза или runtime означает незавершённую настройку. Затем
-устанавливаются нужные host projections и открывается новая сессия хоста.
-
-## Почему одного launcher достаточно
-
-Проект хранит framework version в `.embraion/project.yaml`.
-
-Если pin отличается от версии глобального launcher, EmbrAIon может разрешить точную опубликованную project runtime в изолированный cache:
-
-```text
-~/.embraion/versions/<version>/
-```
-
-Так разные проекты могут оставаться на разных версиях EmbrAIon без отдельных глобальных CLI.
-
-## Примечания по платформам
-
-### Windows
-
-Используйте Python 3.11+ и `pipx`. После `pipx ensurepath` заново откройте PowerShell, чтобы обновился PATH.
-
-### macOS
-
-`pipx` через Homebrew — удобный вариант, но подойдёт любой управляемый Python 3.11+ environment.
-
-### Linux
-
-Установите Python 3.11+ и `pipx` предпочтительным способом вашего дистрибутива, затем установите `embraion` через `pipx`.
-
-Контракт EmbrAIon переносим между репозиториями; собственные validation commands проекта могут оставаться platform-specific.
-
-После `init` установите host projection, откройте репозиторий в этом хосте и напишите «Настрой EmbrAIon для этого проекта». См. [Project Bootstrap](../configuration/bootstrap.md).
+- **Windows:** после `pipx ensurepath` заново откройте PowerShell, чтобы обновился `PATH`.
+- **macOS:** удобно ставить `pipx` через Homebrew.
+- **Linux:** установите Python 3.11+ и `pipx` из пакетов своего дистрибутива.
 
 ## Дальше
 
-- Хотите нулевой риск? [Попробуйте песочницу](playground.md).
-- Готовы к репозиторию? [Добавьте EmbrAIon в проект](first-project.md).
+- Хотите попробовать без риска? [Откройте песочницу](playground.md).
+- Готовы подключить репозиторий? [Добавьте EmbrAIon в проект](first-project.md).

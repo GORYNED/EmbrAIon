@@ -1,5 +1,43 @@
 # Changelog
 
+## 1.0.0 - 2026-12-25
+
+The first stable release. The commands, project files, exit codes and JSON fields listed as stable in [SUPPORT.md](SUPPORT.md#compatibility) now change incompatibly only in a new major version. The commands `execute`, `execution`, `pricing`, `learning`, `eval`, `claude-native` and `capabilities` are marked experimental and may change in any release.
+
+This release was not checked live in Codex and GitHub Copilot. Earlier versions worked there, because EmbrAIon was originally developed with them; automated tests cover the generated files.
+
+### Added
+
+- EmbrAIon says when the installed host files are out of date: after an update, and after a change of protected paths, project specialists or other project settings. `embraion update` ends with the `embraion install` commands to run, `status` and `doctor` show a warning, and `check` fails with the command. Before, a project kept the old instructions without notice.
+- The documentation starts with what to ask the agent. The commands follow as reference, because the agent runs them.
+
+### Changed
+
+- `embraion check` reports `NOT RUN  validation` when the project's own commands are not part of the check, and its last line names every check that did not run. The JSON report has `not-run`. Before, a pass did not say that the project's tests had not run.
+- `embraion doctor` reports a `.embraion` file that is not valid YAML as an error and exits 1. It also lists the declared project documents, and diagnoses declared capabilities for every installed host instead of Codex only.
+- A project file that is not valid YAML stops any command with one message that names the file, line and column, instead of a Python traceback.
+- `embraion route --audit-authority` says that a generated host file is out of date or edited, once for each file, instead of calling its lines duplicate routing facts.
+- `embraion enforcement check --local` says when it could compare only uncommitted changes, because the repository has no remote.
+- `embraion update` says when the version is unchanged.
+- The published package no longer contains the raw evaluation reports, which were most of its size. They stay in the repository.
+
+### Removed
+
+Breaking for projects on 0.x:
+
+- The `builtin:unity` capability entry (`kind: managed-bundle`) and the `selected-skills` key in `.embraion/external-capabilities.yaml`.
+- Version pins that end in `-dev`.
+- Projection records without a destination, `.embraion/state/projections/<host>.json`.
+- Null `proposed-target.id` values in learning records.
+- The `status` field of `framework.yaml`.
+- In the JSON report of `embraion doctor`, `project-controls.knowledge` is now `project-controls.knowledge-maintenance`, and `project-controls.capabilities.host` is replaced by `hosts` and a `host` in each entry.
+
+### Upgrade notes
+
+- Upgrade the launcher, run `embraion update`, and then run the `embraion install` commands it prints. Open a new session of the AI client afterwards.
+- `embraion check` can fail after this upgrade in a project whose host files were already out of date. Run the command it prints.
+- To run the project's tests as part of `embraion check`, list the profiles under `check.validation-profiles` in `.embraion/policy.yaml`.
+
 ## 0.35.0 - 2026-12-23
 
 ### Changed

@@ -1,5 +1,7 @@
 # Evidence for Core evolution
 
+**Experimental:** may change in any release; see [compatibility](https://github.com/GORYNED/EmbrAIon/blob/main/SUPPORT.md#compatibility).
+
 EmbrAIon's AI-First Engineering System changes Core only after an authoritative live baseline, a trusted oracle, matched evidence, and the normal [review workflow](runs-review.md). An experiment result is advisory: `eligible` means evidence is ready for review, not that a Core edit, merge, release, publication, or external action is authorized. Promotion follows the existing [learning workflow](../learning.md); confidence and observation counts alone cannot establish experiment eligibility.
 
 ## Stage 0: Build the foundation

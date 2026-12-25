@@ -1,29 +1,51 @@
 # Add EmbrAIon to a Project
 
-Start inside an existing repository or an empty project directory:
+## Ask your agent
+
+Open the repository or an empty folder in your AI client and ask:
+
+> Install EmbrAIon from https://github.com/GORYNED/EmbrAIon in this project and set it up.
+
+The agent initializes the project, locks the release, installs the files for your client, then configures the project following the installed `project-bootstrap/SKILL.md`. It binds existing documents, keeps existing settings, records real checks, and reports what it skipped or could not decide. You do not write YAML. See [what remains for you](installation.md#what-remains-for-you).
+
+If the repository already has its own AI-client configuration, use [Adopt an Existing Repository](existing-repository.md).
+
+## Commands the agent runs
 
 ```bash
+pipx install embraion
+
 cd MyProject
 embraion init
-```
-
-`init` writes a version-only pin. Before installing any host projection, check
-the official release, upgrade an outdated global launcher if reported, and lock
-the exact release artifact for this project:
-
-```bash
 embraion update --check
 embraion update
 embraion framework install
+embraion install --host codex --destination .   # or copilot, claude-code
+embraion status
+embraion doctor
 ```
 
-`update` records the official wheel identity and SHA-256 digest atomically with
-the project version. `framework install` verifies the wheel and prepares the
-isolated project runtime. If either step cannot complete, stop and report the
-reason; a version-only `init` is not a finished installation. The bootstrap
-agent can run these commands for you.
+`init` writes only a version pin. `update` records the official wheel and its SHA-256 digest, and `framework install` verifies it and prepares the project runtime. If either fails, setup is not finished.
 
-This creates the canonical project-owned configuration:
+Install only the clients you use; `portable` is a host-neutral bundle:
+
+```bash
+embraion install --host codex --destination .
+embraion install --host copilot --destination .
+embraion install --host claude-code --destination .
+embraion install --host portable --destination vendor/embraion
+```
+
+After the agent has recorded real checks:
+
+```bash
+embraion validate --strict
+embraion check
+```
+
+`check` prints `NOT RUN  validation` when project tests are not part of it; list profiles under `check.validation-profiles` in `.embraion/policy.yaml` to include them. These commands check files; only a new AI-client session confirms that the client loaded them.
+
+## What gets created
 
 ```text
 .embraion/
@@ -37,79 +59,19 @@ This creates the canonical project-owned configuration:
 └── agents.yaml
 ```
 
-The files have focused ownership:
+| File | Holds |
+| --- | --- |
+| `project.yaml` | project identity, framework pin, capability metadata |
+| `knowledge.yaml` | references to project knowledge |
+| `policy.yaml` | source classes, privacy, review and enforcement policy |
+| `deployments.yaml` | project-owned model and provider choices |
+| `routing.yaml` | optional model, effort and option overrides per host |
+| `validation.yaml` | validation commands |
+| `agents.yaml` | project agents; `[]` keeps the Core roles |
 
-- `project.yaml` — project identity, framework pin, and open capability metadata;
-- `knowledge.yaml` — project knowledge references;
-- `policy.yaml` — source classes, privacy, review, and enforcement policy;
-- `deployments.yaml` — reusable project-owned model/provider choices when the project needs them;
-- `routing.yaml` — optional host-specific model/effort/options overrides;
-- `validation.yaml` — executable project validation profiles;
-- `agents.yaml` — project-specific agent declarations;
-- `.gitignore` — keeps `.embraion/state/` and `.embraion/cache/` local.
-
-## Inspect the project
-
-```bash
-embraion status
-embraion doctor
-```
-
-Resolve configuration errors before adding host projections.
-
-## Install the AI client you use
-
-Codex:
-
-```bash
-embraion install --host codex --destination .
-```
-
-GitHub Copilot:
-
-```bash
-embraion install --host copilot --destination .
-```
-
-Claude Code:
-
-```bash
-embraion install --host claude-code --destination .
-```
-
-Portable bundle:
-
-```bash
-embraion install --host portable --destination vendor/embraion
-```
-
-A repository may install multiple projections.
-
-If the repository already owns host configuration, agents, or skills, use the safer incremental flow in [Adopt an Existing Repository](existing-repository.md) instead of overwriting files blindly.
-
-## Configure the project with one request
-
-Setup has two parts, and "set up EmbrAIon for this project" asks for both. The commands
-install EmbrAIon. Then the agent configures it in the same session: it studies the project
-and records its documents, checks, and protected paths, following the installed
-`project-bootstrap/SKILL.md` (`.claude/skills/` for Claude Code, `.agents/skills/` for Codex,
-`.github/skills/` for Copilot). Until then `embraion doctor` reports the setup as not
-finished. Open a new session afterwards, because the host loads the new rules at its start.
-
-If you installed it yourself, open the repository in your AI host and ask:
-
-> Configure EmbrAIon for this project.
-
-The canonical Core `project-bootstrap` skill inspects the repository first, then binds existing knowledge documents, preserves policy, and configures real validation commands. You do not need to assemble YAML manually. Core roles normally suffice: `agents: []` does not disable them. Routing can remain `overrides: {}` and host-default.
-
-Bootstrap verifies the result and reports skips, infrastructure limitations, and ambiguity. Repeated setup preserves intentional settings and invents neither sources of truth nor commands. Then ask ordinary engineering questions. See [Project Bootstrap](../configuration/bootstrap.md).
-
-After the agent has configured real project checks, run `embraion validate --strict`
-and `embraion check`. File checks establish the project contract and projection;
-a fresh AI-host session is still needed to confirm that the host loaded them.
+`.embraion/state/` and `.embraion/cache/` stay local.
 
 ## Next
 
-- New/small repository: [Configure EmbrAIon](../configuration/index.md)
-- Mature repository: [Adopt an Existing Repository](existing-repository.md)
-- Ready to work: [Your First AI Task](first-ai-task.md)
+- [Configure EmbrAIon](../configuration/index.md)
+- [Your First AI Task](first-ai-task.md)

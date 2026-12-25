@@ -119,6 +119,9 @@ class CapabilityCliTests(unittest.TestCase):
             self.assertEqual("skipped", json.loads(output.getvalue())["status"])
 
     def test_doctor_invalid_controls_fail_without_claiming_readiness(self) -> None:
+        inventory = self.project / ".embraion/external-capabilities.yaml"
+        inventory.parent.mkdir(exist_ok=True)
+        inventory.write_text("schema-version: 1\n", encoding="utf-8")
         args = self.parse("doctor", "--json")
         output = io.StringIO()
         with patch.object(cli, "framework_root", return_value=SOURCE), \

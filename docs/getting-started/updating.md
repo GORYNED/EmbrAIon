@@ -1,87 +1,36 @@
 # Updating Safely
 
-EmbrAIon has two versions to think about:
-
-1. the global launcher installed on the machine;
-2. the exact framework release pinned by each project.
-
-Project updates are intentionally explicit.
+There are two versions: the launcher on the machine and the release each project pins. Updating the launcher migrates no project.
 
 ![Safe update flow](../assets/diagrams/en/11-safe-update.svg){ loading=lazy }
 
-## Check for a newer release
+## Ask your agent
 
-```bash
-embraion update --check
-embraion update --check --json
-```
+> Update EmbrAIon in this project.
 
-The check is read-only: it compares the launcher and the current project's pin with the latest stable GitHub Release, verifies that the release carries the expected wheel and SHA-256 digest, and prints the next steps. It writes no project files.
+The agent upgrades the launcher, moves the project pin, refreshes the host files, runs the checks and fixes what they report. You allow the upgrade and open a new session of the AI client. See [what remains for you](installation.md#what-remains-for-you).
 
-## Normal update flow
-
-Upgrade the launcher:
+## Commands the agent runs
 
 ```bash
 pipx upgrade embraion
-```
 
-Then, inside the project you want to move forward:
-
-```bash
 cd MyProject
-embraion update
+embraion update --check
+embraion update             # ends with the install command for each installed host
+embraion framework install
+embraion install ...        # run each command that update printed
 embraion doctor
 embraion status
+embraion check
 ```
 
-Updating the launcher does not silently migrate every repository.
+`update --check` is read-only: it compares the launcher and the pin with the latest stable release and verifies its wheel and SHA-256 digest (`--json` for scripts).
 
-## Why the launcher must match the target
+`embraion update` ends by listing the `embraion install --host ...` command for every installed host whose files are out of date; run each one as printed, because it keeps the components and the Codex config mode that the project installed. `status`, `doctor` and `check` report outdated host files too, also after a change of protected paths.
 
-Safe configuration normalization is owned by the installed launcher release.
+## What update changes
 
-`embraion update` therefore targets the installed launcher version instead of asking one release to guess another release's schema/defaults.
+`update` targets the installed launcher version, so install another launcher version first if you need another release. It moves the pin, adds missing compatible defaults and keeps project values. It validates the new configuration before writing and fails without changes if it is incompatible. It does not guess a migration for an incomplete layout, and it does not rewrite host files itself.
 
-If you intentionally need a different published release, install that launcher version first, then run `embraion update` from the project.
-
-## What update may change
-
-For a compatible modular `.embraion/` layout, update can:
-
-- move the project pin to the active launcher version;
-- add compatible defaults that are missing;
-- preserve existing project-owned values.
-
-Before writing anything, EmbrAIon builds and validates candidate configuration for all canonical project files.
-
-## What update does not do
-
-`embraion update` does **not**:
-
-- silently guess a migration for an incomplete/legacy layout;
-- rewrite incompatible user-owned values heuristically;
-- refresh Codex/Copilot/Claude/Portable projections automatically;
-- rewrite projection ownership state.
-
-If configuration is incompatible, update fails before the canonical files are rewritten.
-
-## Review host projection changes separately
-
-After an update:
-
-```bash
-embraion projection diff --host codex --destination .
-```
-
-Reinstall only when you intentionally want the generated host files to move to the new projection.
-
-## Version resolution
-
-Older projects can remain pinned to older published releases even when the global launcher is newer. Ordinary commands can resolve the exact project runtime from the local version cache.
-
-See [Runtime & Version Resolution](../reference/runtime-version-resolution.md).
-
-## Pre-1.0 compatibility
-
-Patch releases are intended for compatible fixes and improvements. Minor releases may evolve framework contracts. Review release notes before moving a production repository across a minor version.
+A project can stay on an older release; see [Runtime & Version Resolution](../reference/runtime-version-resolution.md). What stays stable between versions is in [compatibility](https://github.com/GORYNED/EmbrAIon/blob/main/SUPPORT.md#compatibility).

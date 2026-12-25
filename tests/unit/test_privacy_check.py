@@ -84,24 +84,20 @@ class NameTests(unittest.TestCase):
         for text in (name, "by " + name, notice + " and others", "see: " + notice):
             self.assertEqual(["private-term"], rules(text, hashes))
 
-    def test_the_current_and_the_older_private_list_are_both_read(self):
+    def test_the_private_list_is_read_from_the_home_folder_or_the_given_file(self):
         with tempfile.TemporaryDirectory() as folder:
             home = Path(folder)
-            files = {".goryned/private-terms.txt": "new", ".valtrion/private-terms.txt": "older", "a/list": "given", "b/list": "given older"}
             with mock.patch.object(check_privacy.Path, "home", return_value=home), mock.patch.dict(os.environ):
                 os.environ.pop("GORYNED_PRIVATE_TERMS", None)
-                os.environ.pop("VALTRION_PRIVATE_TERMS", None)
                 self.assertEqual([], check_privacy.load_private_terms())
-                for name, term in files.items():
+                for name, term in {".goryned/private-terms.txt": "home", "a/list": "given"}.items():
                     (home / name).parent.mkdir()
                     (home / name).write_text(term + "\n", encoding="utf-8")
-                self.assertEqual(["new", "older"], check_privacy.load_private_terms())
+                self.assertEqual(["home"], check_privacy.load_private_terms())
                 os.environ["GORYNED_PRIVATE_TERMS"] = str(home / "a" / "list")
-                self.assertEqual(["given", "older"], check_privacy.load_private_terms())
-                os.environ["VALTRION_PRIVATE_TERMS"] = str(home / "b" / "list")
-                self.assertEqual(["given", "given older"], check_privacy.load_private_terms())
+                self.assertEqual(["given"], check_privacy.load_private_terms())
                 os.environ["GORYNED_PRIVATE_TERMS"] = str(home / "missing")
-                self.assertEqual(["given older"], check_privacy.load_private_terms())
+                self.assertEqual([], check_privacy.load_private_terms())
 
     def test_the_private_list_file_ignores_comments_and_blank_lines(self):
         with tempfile.TemporaryDirectory() as folder:

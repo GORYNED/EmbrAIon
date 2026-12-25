@@ -37,9 +37,8 @@ The installed Python distribution carries the canonical framework data required 
 - an exact pinned release is installed on first use into `~/.embraion/versions/<version>/`;
 - later commands reuse that isolated cached runtime;
 - different repositories can therefore stay on different EmbrAIon versions;
-- `init` and `update` bypass delegation so the global launcher can create or intentionally change a project pin;
-- legacy `0.1.0-dev` pins resolve to the published `0.1.0` package.
+- `init` and `update` bypass delegation so the global launcher can create or intentionally change a project pin.
 
 Existing generated files are protected by default. Use `--force` only for an intentional replacement.
 
-<sub>Last updated: 2026-09-23 22:00 UTC</sub>
+<sub>Last updated: 2026-12-25 18:18 UTC</sub>

@@ -32,9 +32,25 @@ class CheckTests(unittest.TestCase):
     def ids(self, **options: object) -> list[str]:
         return [item["id"] for item in planned_checks(self.project, **options)]
 
+    def security_argv(self, **options: object) -> list[str]:
+        return next(item["argv"] for item in planned_checks(self.project, **options) if item["id"] == "security")
+
+    def test_project_commands_outside_the_check_are_named_as_not_run(self) -> None:
+        row = planned_checks(self.project)[-1]
+        self.assertIsNone(row["argv"])
+        self.assertIn("no project commands are configured", row["not-run"])
+        path = self.project / ".embraion/validation.yaml"
+        validation = read_yaml(path)
+        validation["profiles"]["fast"] = ["python -c pass"]
+        write_yaml(path, validation)
+        self.assertIn("Profiles with commands: fast.", planned_checks(self.project)[-1]["not-run"])
+        self.update_policy(check={"validation-profiles": ["fast"]})
+        self.assertNotIn("validation", self.ids())
+        self.assertIn("validation-fast", self.ids())
+
     def test_default_project_runs_configuration_routing_and_security_checks(self) -> None:
-        self.assertEqual(["validate", "routes", "routing-authority", "security"], self.ids())
-        security = planned_checks(self.project)[-1]["argv"]
+        self.assertEqual(["validate", "routes", "routing-authority", "security", "validation"], self.ids())
+        security = self.security_argv()
         self.assertEqual(["security", "scan", "--path", ".", "--fail-on", "high"], security)
 
     def test_declared_projections_organization_and_options_select_their_checks(self) -> None:
@@ -48,7 +64,7 @@ class CheckTests(unittest.TestCase):
                   planned_checks(self.project, base_ref="origin/main", fail_on="medium", all_files=True)}
         self.assertEqual(
             ["validate", "routes", "routing-authority", "projection-codex", "projection-copilot",
-             "projection-claude-code", "claude-native", "organization", "security"],
+             "projection-claude-code", "claude-native", "organization", "security", "validation"],
             list(checks),
         )
         self.assertEqual(["projection", "verify", "--host", "codex", "--json", "--component", "config",
@@ -67,7 +83,7 @@ class CheckTests(unittest.TestCase):
         self.update_policy(check={"organization": ["full", "compare"]})
         checks = {item["id"]: item for item in planned_checks(self.project, base_ref="origin/main")}
         self.assertEqual(["validate", "routes", "routing-authority", "organization-full",
-                          "organization-compare", "security"], list(checks))
+                          "organization-compare", "security", "validation"], list(checks))
         self.assertEqual(base, checks["organization-full"]["argv"])
         self.assertEqual(base + ["--base-ref", "origin/main"], checks["organization-compare"]["argv"])
         without_ref = {item["id"]: item for item in planned_checks(self.project)}
@@ -83,21 +99,21 @@ class CheckTests(unittest.TestCase):
                          checks["organization-full"])
         self.assertNotIn("organization-compare", checks)
         self.update_policy(check={"organization": ["compare"]})
-        self.assertEqual(["validate", "routes", "routing-authority", "organization-compare", "security"],
-                         self.ids())
+        self.assertEqual(["validate", "routes", "routing-authority", "organization-compare", "security",
+                          "validation"], self.ids())
 
     def test_organization_modes_are_not_planned_without_an_organization_configuration(self) -> None:
         self.update_policy(check={"organization": ["full", "compare"]})
-        self.assertEqual(["validate", "routes", "routing-authority", "security"], self.ids(base_ref="origin/main"))
+        self.assertEqual(["validate", "routes", "routing-authority", "security", "validation"], self.ids(base_ref="origin/main"))
 
     def test_declared_security_options_apply_unless_flags_override_them(self) -> None:
         self.update_policy(check={"fail-on": "medium", "all-files": True})
         self.assertEqual(["security", "scan", "--path", ".", "--fail-on", "medium", "--all-files"],
-                         planned_checks(self.project)[-1]["argv"])
+                         self.security_argv())
         self.assertEqual(["security", "scan", "--path", ".", "--fail-on", "low", "--all-files"],
-                         planned_checks(self.project, fail_on="low")[-1]["argv"])
+                         self.security_argv(fail_on="low"))
         self.assertEqual(["security", "scan", "--path", ".", "--fail-on", "medium"],
-                         planned_checks(self.project, all_files=False)[-1]["argv"])
+                         self.security_argv(all_files=False))
 
     def test_invalid_check_declaration_fails_closed(self) -> None:
         for declaration in ({"organization": []}, {"organization": ["both"]},
@@ -184,14 +200,15 @@ class CheckTests(unittest.TestCase):
         report = json.loads(output.getvalue())
         self.assertFalse(report["passed"])
         self.assertEqual(["routes"], report["failed"])
-        self.assertEqual(4, len(report["checks"]))
+        self.assertEqual(5, len(report["checks"]))
+        self.assertEqual(["validation"], report["not-run"])
 
         outcomes.clear()
         output = io.StringIO()
         with patch("embraion.cli.resolve_project_runtime", return_value=None), \
                 patch("embraion.check.run_check", side_effect=fake_run), redirect_stdout(output):
             self.assertEqual(0, main(["check"]))
-        self.assertIn("Check: passed", output.getvalue())
+        self.assertIn("Check: passed (not run: validation)", output.getvalue())
 
     def test_decisions_check_is_reported_as_not_run_without_a_base_ref(self) -> None:
         (self.project / ".embraion/decisions.yaml").write_text("{}\n", encoding="utf-8")
@@ -283,7 +300,7 @@ class CheckTests(unittest.TestCase):
         with patch("embraion.cli.resolve_project_runtime", return_value=None), redirect_stdout(output):
             code = main(["check", "--json", "--all-files"])
         report = json.loads(output.getvalue())
-        self.assertEqual(["validate", "routes", "routing-authority", "security"],
+        self.assertEqual(["validate", "routes", "routing-authority", "security", "validation"],
                          [item["id"] for item in report["checks"]])
         self.assertIn("security", report["failed"])
         self.assertEqual(1, code)

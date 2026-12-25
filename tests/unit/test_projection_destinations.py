@@ -30,9 +30,6 @@ class ProjectionDestinationTests(unittest.TestCase):
         install("codex", self.project, config_mode="merge")
         return _projection_state_path(self.project, "codex")
 
-    def legacy(self, host: str = "codex") -> Path:
-        return self.project / ".embraion/state/projections" / f"{host}.json"
-
     def test_independent_inventories_verify_and_authority(self) -> None:
         root = self.root_install()
         original = root.read_bytes()
@@ -88,35 +85,9 @@ class ProjectionDestinationTests(unittest.TestCase):
         self.assertEqual(["agents", "config", "skills"], record["managed-components"])
         self.assertIn(".codex/config.toml", record["files"])
 
-    def test_matching_legacy_reads_without_mutation_then_migrates(self) -> None:
-        scoped = self.root_install()
-        original = scoped.read_bytes()
-        legacy = self.legacy()
-        scoped.replace(legacy)
-        self.assertEqual(read_json(legacy), _load_projection_state(self.project, "codex", self.project))
-        projection_plan("codex", self.project, config_mode="merge")
-        install("codex", self.project, dry_run=True, config_mode="merge")
-        self.assertEqual(original, legacy.read_bytes())
-        self.assertFalse(scoped.exists())
-        install("codex", self.project, components=["skills"])
-        self.assertFalse(legacy.exists())
-        self.assertEqual("merge", read_json(scoped)["config-mode"])
-
-    def test_nonmatching_legacy_remains_unassigned_and_unchanged(self) -> None:
-        scoped = self.root_install()
-        legacy = self.legacy()
-        scoped.replace(legacy)
-        original = legacy.read_bytes()
-        alternate = self.project / "alternate"
-        self.assertIsNone(_load_projection_state(self.project, "codex", alternate))
-        install("codex", alternate, components=["config"], config_mode="merge")
-        self.assertEqual(original, legacy.read_bytes())
-        self.assertIsNotNone(_load_projection_state(self.project, "codex", self.project))
-
-    def test_scoped_precedence_and_invalid_records_do_not_fallback(self) -> None:
+    def test_invalid_records_are_not_ownership(self) -> None:
         scoped = self.root_install()
         valid = read_json(scoped)
-        write_json(self.legacy(), valid)
         for invalid in ({**valid, "host": "copilot"}, {**valid, "destination": str(self.project / "other")},
                         {**valid, "schema-version": 2}, {**valid, "files": []}, []):
             with self.subTest(invalid=invalid):
@@ -147,13 +118,17 @@ class ProjectionDestinationTests(unittest.TestCase):
         write_json(root_recovery, {**recovery, "target-framework-version": "invalid"})
         self.assertIsNone(_load_projection_recovery(self.project, "codex", self.project))
 
-    def test_legacy_recovery_migration_and_damaged_state_blocks_recovery(self) -> None:
+    def recovery_only(self) -> tuple[Path, dict]:
         scoped = self.root_install()
         record = read_json(scoped)
         scoped.unlink()
         record.update({"source-framework-version": "0.15.1", "target-framework-version": __version__})
-        legacy = self.legacy().with_suffix(".recovery.json")
-        write_json(legacy, record)
+        _persist_projection_recovery_evidence(self.project, {"codex": record})
+        return scoped, record
+
+    def test_damaged_state_blocks_recovery_and_install_consumes_it(self) -> None:
+        scoped, record = self.recovery_only()
+        recovery = _projection_recovery_path(self.project, "codex")
         self.assertEqual(record, _load_projection_recovery(self.project, "codex", self.project))
         self.assertIsNone(_load_projection_recovery(self.project, "codex", self.project / "other"))
         scoped.write_text("invalid json")
@@ -161,34 +136,32 @@ class ProjectionDestinationTests(unittest.TestCase):
         scoped.unlink()
         install("codex", self.project, config_mode="merge")
         self.assertTrue(scoped.is_file())
-        self.assertFalse(legacy.exists())
+        self.assertFalse(recovery.exists())
 
     def test_invalid_recovery_survives_successful_install(self) -> None:
         scoped = self.root_install()
         record = read_json(scoped)
         record.update({"source-framework-version": "0.15.1", "target-framework-version": "invalid"})
-        paths = (self.legacy().with_suffix(".recovery.json"), _projection_recovery_path(self.project, "codex"))
-        for path in paths:
-            write_json(path, record)
-        originals = [path.read_bytes() for path in paths]
+        path = _projection_recovery_path(self.project, "codex")
+        write_json(path, record)
+        original = path.read_bytes()
         install("codex", self.project, config_mode="merge")
-        self.assertEqual(originals, [path.read_bytes() for path in paths])
+        self.assertEqual(original, path.read_bytes())
 
     def test_write_failure_preserves_prior_evidence(self) -> None:
-        scoped = self.root_install()
-        legacy = self.legacy()
-        scoped.replace(legacy)
-        original = legacy.read_bytes()
+        self.recovery_only()
+        recovery = _projection_recovery_path(self.project, "codex")
+        original = recovery.read_bytes()
         with patch("embraion.project.write_json", side_effect=OSError("write failed")):
             with self.assertRaises(OSError):
                 install("codex", self.project, config_mode="merge")
-        self.assertEqual(original, legacy.read_bytes())
+        self.assertEqual(original, recovery.read_bytes())
         with patch("embraion.project.write_json"):
             with self.assertRaisesRegex(RuntimeError, "write verification failed"):
                 install("codex", self.project, config_mode="merge")
-        self.assertEqual(original, legacy.read_bytes())
+        self.assertEqual(original, recovery.read_bytes())
 
-    def test_failed_install_preserves_legacy_and_obsolete_prune_is_local(self) -> None:
+    def test_failed_install_preserves_evidence_and_obsolete_prune_is_local(self) -> None:
         scoped = self.root_install()
         alternate = self.project / "alternate"
         install("codex", alternate, components=["skills"])
@@ -201,13 +174,12 @@ class ProjectionDestinationTests(unittest.TestCase):
         install("codex", self.project, components=["agents"], prune=True)
         self.assertFalse(obsolete.exists())
         self.assertEqual(other, _projection_state_path(self.project, "codex", alternate).read_bytes())
-        scoped.replace(self.legacy())
-        original = self.legacy().read_bytes()
+        original = scoped.read_bytes()
         generated = self.project / ".codex/agents/reviewer.toml"
         generated.write_text(generated.read_text(encoding="utf-8") + "# modified\n", encoding="utf-8")
         with self.assertRaises(RuntimeError):
             install("codex", self.project, components=["agents"])
-        self.assertEqual(original, self.legacy().read_bytes())
+        self.assertEqual(original, scoped.read_bytes())
 
     def test_update_preserves_root_and_alternate_ownership(self) -> None:
         scoped = self.root_install()
@@ -253,18 +225,17 @@ class ProjectionDestinationTests(unittest.TestCase):
             self.assertEqual(expected, _projection_destination_id(self.project, self.project))
 
     def test_cleanup_preserves_evidence_replaced_during_write(self) -> None:
-        scoped = self.root_install()
-        legacy = self.legacy()
-        scoped.replace(legacy)
-        replacement = {**read_json(legacy), "destination": str(self.project / "other")}
+        _, record = self.recovery_only()
+        recovery = _projection_recovery_path(self.project, "codex")
+        replacement = {**record, "destination": str(self.project / "other")}
 
-        def write_and_replace(path: Path, record: dict) -> None:
-            write_json(path, record)
-            write_json(legacy, replacement)
+        def write_and_replace(path: Path, data: dict) -> None:
+            write_json(path, data)
+            write_json(recovery, replacement)
 
         with patch("embraion.project.write_json", side_effect=write_and_replace):
             install("codex", self.project, config_mode="merge")
-        self.assertEqual(replacement, read_json(legacy))
+        self.assertEqual(replacement, read_json(recovery))
 
     def test_native_case_semantics(self) -> None:
         destination = self.project / "MixedCase"

@@ -1,5 +1,7 @@
 # Learning
 
+**Experimental:** may change in any release; see [compatibility](https://github.com/GORYNED/EmbrAIon/blob/main/SUPPORT.md#compatibility).
+
 EmbrAIon learning is evidence-driven and governance-gated.
 
 The system may collect privacy-safe observations from runtime, validation, review, and eval outcomes. Repeated evidence can become a candidate for a reusable rule, skill, workflow, routing adjustment, knowledge entry, or eval.

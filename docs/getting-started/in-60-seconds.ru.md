@@ -3,43 +3,37 @@
 !!! tip "Простыми словами"
     Вы храните правила AI-работы **вместе с репозиторием**. AI-клиент получает сгенерированные native-инструкции, а EmbrAIon хранит project knowledge, safety boundaries, validation и routing в одном повторно используемом контракте проекта.
 
-## Путь настройки
+## Что попросить у агента
 
-```text
-pipx install embraion
-  ↓
-embraion init
-  ↓
-embraion install --host codex --destination .
-  ↓
-«Настрой EmbrAIon для этого проекта»
-  ↓
-контракт проекта настроен и проверен
-  ↓
-обычные инженерные запросы
-```
+> Установи EmbrAIon из https://github.com/GORYNED/EmbrAIon в этот проект и настрой его.
 
-Для других хостов используйте `copilot` или `claude-code`. [Project Bootstrap](../configuration/bootstrap.md) находит знания, policy и реальные проверки; optional routing остаётся на host-default. Portable переносит capability, но сам не исполняет AI-сессию.
-
-## Что вы получаете
-
-1. **Project knowledge** — укажите AI на важные архитектурные документы и источники истины.
-2. **Project policy** — классифицируйте canonical, protected, generated и external paths.
-3. **Validation** — задайте реальные команды, которые доказывают, что изменение работает.
-4. **Host projections** — генерируйте native agent/skill-файлы, понятные Codex, Copilot или Claude Code.
-
-> **Host projection** = сгенерированные native-файлы для вашего AI-клиента. Они доставляют инструкции EmbrAIon host'у и **не являются** вторым source of truth.
-
-5. **Опциональный routing** — классифицируйте работу по сложности/риску и оставляйте host-default model selection, пока проекту не нужен явный override.
-6. **Опциональный enforcement** — делайте требования к protected paths, validation и review детерминированными на этапе delivery/merge.
-
-## Обычный опыт работы
-
-Настройте репозиторий один раз, затем работайте обычно:
+Агент установит EmbrAIon, затем изучит проект и запишет его знания, policy и реальные проверки ([Project Bootstrap](../configuration/bootstrap.md)). Вам нужно разрешить установку и открыть новую сессию: см. [что остаётся вам](installation.md#what-remains-for-you). После этого ставьте обычные инженерные задачи:
 
 > Добавь retry behavior при потере соединения.
 
-Не нужно начинать каждую задачу с framework prompt.
+## Команды, которые выполняет агент
+
+```bash
+pipx install embraion
+
+cd MyProject
+embraion init
+embraion update --check
+embraion update
+embraion framework install
+embraion install --host codex --destination .   # или copilot, claude-code
+```
+
+Затем агент настраивает проект по установленному `project-bootstrap/SKILL.md`.
+
+## Что вы получаете
+
+1. **Знания проекта**: важные архитектурные документы и источники истины.
+2. **Policy проекта**: canonical, protected, generated и external paths.
+3. **Validation**: реальные команды, которые доказывают, что изменение работает.
+4. **Host projections**: сгенерированные файлы, которые доставляют эти инструкции в Codex, Copilot или Claude Code. Это не второй источник истины.
+5. **Опциональный routing**: по умолчанию модель по-прежнему выбирает хост.
+6. **Опциональный enforcement**: проверки protected paths, validation и review перед merge.
 
 ## Минимальная полезная настройка
 
@@ -52,24 +46,6 @@ embraion install --host codex --destination .
 | Чем доказать, что изменение работает? | `.embraion/validation.yaml` |
 
 Всё остальное может оставаться на безопасных значениях по умолчанию, пока реально не понадобится.
-
-## Два пути дальше
-
-- **Простой:** install → init → host projection → Project Bootstrap → обычные AI-задачи.
-- **Инженерный:** ownership → projections → routing → execution → evidence/enforcement.
-
-## Одно важное различие
-
-Сгенерированные agent/skill-файлы — это **инструкции для AI host**.
-
-Команды вроде:
-
-```bash
-embraion validation run affected
-embraion enforcement check --base-ref origin/main
-```
-
-— это **реально исполняемые проверки**.
 
 ## Дальше
 

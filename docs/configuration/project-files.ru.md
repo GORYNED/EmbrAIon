@@ -303,8 +303,6 @@ Runtime calculation использует validated local snapshot. Rates, URLs, 
 
 Строгий версионированный инвентарь описывает независимо установленные возможности хоста. По умолчанию файла нет. Указывайте версию или digest, источник, лицензию, требования к хосту, доступ, класс данных и **имена** переменных окружения. Декларация не означает установку, разрешение или подтверждённую загрузку хостом. `embraion capabilities --path . --host codex --json` показывает границы локальных свидетельств; последующие этапы работы хоста остаются непроверенными без доверенного наблюдения. См. [Внешние возможности](capabilities.ru.md).
 
-Схема v1 может читать устаревшие декларации `builtin:unity` для диагностики, но пакет больше не поставляется. Явно удалите такую запись перед установкой для выбранного хоста или обновлением; нужную замену сначала установите независимо через хост. См. [Внешние возможности](capabilities.ru.md).
-
 ## Опциональный `.embraion/integrations.yaml`
 
 Строгий версионированный файл объявляет MCP servers, которые должна содержать host configuration проекта: `id`, `host`, `command`, `args`, `transport`, `access`, **имена** environment variables и опциональные `portable`, `cwd` и `required` (`cwd` и `required` только для записей Codex). По умолчанию файла нет, и сравнение integrations не выполняется. Если файл есть, `embraion security scan` сообщает об отсутствующих, неожиданных, расходящихся и непереносимых servers как о high-severity findings `integration-drift`. См. [Объявленные integrations](../security.ru.md#integrations).
@@ -381,7 +379,7 @@ Projected host guidance ссылается на файлы Core, которых 
 
 См. [Разговорную настройку](ai-hosts.md).
 
-Projection ownership разделён по host и canonical destination: `.embraion/state/projections/<host>/<destination-id>.json` и соответствующий `<destination-id>.recovery.json`. Root projection использует `root`; alternate destinations используют SHA-256 канонического относительного пути внутри проекта либо абсолютного пути для внешнего destination. Filenames не содержат абсолютных путей. Installs, inventories, config-mode evidence и pruning независимы для каждого destination. Совпадающий legacy host-only ledger читается без mutation и автоматически мигрирует после successful install; несовпадающее или неоднозначное evidence не присваивается другому destination. Перенесённый проект не наследует ownership автоматически от recorded absolute destination.
+Projection ownership разделён по host и canonical destination: `.embraion/state/projections/<host>/<destination-id>.json` и соответствующий `<destination-id>.recovery.json`. Root projection использует `root`; alternate destinations используют SHA-256 канонического относительного пути внутри проекта либо абсолютного пути для внешнего destination. Filenames не содержат абсолютных путей. Installs, inventories, config-mode evidence и pruning независимы для каждого destination. Несовпадающее или неоднозначное evidence не присваивается другому destination. Перенесённый проект не наследует ownership автоматически от recorded absolute destination.
 
 ## `.embraion/claude-native.yaml`
 

@@ -10,7 +10,7 @@ import tempfile
 import tomllib
 from copy import deepcopy
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 import yaml
 from jsonschema import Draft202012Validator
@@ -29,7 +29,7 @@ from .common import (
     write_yaml,
 )
 from .codex_config import codex_root_findings, merge_codex_config, orchestration_block
-from .capabilities import _REMOVED_BUNDLE, projected_skills, read_external_capabilities
+from .capabilities import projected_skills, read_external_capabilities
 from .policy import read_agents_config
 from .versioning import ensure_cached_runtime
 
@@ -78,6 +78,7 @@ state/
 cache/
 """
 
+CODEX_CONFIG_PATH = ".codex/config.toml"
 CODEX_CONFIG_MODES = {"replace", "merge"}
 
 
@@ -130,6 +131,12 @@ def _select_components(
                     or managed_permissions_record(_load_projection_state(project, host, destination))):
         selected += ("permissions",)
     return selected
+
+
+def default_projection_components(host: str, destination: Path) -> tuple[str, ...]:
+    """Return the components that `embraion install` selects when none are named."""
+    destination = _canonical_projection_destination(destination)
+    return _select_components(host, None, project_root(destination), destination)
 
 
 def _component_for_path(host: str, relative: str) -> str | None:
@@ -434,8 +441,6 @@ def normalize_project_config(
         read_external_capabilities(framework_root(), destination)
         if has_external_inventory else None
     )
-    if validated_external and any(item["kind"] == "managed-bundle" for item in validated_external["capabilities"]):
-        raise RuntimeError(_REMOVED_BUNDLE)
 
     for config_path, (defaults, schema_path) in definitions.items():
         loaded = (validated_external if config_path == external_inventory
@@ -501,7 +506,10 @@ def update_project(path: Path, version: str | None = None) -> tuple[str | None, 
     if not isinstance(data, dict):
         raise RuntimeError(f"Invalid project configuration mapping: {manifest}")
 
-    previous = (data.get("framework") or {}).get("version")
+    framework = data.get("framework") or {}
+    if not isinstance(framework, dict):
+        raise RuntimeError(f"Invalid framework section in {manifest}")
+    previous = framework.get("version")
     current = str(version or __version__).strip()
     if current != __version__:
         raise RuntimeError(
@@ -1318,14 +1326,6 @@ def _projection_recovery_record(
     return data
 
 
-def _projection_evidence_path(project: Path, host: str, destination: Path, *, recovery: bool = False) -> Path:
-    scoped = (_projection_recovery_path if recovery else _projection_state_path)(project, host, destination)
-    if scoped.exists():
-        return scoped
-    suffix = ".recovery.json" if recovery else ".json"
-    return _projection_target(project, f".embraion/state/projections/{host}{suffix}")
-
-
 def _host_has_projection_candidates(host: str, destination: Path) -> bool:
     hints = {
         "codex": (
@@ -1470,7 +1470,7 @@ def _load_projection_recovery(
     # stale recovery evidence as an alternative authority.
     if _projection_state_path(project, host, destination).exists():
         return None
-    path = _projection_evidence_path(project, host, destination, recovery=True)
+    path = _projection_recovery_path(project, host, destination)
     return _projection_recovery_record(project, path, host, destination)
 
 
@@ -1479,7 +1479,7 @@ def _load_projection_state(
     host: str,
     destination: Path,
 ) -> dict[str, Any] | None:
-    path = _projection_evidence_path(project, host, destination)
+    path = _projection_state_path(project, host, destination)
     return _projection_record(path, host, destination)
 
 
@@ -1490,41 +1490,55 @@ def _merged_projection_output(host: str, relative: str, record: dict[str, Any]) 
                 and record.get("config-mode") == "merge"))
 
 
+def recorded_projections(
+    project: Path, *, recovery: bool = False,
+) -> Iterator[tuple[str, Path, dict[str, Any]]]:
+    """Yield host, destination and ownership record of each projection recorded inside the project.
+
+    Damaged records are skipped. With ``recovery``, evidence proven from the previous pin stands in
+    for a missing record, as it does during installation.
+    """
+    try:
+        root = _canonical_projection_destination(project)
+        state = _projection_target(root, ".embraion/state/projections")
+    except (OSError, RuntimeError):
+        return
+    for host in HOST_COMPONENTS:
+        directory = state / host
+        if not directory.is_dir() or directory.is_symlink():
+            continue
+        for path in sorted(directory.glob("*.json")):
+            evidence = path.name.endswith(".recovery.json")
+            if evidence and (not recovery or path.with_name(path.name.replace(".recovery.json", ".json")).exists()):
+                continue
+            if path.is_symlink() or not path.is_file():
+                continue
+            try:
+                destination = Path(read_json(path).get("destination"))
+                record = (_projection_recovery_record(root, path, host, destination) if evidence
+                          else _projection_record(path, host, destination))
+                destination = _canonical_projection_destination(destination)
+            except (OSError, ValueError, TypeError, AttributeError, RuntimeError):
+                continue
+            if record is not None and destination.is_relative_to(root):
+                yield host, destination, record
+
+
 def projection_ledger_outputs(project: Path) -> list[str]:
     """Return project-relative files recorded in projection ownership ledgers.
 
     Only intact ownership records for destinations inside the project count;
     recovery evidence, damaged records and merged files are skipped.
     """
-    try:
-        root = _canonical_projection_destination(project)
-        state = _projection_target(root, ".embraion/state/projections")
-    except (OSError, RuntimeError):
-        return []
-    if not state.is_dir():
-        return []
     outputs: set[str] = set()
-    for host in HOST_COMPONENTS:
-        candidates = [state / f"{host}.json"]
-        if (state / host).is_dir() and not (state / host).is_symlink():
-            candidates += sorted((state / host).glob("*.json"))
-        for path in candidates:
-            if path.name.endswith(".recovery.json") or path.is_symlink() or not path.is_file():
+    for host, destination, record in recorded_projections(project):
+        relative = destination.relative_to(_canonical_projection_destination(project))
+        for name in record["files"]:
+            parts = Path(name).parts
+            if not parts or Path(name).is_absolute() or ".." in parts:
                 continue
-            try:
-                destination = Path(read_json(path).get("destination"))
-                record = _projection_record(path, host, destination)
-                if record is None:
-                    continue
-                relative = _canonical_projection_destination(destination).relative_to(root)
-            except (OSError, ValueError, TypeError, AttributeError, RuntimeError):
-                continue
-            for name in record["files"]:
-                parts = Path(name).parts
-                if not parts or Path(name).is_absolute() or ".." in parts:
-                    continue
-                if not _merged_projection_output(host, name, record):
-                    outputs.add((relative / name).as_posix())
+            if not _merged_projection_output(host, name, record):
+                outputs.add((relative / name).as_posix())
     return sorted(outputs)
 
 
@@ -1818,22 +1832,10 @@ def install(
         # Capture cleanup candidates before mutation. Never remove evidence
         # replaced by another operation or belonging to another destination.
         cleanup: dict[Path, bytes] = {}
-        legacy = project / ".embraion" / "state" / "projections"
-        for candidate in (
-            legacy / f"{host}.json",
-            legacy / f"{host}.recovery.json",
-            _projection_recovery_path(project, host, destination),
-        ):
-            _projection_target(project, candidate.relative_to(project).as_posix())
-            if not candidate.is_file():
-                continue
+        candidate = _projection_recovery_path(project, host, destination)
+        if candidate.is_file():
             original = candidate.read_bytes()
-            record = (
-                _projection_recovery_record(project, candidate, host, destination, payload=original)
-                if candidate.name.endswith(".recovery.json")
-                else _projection_record(candidate, host, destination, payload=original)
-            )
-            if record is not None:
+            if _projection_recovery_record(project, candidate, host, destination, payload=original) is not None:
                 cleanup[candidate] = original
 
         conflicts = list(plan["conflict"])

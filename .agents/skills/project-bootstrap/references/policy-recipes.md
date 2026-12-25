@@ -58,7 +58,7 @@ Fills `enforcement.enabled`, `enforcement.validation-profile`, `enforcement.requ
 - Run `embraion enforcement install --surface github-actions --validation-profile <profile>` and add `--require-review` when asked. It refuses to replace different workflow content; never add `--force` on your own. It needs an exact framework pin.
 - `protected-sources` is `name` (default; matches changed file names) or `base-tree`. `base-tree` reads the protected list at the merge base and compares protected paths by Git object ID, so editing the list or moving a folder in the same change does not bypass it. Once the base branch has the mode, the merge-base policy pins it and a change cannot turn it off; the first pull request that enables it relies on the head policy. The generated workflow passes the flag when the policy sets the mode. Ask whether the user wants that stronger mode; it needs full Git history in CI. Set it in the policy, or run `embraion enforcement check --base-ref <base> --protected-sources base-tree`.
 - Making the check a required status check is a repository setting only the owner can change; say so.
-- A request to check the current changes does not need this recipe: run `embraion enforcement check --local`. It needs no enabled enforcement and adds no file to the repository.
+- A request to check the current changes does not need this recipe: run `embraion enforcement check --local`. It needs no enabled enforcement and adds no file to the repository. It runs only the short `fast` validation profile; CI runs the full set.
 
 Verify: `embraion enforcement status`, `embraion policy show`, `embraion enforcement check --base-ref <base>`.
 

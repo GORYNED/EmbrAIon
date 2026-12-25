@@ -1,5 +1,7 @@
 # Pricing и стоимость
 
+**Экспериментально:** может измениться в любом релизе; см. [совместимость](https://github.com/GORYNED/EmbrAIon/blob/main/SUPPORT.md#compatibility).
+
 EmbrAIon может детерминированно рассчитывать provider cost, не загружая live pricing при каждом execution.
 
 Конкретные pricing facts принадлежат проекту. EmbrAIon владеет generic refresh, validation, snapshot, staleness и calculation mechanics.

@@ -16,7 +16,7 @@ from typing import Any
 import yaml
 from jsonschema import Draft202012Validator
 
-from .common import framework_root, read_json
+from .common import framework_root, read_json, yaml_error_text
 from .environment import child_environment
 from .policy import normalize_project_path, path_matches
 
@@ -87,7 +87,8 @@ def _base_policy(root: Path, merge_base: str) -> dict[str, Any]:
     try:
         data = yaml.safe_load(result.stdout.decode("utf-8"))
     except (UnicodeDecodeError, yaml.YAMLError) as error:
-        raise _Failure(f"The policy at the merge base cannot be parsed: {error}") from error
+        reason = yaml_error_text(error) if isinstance(error, yaml.YAMLError) else "not UTF-8 text"
+        raise _Failure(f"The policy at the merge base cannot be parsed: {reason}") from error
     if not isinstance(data, dict):
         raise _Failure("The policy at the merge base is not a mapping.")
     return data

@@ -39,7 +39,7 @@ Logos, banners and the project facts shown on goryned.com live in [publishing](p
 ## Preserve compatibility
 
 - Treat [schemas](schemas) as the source of truth for configuration and records. Update validators, templates and tests together with a schema change, and describe the migration.
-- Preserve command names, options, exit codes and JSON fields, `.embraion/` file names and catalog ids. Existing projects depend on them.
+- Keep the [stable surface](SUPPORT.md#compatibility) compatible: existing projects depend on it. An incompatible change to it needs a new major version.
 - Keep Core independent of any single host, provider or project: host-specific files belong in `adapters/`, project-specific rules in the project.
 - Do not edit generated host files by hand (`.claude/agents`, `.claude/skills`, `.codex`, `.agents`, `.github/agents` and similar); they come from the pinned release.
 - Keep the code compatible with Python 3.11 through 3.15.

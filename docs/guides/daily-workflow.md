@@ -5,30 +5,23 @@ EmbrAIon should make AI-assisted engineering more disciplined, **not more ceremo
 !!! tip "In plain English"
     Most days you should talk about the product, not the framework.
 
-## A normal day
-
-| Step | What you do | What EmbrAIon contributes |
-| --- | --- | --- |
-| 1 | Ask for the engineering outcome | Project knowledge, policy, roles, and optional routing are already attached to the repo |
-| 2 | Let the host implement | Host-native AI does the reasoning/tools |
-| 3 | Finish author self-review and required tests/CI | Current-candidate evidence establishes review readiness |
-| 4 | Run a separate read-only Reviewer in the current host | Existing project routing supplies the reviewer; fixes receive checks and final SHA confirmation |
-| 5 | Merge/deliver | Optional enforcement can make selected gates deterministic |
-
-Example:
+## Ask your agent
 
 > Fix the retry flow and add regression coverage.
 
 That should normally be enough.
 
-## Before substantial or suspicious work
+## A normal day
 
-```bash
-embraion doctor
-embraion status
-```
+| Step | What happens | What EmbrAIon contributes |
+| --- | --- | --- |
+| 1 | You ask for the outcome | Knowledge, policy, roles and optional routing already belong to the repo |
+| 2 | The agent implements it | The host does the reasoning and uses the tools |
+| 3 | The agent reviews its diff and runs required tests and CI | The candidate is ready for review |
+| 4 | A separate read-only Reviewer checks it | Project routing supplies the reviewer |
+| 5 | Merge or delivery | Optional enforcement makes selected gates deterministic |
 
-Use diagnostics after framework updates, before substantial work, or when project behavior looks wrong — not as ceremony before every tiny change.
+You are asked about protected files, hard-to-undo decisions and the merge.
 
 ## Behind the scenes
 
@@ -38,7 +31,7 @@ The project contract can supply architecture knowledge, protected/private path r
 
 ## Configuration changes are different from product work
 
-This changes the AI-engineering system:
+This changes the AI-engineering setup:
 
 > Configure routing so complex architecture uses our reviewed deployment.
 
@@ -46,38 +39,31 @@ This does not:
 
 > Fix the reconnect bug.
 
-For ordinary product work, the host should use the existing project contract rather than casually rewriting it.
-
-## Validate
-
-```bash
-embraion validation run affected
-```
-
-If the profile is empty, configure it first. `skipped` is not equivalent to `passed`.
+For product work the agent uses the existing contract and does not rewrite it casually.
 
 ## Review and finish
 
-Ask:
+Before merging, check that the behavior is right, the relevant checks passed, protected paths were respected, the residual risk is stated, and an independent Reviewer confirmed the exact final PR-head SHA. See the [review lifecycle](runs-review.md#host-native-independent-review); no Copilot Review service is required. Every later commit needs a new confirmation, and merge or release permission stays separate.
 
-- Did the requested behavior change correctly?
-- Did relevant validation pass?
-- Were protected/canonical boundaries respected?
-- Did an independent Reviewer confirm the exact final PR-head SHA after fixes?
-- Is residual risk explicit?
+## After an upgrade
 
-Every PR requires the [host-native review lifecycle](runs-review.md#host-native-independent-review). Start independent review only after implementation, self-review and required checks are complete. No Copilot Review service is required. Every subsequent commit needs a new reviewer confirmation, which covers only what changed and what it affects; user merge/release authorization remains separate.
+Ask "Update EmbrAIon in this project." See [Updating Safely](../getting-started/updating.md).
 
-If CI enforcement is installed, it can make selected gates deterministic at merge time.
+## Commands the agent runs
 
-## After an EmbrAIon upgrade
+Before substantial work, after an update, or when behavior looks wrong:
 
 ```bash
-pipx upgrade embraion
-cd MyProject
-embraion update
 embraion doctor
-embraion projection diff --host codex --destination .
+embraion status
 ```
 
-Updating project configuration does not silently rewrite host projections.
+To check a change:
+
+```bash
+embraion validation run affected
+embraion check
+embraion enforcement check --local
+```
+
+`skipped` is not `passed`: configure an empty profile first. `check` prints `NOT RUN  validation` when project tests are not part of it.

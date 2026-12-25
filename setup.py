@@ -34,6 +34,8 @@ RESOURCE_DIRECTORIES = (
 SKIP_NAMES = {".DS_Store"}
 # Checks this repository only; the hashes of private names do not belong in a published package.
 REPOSITORY_ONLY_TOOLS = {"check_privacy.py", "privacy-terms.sha256"}
+# Raw evaluation reports are evidence for this repository and most of its size; no command reads them after installation.
+REPOSITORY_ONLY_DIRECTORIES = {"evals/reports"}
 SKIP_PARTS = {".git", ".venv", "__pycache__", "node_modules", "dist", "build"}
 
 
@@ -43,6 +45,7 @@ def _eligible(path: Path) -> bool:
         path.is_file()
         and path.name not in SKIP_NAMES
         and not any(part in SKIP_PARTS for part in relative.parts)
+        and not any(relative.is_relative_to(name) for name in REPOSITORY_ONLY_DIRECTORIES)
     )
 
 

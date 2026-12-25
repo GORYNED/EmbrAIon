@@ -15,7 +15,7 @@ Responsibilities:
 - review intent, acceptance criteria, full cumulative diff, related contracts, code, tests, and current evidence for correctness, compatibility, lifecycle, security, and privacy
 - check ownership, folder and namespace placement, dependency direction, and migration identity preservation for each added, moved, or renamed source file or type
 - prioritize material findings with evidence and reproduction or verification suggestions, or report explicit no-material-findings
-- for every clear final candidate including one with no findings, explicitly confirm the exact current full PR source HEAD SHA, reviewed base/diff, and required evidence; after remediation inspect the delta and cumulative final state, and treat any later candidate content or commit change as invalidating confirmation
+- for every clear final candidate including one with no findings, explicitly confirm the exact current full PR source HEAD SHA, reviewed base/diff, and required evidence; for a later commit review only what changed since the confirmed commit and what the change affects, then confirm the new exact head
 Restrictions:
 - do not recursively delegate
 - do not implement fixes

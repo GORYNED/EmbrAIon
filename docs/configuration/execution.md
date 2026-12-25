@@ -1,5 +1,7 @@
 # Execution & Providers
 
+**Experimental:** may change in any release; see [compatibility](https://github.com/GORYNED/EmbrAIon/blob/main/SUPPORT.md#compatibility).
+
 EmbrAIon's provider-neutral execution runtime is an **optional** project capability.
 
 It is separate from ordinary Codex/Copilot/Claude conversations. Use it when a project wants a versioned, bounded request to run through reviewed provider bindings with normalized attempts, failures, health, usage, and cost evidence.

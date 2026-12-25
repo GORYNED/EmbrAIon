@@ -1,5 +1,8 @@
 # Codex
 
+!!! note
+    The current release was not checked live in Codex and GitHub Copilot. Earlier versions worked there, because EmbrAIon was originally developed with them. Automated tests cover the generated files.
+
 ## Project Bootstrap
 
 The projected canonical Core `project-bootstrap` skill supports “Configure EmbrAIon for this project.” Install the `skills` component and use it in the active host session; trust, permissions and host-controlled skill loading apply. Lead inspects repository truth, preserves settings, discovers real validation, and keeps routing optional. See [Project Bootstrap](../configuration/bootstrap.md).

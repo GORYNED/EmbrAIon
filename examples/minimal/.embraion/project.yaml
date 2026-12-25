@@ -1,6 +1,6 @@
 framework:
   repository: GORYNED/EmbrAIon
-  version: 0.35.0
+  version: 1.0.0
 
 project:
   name: MinimalReference

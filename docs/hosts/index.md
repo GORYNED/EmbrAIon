@@ -1,5 +1,8 @@
 # Host Integrations
 
+!!! note
+    The current release was not checked live in Codex and GitHub Copilot. Earlier versions worked there, because EmbrAIon was originally developed with them. Automated tests cover the generated files.
+
 EmbrAIon keeps one canonical Core and project contract, then projects the relevant pieces into each supported integration.
 
 !!! tip "In plain English"

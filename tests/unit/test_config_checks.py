@@ -131,7 +131,7 @@ class ProjectConfigCheckTests(unittest.TestCase):
         (self.config / "routing.yaml").write_text("overrides: [unclosed\n", encoding="utf-8")
         (self.config / "report.yaml").write_text("- a list\n", encoding="utf-8")
         self.assertEqual({
-            ("config-parse", ".embraion/routing.yaml", "File is not valid YAML"),
+            ("config-parse", ".embraion/routing.yaml", "File is not valid YAML: line 2, column 1"),
             ("config-parse", ".embraion/report.yaml", "Expected a mapping at the top level"),
         }, self.issues())
 

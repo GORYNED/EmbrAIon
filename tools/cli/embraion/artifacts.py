@@ -11,6 +11,8 @@ from urllib.request import Request, urlopen
 
 import yaml
 
+from .common import read_yaml, yaml_error_text
+
 CANONICAL_REPOSITORY = "GORYNED/EmbrAIon"
 ARTIFACT_SCHEMA_VERSION = 1
 ARTIFACT_SOURCE = "github-release"
@@ -286,8 +288,10 @@ def read_project_artifact_lock(
     required: bool = True,
 ) -> FrameworkArtifactLock | None:
     try:
-        data = yaml.safe_load(manifest.read_text(encoding="utf-8")) or {}
-    except (OSError, UnicodeError, yaml.YAMLError) as error:
+        data = read_yaml(manifest) or {}
+    except yaml.YAMLError as error:
+        raise RuntimeError(f"Could not read EmbrAIon project manifest: {yaml_error_text(error)}") from error
+    except (OSError, UnicodeError) as error:
         raise RuntimeError(f"Could not read EmbrAIon project manifest {manifest}: {error}") from error
 
     if not isinstance(data, dict):

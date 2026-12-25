@@ -327,6 +327,20 @@ class LocalCheckTests(_Repository):
             with self.assertRaisesRegex(RuntimeError, "enforcement is disabled"):
                 check_enforcement(base_ref="main", project=project)
 
+    def test_commits_on_a_local_default_branch_are_named_as_not_compared(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            self._project(project, "protected/**")
+            (project / "protected/contract.txt").write_text("changed\n", encoding="utf-8")
+            self._git(project, "commit", "-am", "protected change")
+            self.assertIn("only uncommitted changes were compared", check_local_changes(project=project)["note"])
+            earlier = check_local_changes(project=project, base_ref="HEAD~1")
+            self.assertFalse(earlier["passed"])
+            self.assertNotIn("note", earlier)
+            self._git(project, "checkout", "-b", "feature")
+            self._git(project, "commit", "--allow-empty", "-m", "work")
+            self.assertNotIn("note", check_local_changes(project=project))
+
     def test_committed_branch_changes_and_a_removed_entry_are_found(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             project = Path(temporary)

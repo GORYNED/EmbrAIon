@@ -1,29 +1,51 @@
 # Добавить EmbrAIon в проект
 
-Начните внутри существующего репозитория или пустого каталога проекта:
+## Что попросить у агента
+
+Откройте репозиторий или пустую папку в своём AI-клиенте и напишите:
+
+> Установи EmbrAIon из https://github.com/GORYNED/EmbrAIon в этот проект и настрой его.
+
+Агент инициализирует проект, закрепит релиз, установит файлы для вашего клиента, а затем настроит проект по установленному `project-bootstrap/SKILL.md`. Он привяжет существующие документы, сохранит имеющиеся настройки, запишет реальные проверки и сообщит, что пропустил или не смог решить. Писать YAML вам не нужно. См. [что остаётся вам](installation.md#what-remains-for-you).
+
+Если в репозитории уже есть своя конфигурация AI-клиента, откройте [Подключение существующего репозитория](existing-repository.md).
+
+## Команды, которые выполняет агент
 
 ```bash
+pipx install embraion
+
 cd MyProject
 embraion init
-```
-
-`init` записывает pin версии без блокировки артефакта. До установки проекции
-проверьте официальный релиз, при необходимости обновите устаревший глобальный
-launcher и закрепите точный артефакт проекта:
-
-```bash
 embraion update --check
 embraion update
 embraion framework install
+embraion install --host codex --destination .   # или copilot, claude-code
+embraion status
+embraion doctor
 ```
 
-`update` атомарно записывает версию проекта, идентификатор официального wheel и
-SHA-256 digest. `framework install` проверяет wheel и готовит изолированный
-runtime проекта. Если шаг недоступен, остановитесь и сообщите причину:
-`init` с одной версией не означает готовую установку. Агент bootstrap может
-выполнить эти команды самостоятельно.
+`init` записывает только pin версии. `update` записывает официальный wheel и его SHA-256 digest, а `framework install` проверяет его и готовит runtime проекта. Если любой из этих шагов не прошёл, настройка не закончена.
 
-Команда создаёт каноническую конфигурацию проекта:
+Устанавливайте только нужные клиенты; `portable` это bundle, не привязанный к хосту:
+
+```bash
+embraion install --host codex --destination .
+embraion install --host copilot --destination .
+embraion install --host claude-code --destination .
+embraion install --host portable --destination vendor/embraion
+```
+
+Когда агент записал реальные проверки:
+
+```bash
+embraion validate --strict
+embraion check
+```
+
+`check` печатает `NOT RUN  validation`, если тесты проекта в него не входят; чтобы включить их, перечислите профили в `check.validation-profiles` файла `.embraion/policy.yaml`. Эти команды проверяют файлы; что клиент их загрузил, подтверждает только новая сессия.
+
+## Что создаётся
 
 ```text
 .embraion/
@@ -37,79 +59,19 @@ runtime проекта. Если шаг недоступен, остановит
 └── agents.yaml
 ```
 
-У каждого файла есть своя зона ответственности:
+| Файл | Что хранит |
+| --- | --- |
+| `project.yaml` | identity проекта, pin версии, метаданные возможностей |
+| `knowledge.yaml` | ссылки на знания проекта |
+| `policy.yaml` | классы источников, privacy, review и enforcement |
+| `deployments.yaml` | выбранные проектом модели и провайдеры |
+| `routing.yaml` | необязательные настройки модели, effort и опций по хостам |
+| `validation.yaml` | команды проверок |
+| `agents.yaml` | агенты проекта; `[]` сохраняет роли Core |
 
-- `project.yaml` — identity проекта, framework pin и открытые capability metadata;
-- `knowledge.yaml` — ссылки на project knowledge;
-- `policy.yaml` — source classes, privacy, review и enforcement policy;
-- `deployments.yaml` — повторно используемые model/provider choices проекта, если они нужны;
-- `routing.yaml` — опциональные host-specific overrides model/effort/options;
-- `validation.yaml` — исполняемые validation profiles проекта;
-- `agents.yaml` — project-specific agent declarations;
-- `.gitignore` — оставляет `.embraion/state/` и `.embraion/cache/` локальными.
-
-## Проверьте проект
-
-```bash
-embraion status
-embraion doctor
-```
-
-Исправьте ошибки конфигурации до установки host projections.
-
-## Установите AI-клиент, который используете
-
-Codex:
-
-```bash
-embraion install --host codex --destination .
-```
-
-GitHub Copilot:
-
-```bash
-embraion install --host copilot --destination .
-```
-
-Claude Code:
-
-```bash
-embraion install --host claude-code --destination .
-```
-
-Portable bundle:
-
-```bash
-embraion install --host portable --destination vendor/embraion
-```
-
-В одном репозитории можно установить несколько projections.
-
-Если репозиторий уже владеет host configuration, agents или skills, используйте более безопасный пошаговый процесс из [Подключения существующего репозитория](existing-repository.md), а не перезаписывайте файлы вслепую.
-
-## Настройте проект одним запросом
-
-Настройка состоит из двух частей, и просьба «настрой EmbrAIon для этого проекта» включает
-обе. Команды устанавливают EmbrAIon. Затем агент в той же сессии настраивает его: изучает
-проект и записывает его документы, проверки и защищённые пути по установленному
-`project-bootstrap/SKILL.md` (`.claude/skills/` для Claude Code, `.agents/skills/` для Codex,
-`.github/skills/` для Copilot). До этого `embraion doctor` сообщает, что настройка не
-закончена. После неё откройте новую сессию: хост загружает новые правила при её старте.
-
-Если вы установили EmbrAIon сами, откройте репозиторий в AI-хосте и напишите:
-
-> Настрой EmbrAIon для этого проекта.
-
-Канонический Core skill `project-bootstrap` сначала исследует репозиторий, затем связывает существующие knowledge documents, сохраняет policy и настраивает реальные validation commands. Нет необходимости вручную собирать YAML. Core roles обычно достаточно: `agents: []` не отключает их. Routing может остаться `overrides: {}` и host-default.
-
-Bootstrap проверяет результат, сообщает skips, infrastructure limitations и неоднозначности. Он сохраняет намеренные настройки при повторном запуске и не придумывает источники истины или команды. Затем задавайте обычные инженерные задачи. См. [Project Bootstrap](../configuration/bootstrap.md).
-
-После настройки реальных проверок проекта выполните `embraion validate --strict`
-и `embraion check`. Проверки файлов подтверждают контракт и проекцию; загрузку
-хостом нужно подтвердить отдельно в новой AI-сессии.
+`.embraion/state/` и `.embraion/cache/` остаются локальными.
 
 ## Дальше
 
-- Новый/небольшой репозиторий: [Настройка EmbrAIon](../configuration/index.md)
-- Зрелый репозиторий: [Подключение существующего репозитория](existing-repository.md)
-- Готовы работать: [Первая задача для AI](first-ai-task.md)
+- [Настройка EmbrAIon](../configuration/index.md)
+- [Первая задача для AI](first-ai-task.md)

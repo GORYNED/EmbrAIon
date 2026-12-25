@@ -190,16 +190,6 @@ class UpdateCheckReportTests(unittest.TestCase):
         self.assertFalse(report["update-available"])
         self.assertEqual([], report["actions"])
 
-    def test_legacy_dev_pin_is_compared_by_its_release_version(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            _write_manifest(root, "1.3.0-dev", locked=False)
-            with _urlopen_returning(_release_payload("1.4.0")):
-                report = update_check_report("1.4.0", start=root)
-
-        self.assertEqual("1.3.0-dev", report["project-pin"])
-        self.assertEqual("outdated", report["project-status"])
-
     def test_unparseable_launcher_version_is_not_comparable(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             with _urlopen_returning(_release_payload("1.4.0")):

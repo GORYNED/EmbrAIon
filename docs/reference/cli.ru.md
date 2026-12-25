@@ -158,7 +158,7 @@ Project manifest записывается атомарно сразу с дву�
 - `framework.version`
 - `framework.artifact.{schema,source,release,asset,digest}`
 
-Отсутствующий release asset, некорректный digest, mismatch version/lock или несовместимая конфигурация приводят к fail-closed. Существующие проекты только с version обновляются автоматически; отсутствующие modular config files создаются из совместимых defaults без ручной миграции. Generated host projections и projection state не меняются.
+Отсутствующий release asset, некорректный digest, mismatch version/lock или несовместимая конфигурация приводят к fail-closed. Существующие проекты только с version обновляются автоматически; отсутствующие modular config files создаются из совместимых defaults без ручной миграции. Generated host projections и projection state не меняются. В конце `update` перечисляет команду `embraion install --host ...` для каждого установленного хоста, чьи файлы устарели.
 
 ### `embraion framework`
 
@@ -252,7 +252,7 @@ embraion execution health --json
 
 ### `embraion doctor`
 
-Запустить framework/project diagnostics. Пока в проекте нет knowledge bindings, validation commands и protected paths, отчёт сообщает, что настройка не закончена, и называет оставшийся шаг (`project-setup` в JSON: `configured`, `not-configured`, `not-installed` или `unknown`, если файл проекта не удаётся прочитать); код завершения не меняется.
+Запустить framework/project diagnostics. Пока в проекте нет knowledge bindings, validation commands и protected paths, отчёт сообщает, что настройка не закончена, и называет оставшийся шаг (`project-setup` в JSON: `configured`, `not-configured`, `not-installed` или `unknown`, если файл проекта не удаётся прочитать); на код завершения это не влияет. Устаревшие файлы установленных хостов дают предупреждение с нужной командой `embraion install`, а хост, чьи файлы не удалось сравнить, предупреждение с причиной (`outdated-host-files`). Файл `.embraion` с неверным YAML считается ошибкой, и код завершения равен 1 (`project-config-issues`).
 
 ```bash
 embraion doctor
@@ -261,7 +261,7 @@ embraion doctor --json
 
 ### `embraion status`
 
-Показать launcher version, project pin, resolved runtime, cache и host projections.
+Показать launcher version, project pin, resolved runtime, cache, host projections и устаревшие файлы хостов. Файлы сравниваются, только если версия launcher совпадает с закреплённой; иначе `outdated-host-files` равен `null`, и сравнение делает `embraion doctor`.
 
 ```bash
 embraion status
@@ -301,7 +301,7 @@ embraion check --base-ref origin/main --fail-on medium --all-files
 embraion check --json
 ```
 
-Всегда запускаются `validate --strict`, `route --validate`, `route --audit-authority` и `security scan` (`--fail-on`, по умолчанию `high`, и `--all-files` передаются ему). Добавляются `projection verify` для каждого host, чьи components объявлены в `.embraion/policy.yaml` в секции `projection`, `claude-native status --require`, когда объявлены Claude Code `scoped-agents` или `hooks`, `organization check --require-config`, когда есть `.embraion/organization.yaml`, и `decisions check --require-config`, когда есть `.embraion/decisions.yaml` и передан `--base-ref`; без `--base-ref` эта проверка отмечается как `NOT RUN` и не роняет команду. Без `--base-ref` organization check проверяет всю структуру; с ним проверка сравнивает с этим ref, поэтому падают только findings, которых нет в ref, а также перемещения и смена GUID. Секция `check` в `.embraion/policy.yaml` может вместо этого объявить, какие режимы organization check запускаются (`full`, `compare` или оба, под именами `organization-full` и `organization-compare`; без base ref `compare` отмечается как `NOT RUN`), а также значения по умолчанию для `--fail-on` и `--all-files`; эти флаги их переопределяют. `validation-profiles` в той же секции добавляет по одному шагу `validation-<profile>` на каждый указанный validation profile проекта после всех остальных проверок; профиль запускается так же, как `validation run`, его evidence сохраняется, а шаг падает, если результат не `passed` (пустой или неизвестный профиль тоже его проваливает). С `--json` у такого шага есть также `validation-profile` и `evidence` (`profile`, `status`, `evidence-path`). См. [Параметры check](../configuration/policy.md#check-options). Ref должен быть получен, поэтому checkout в CI нужен с историей. Каждая проверка печатает `PASS` или `FAIL`, у упавшей печатается её вывод, а ошибка в одной проверке роняет только её. Команда завершается с кодом 1, если упала хотя бы одна проверка, и с кодом 2, если `.embraion/policy.yaml` не читается. См. [Policy](../configuration/policy.md#projection-root-checks).
+Всегда запускаются `validate --strict`, `route --validate`, `route --audit-authority` и `security scan` (`--fail-on`, по умолчанию `high`, и `--all-files` передаются ему). Добавляются `projection verify` для каждого host, чьи components объявлены в `.embraion/policy.yaml` в секции `projection`, `claude-native status --require`, когда объявлены Claude Code `scoped-agents` или `hooks`, `organization check --require-config`, когда есть `.embraion/organization.yaml`, и `decisions check --require-config`, когда есть `.embraion/decisions.yaml` и передан `--base-ref`; без `--base-ref` эта проверка отмечается как `NOT RUN` и не роняет команду. Без `--base-ref` organization check проверяет всю структуру; с ним проверка сравнивает с этим ref, поэтому падают только findings, которых нет в ref, а также перемещения и смена GUID. Секция `check` в `.embraion/policy.yaml` может вместо этого объявить, какие режимы organization check запускаются (`full`, `compare` или оба, под именами `organization-full` и `organization-compare`; без base ref `compare` отмечается как `NOT RUN`), а также значения по умолчанию для `--fail-on` и `--all-files`; эти флаги их переопределяют. `validation-profiles` в той же секции добавляет по одному шагу `validation-<profile>` на каждый указанный validation profile проекта после всех остальных проверок; профиль запускается так же, как `validation run`, его evidence сохраняется, а шаг падает, если результат не `passed` (пустой или неизвестный профиль тоже его проваливает). С `--json` у такого шага есть также `validation-profile` и `evidence` (`profile`, `status`, `evidence-path`). См. [Параметры check](../configuration/policy.md#check-options). Ref должен быть получен, поэтому checkout в CI нужен с историей. Каждая проверка печатает `PASS` или `FAIL`, у упавшей печатается её вывод, а ошибка в одной проверке роняет только её. Последняя строка и поле `not-run` в JSON называют проверки, которые не запускались. Без `validation-profiles` шаг `validation` отмечается как `NOT RUN`, потому что собственные команды проекта в проверку не входят. Установленный хост с устаревшими файлами получает упавший шаг `projection-<host>` с нужной командой, даже если policy его не объявляет; для этого нужна локальная запись об установке, которой в свежем checkout CI нет. Команда завершается с кодом 1, если упала хотя бы одна проверка, и с кодом 2, если `.embraion/policy.yaml` не читается. См. [Policy](../configuration/policy.md#projection-root-checks).
 
 ### `embraion validation`
 
@@ -428,7 +428,7 @@ embraion context slots --json
 embraion context build   --task "Review persistence compatibility"   --role reviewer   --slot persistence   --slot compatibility   --data PRIVATE
 ```
 
-`--slot` repeatable и принимает `constitution`, `architecture`, `source-authority`, `compatibility`, `persistence`, `engineering-workflow`, `specification`. Explicit slot request обходит default task-term trigger, но всё ещё соблюдает project-configured role/privacy restrictions.
+`--slot` repeatable и принимает `constitution`, `architecture`, `source-authority`, `compatibility`, `persistence`, `engineering-workflow`, `specification`, `decisions`, `deferred-tasks`. Explicit slot request обходит default task-term trigger, но всё ещё соблюдает project-configured role/privacy restrictions.
 
 Saved record хранит provenance metadata и hashes, а не duplicated knowledge contents.
 
@@ -471,7 +471,7 @@ embraion capabilities --path . --host codex --json
 embraion capabilities --path . --host codex --observation host-observation.json --json
 ```
 
-Запись в инвентаре не устанавливает и не загружает возможность хоста. Локально можно проверить файлы управляемого пакета; предоставленные наблюдения хоста остаются сообщениями самого источника и не доказывают выполнение. См. [Внешние возможности](../configuration/capabilities.md).
+Запись в инвентаре не устанавливает и не загружает возможность хоста. Локальные проверки не подтверждают установку и работу такой возможности; предоставленные наблюдения хоста остаются сообщениями самого источника и не доказывают выполнение. См. [Внешние возможности](../configuration/capabilities.md).
 
 ### `embraion organization`
 
@@ -569,7 +569,7 @@ embraion enforcement check --local
 embraion enforcement check --local --base-ref origin/develop --json
 ```
 
-`--local` сравнивает текущие файлы, включая незакоммиченные, но без игнорируемых Git, с основной веткой, сообщает об изменениях защищённых путей и запускает короткий [validation profile](../configuration/validation.ru.md) `fast`. Профиль gate (`validation-profile`) выполняется в CI. Код выхода 1 означает изменение защищённого пути или проваленную validation; отсутствующая validation получает статус `not-run`; если база не найдена, команда завершается ошибкой. Принимаются только `--base-ref` и `--json`. См. [Enforcement](../guides/enforcement.ru.md).
+`--local` сравнивает текущие файлы, включая незакоммиченные, но без игнорируемых Git, с основной веткой, сообщает об изменениях защищённых путей и запускает короткий [validation profile](../configuration/validation.ru.md) `fast`. Профиль gate (`validation-profile`) выполняется в CI. Код выхода 1 означает изменение защищённого пути или проваленную validation; отсутствующая validation получает статус `not-run`; если база не найдена, команда завершается ошибкой. В репозитории без remote на основной ветке проверяются только незакоммиченные изменения, и команда об этом сообщает; чтобы охватить больше, назовите более ранний коммит через `--base-ref`. Принимаются только `--base-ref` и `--json`. См. [Enforcement](../guides/enforcement.ru.md).
 
 Проверить enabled gate относительно Git base ref:
 
@@ -688,7 +688,9 @@ embraion --help
 
 ## Exit behavior
 
-Commands используют non-zero exit codes при failed deterministic checks или invalid operations. Machine-readable output доступен там, где документирован `--json`.
+Commands используют non-zero exit codes при failed deterministic checks или invalid operations. Если файл проекта содержит неверный YAML, команда завершается с кодом 2 и называет файл, строку и столбец.
+
+Команды, которые могут измениться в любом релизе, отмечены в справке словом experimental; см. [Compatibility](https://github.com/GORYNED/EmbrAIon/blob/main/SUPPORT.md#compatibility). Machine-readable output доступен там, где документирован `--json`.
 
 ## `embraion claude-native`
 

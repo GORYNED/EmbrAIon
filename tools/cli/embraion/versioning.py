@@ -17,6 +17,7 @@ from typing import Sequence
 
 import yaml
 
+from .common import read_yaml, yaml_error_text
 from .environment import (
     RESOLUTION_GUARD_ENV,
     RESOLVED_VERSION_ENV,
@@ -40,7 +41,6 @@ DISABLE_RESOLUTION_ENV = "EMBRAION_DISABLE_VERSION_RESOLUTION"
 _BYPASS_COMMANDS = {"init", "update", "status", "cache", "help", "framework"}
 _VERSION_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+!-]{0,127}$")
 _STABLE_VERSION_PATTERN = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
-_LEGACY_DEV_PATTERN = re.compile(r"^(\d+\.\d+\.\d+)-dev$")
 
 _LOCK_TIMEOUT_SECONDS = 60.0
 _STALE_LOCK_SECONDS = 600.0
@@ -68,8 +68,8 @@ def find_project_manifest(start: Path | None = None) -> Path | None:
 
 
 def read_project_pin(manifest: Path) -> str:
-    data = yaml.safe_load(manifest.read_text(encoding="utf-8")) or {}
-    framework = data.get("framework")
+    data = read_yaml(manifest) or {}
+    framework = data.get("framework") if isinstance(data, dict) else None
     if not isinstance(framework, dict):
         raise RuntimeError(f"Invalid EmbrAIon project overlay: {manifest}")
 
@@ -88,10 +88,6 @@ def read_project_pin(manifest: Path) -> str:
 
 
 def package_version_for_pin(version: str) -> str:
-    legacy = _LEGACY_DEV_PATTERN.fullmatch(version)
-    if legacy:
-        version = legacy.group(1)
-
     if not _VERSION_PATTERN.fullmatch(version):
         raise RuntimeError(
             f"Unsupported EmbrAIon version '{version}'. "
@@ -679,7 +675,9 @@ def update_check_report(
     if manifest is not None:
         try:
             pin = read_project_pin(manifest)
-        except (OSError, UnicodeError, yaml.YAMLError) as error:
+        except yaml.YAMLError as error:
+            raise RuntimeError(f"Could not read EmbrAIon project manifest: {yaml_error_text(error)}") from error
+        except (OSError, UnicodeError) as error:
             raise RuntimeError(f"Could not read EmbrAIon project manifest {manifest}: {error}") from error
         project_version = package_version_for_pin(pin)
         artifact_lock = read_project_artifact_lock(manifest, required=False)

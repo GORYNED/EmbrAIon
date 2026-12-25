@@ -51,9 +51,9 @@ If the branch already exists, a repeated run accepts it only when it holds exact
 
 Assignment-routing eval fixtures verify grading and regression behavior. They do not claim live native host execution. Native selection evidence must distinguish prepared arguments, capability limitations, handoffs, and applied settings.
 
-## Pre-1.0 compatibility
+## Compatibility
 
-Patch releases are intended for compatible fixes and improvements. Minor releases may intentionally evolve framework contracts. Project pinning allows upgrades to remain explicit.
+Choose the version number by the [compatibility rules](https://github.com/GORYNED/EmbrAIon/blob/main/SUPPORT.md#compatibility).
 
 ## Optional capability changes
 

@@ -2,24 +2,34 @@
 
 EmbrAIon can be added to a mature repository without taking ownership of files your project or AI client already manages.
 
-The safest approach is incremental adoption.
+## Ask your agent
 
-## 1. Initialize project configuration
+> Install EmbrAIon from https://github.com/GORYNED/EmbrAIon in this project and set it up. Keep our AI-client configuration and show me conflicts before replacing any file.
 
-From the repository root:
+The agent inspects `.embraion/**` and host files, previews what would change, installs only the agreed components, and configures the project from its existing documents, policy and CI ([Project Bootstrap](../configuration/bootstrap.md)). It asks you what to do with each conflict and replaces no file without your consent. See also [what remains for you](installation.md#what-remains-for-you).
+
+## Commands the agent runs
+
+### 1. Initialize
 
 ```bash
+pipx install embraion
+
+cd MyProject
 embraion init
+embraion update --check
+embraion update
+embraion framework install
 embraion doctor
 ```
 
-This creates `.embraion/` configuration and local state/cache ignore rules. It does not install executable hooks or enforcement.
+`init` creates `.embraion/` and ignore rules for local state and cache. It installs no hooks and no enforcement. An already initialized project keeps its configuration.
 
-## 2. Prepare to install Bootstrap
+### 2. Prepare to configure
 
-Inspect existing `.embraion/**` and host-file ownership first. If the project is already initialized, preserve its configuration. The next step installs canonical skills without blindly replacing host settings. After installation, ask “Configure EmbrAIon for this project.” Bootstrap inspects existing documents, policy, and CI, preserves intentional settings, and binds actual sources/validation commands. See [Project Bootstrap](../configuration/bootstrap.md).
+After the skills are installed (step 3), the agent configures the project following the installed `project-bootstrap/SKILL.md`.
 
-## 3. Preview host adoption
+### 3. Preview host adoption
 
 If your repository already has Codex/Copilot/Claude configuration, do not immediately overwrite it.
 
@@ -66,7 +76,7 @@ embraion install \
 
 This preserves project-owned Codex settings while EmbrAIon manages only its required `[agents]` keys and its marked block inside `developer_instructions`.
 
-## 4. Resolve conflicts deliberately
+### 4. Resolve conflicts deliberately
 
 EmbrAIon distinguishes generated files that can be safely updated from files that are user-owned or locally modified.
 
@@ -81,7 +91,7 @@ If `projection diff` reports a conflict:
 3. prefer selective installation when only some components are needed;
 4. use `--force` only when replacing the file is explicitly intended.
 
-## 5. Validate the project contract
+### 5. Validate the project contract
 
 Run:
 
@@ -108,7 +118,7 @@ embraion projection verify --host copilot
 
 A clean verification exits zero. Any create/update/conflict/obsolete drift exits non-zero, making the command suitable for CI.
 
-## 6. Add enforcement last
+### 6. Add enforcement last
 
 Do not start adoption by installing merge enforcement. First make project policy and validation trustworthy.
 
