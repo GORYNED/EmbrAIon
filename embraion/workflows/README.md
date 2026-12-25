@@ -2,7 +2,7 @@
 
 Workflows compose rules, agents, skills, routing, validation, and review into ordered execution.
 
-Current foundation workflows:
+Current workflows:
 
 - `engineering.md` — end-to-end substantial engineering.
 - `review.md` — independent review and remediation cycle.
