@@ -9,8 +9,11 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 from .common import project_root
-from .policy import read_policy_config
+from .host_files import outdated_host_files, outdated_message
+from .policy import effective_policy, read_policy_config
 
 
 def planned_checks(
@@ -35,6 +38,8 @@ def planned_checks(
         {"id": "routes", "argv": ["route", "--validate"]},
         {"id": "routing-authority", "argv": ["route", "--audit-authority"]},
     ]
+    outdated = outdated_host_files(root)
+    hints = {(row["host"], row["destination"]): outdated_message(row) for row in outdated}
     for host in ("codex", "copilot", "claude-code"):
         components = list((projection.get(host) or {}).get("components") or [])
         if not components:
@@ -44,7 +49,22 @@ def planned_checks(
             argv += ["--component", component]
         if host == "codex" and "config" in components:
             argv += ["--config-mode", (projection.get(host) or {}).get("config-mode", "replace")]
-        checks.append({"id": f"projection-{host}", "argv": argv})
+        checks.append({"id": f"projection-{host}", "argv": argv, **_hint(hints.pop((host, "."), None))})
+    # A projection the policy does not declare is still checked once its files are known to be out of date.
+    for row in outdated:
+        hint = hints.get((row["host"], row["destination"]))
+        if hint is None:
+            continue
+        argv = ["projection", "verify", "--host", row["host"], "--json"]
+        for component in row["components"]:
+            argv += ["--component", component]
+        if row["config-mode"] != "replace":
+            argv += ["--config-mode", row["config-mode"]]
+        suffix = ""
+        if row["destination"] != ".":
+            argv += ["--destination", row["destination"]]
+            suffix = f":{row['destination']}"
+        checks.append({"id": f"projection-{row['host']}{suffix}", "argv": argv, "hint": hint})
     claude = list((projection.get("claude-code") or {}).get("components") or [])
     required = [name for name, component in (("installed", "scoped-agents"), ("hooks", "hooks"))
                 if component in claude]
@@ -77,10 +97,29 @@ def planned_checks(
         argv.append("--all-files")
     checks.append({"id": "security", "argv": argv})
     # Project validation profiles run last, so the cheap configuration checks report first.
-    for profile in options.get("validation-profiles") or []:
+    declared = options.get("validation-profiles") or []
+    for profile in declared:
         checks.append({"id": f"validation-{profile}", "argv": ["validation", "run", profile],
                        "validation-profile": profile})
+    if not declared:
+        checks.append({"id": "validation", "argv": None, "not-run": _validation_not_run(root)})
     return checks
+
+
+def _hint(text: str | None) -> dict[str, str]:
+    return {"hint": text} if text else {}
+
+
+def _validation_not_run(root: Path) -> str:
+    """Say why the project's own commands are not part of this check, so a pass does not imply them."""
+    try:
+        profiles = [name for name, commands in effective_policy(root)["validation"]["profiles"].items() if commands]
+    except (OSError, RuntimeError, ValueError, AttributeError, TypeError, yaml.YAMLError):
+        return "the validation profiles cannot be read"
+    if not profiles:
+        return "no project commands are configured in .embraion/validation.yaml"
+    return (f"project commands are not part of this check. Profiles with commands: {', '.join(profiles)}. "
+            "List them under check.validation-profiles in .embraion/policy.yaml, or run 'embraion validation run'")
 
 
 def run_validation_step(project: Path, profile: str) -> tuple[int, str, dict[str, Any]]:

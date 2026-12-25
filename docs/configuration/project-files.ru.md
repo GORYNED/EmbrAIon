@@ -303,8 +303,6 @@ Runtime calculation использует validated local snapshot. Rates, URLs, 
 
 Строгий версионированный инвентарь описывает независимо установленные возможности хоста. По умолчанию файла нет. Указывайте версию или digest, источник, лицензию, требования к хосту, доступ, класс данных и **имена** переменных окружения. Декларация не означает установку, разрешение или подтверждённую загрузку хостом. `embraion capabilities --path . --host codex --json` показывает границы локальных свидетельств; последующие этапы работы хоста остаются непроверенными без доверенного наблюдения. См. [Внешние возможности](capabilities.ru.md).
 
-См. [Внешние возможности](capabilities.ru.md).
-
 ## Опциональный `.embraion/integrations.yaml`
 
 Строгий версионированный файл объявляет MCP servers, которые должна содержать host configuration проекта: `id`, `host`, `command`, `args`, `transport`, `access`, **имена** environment variables и опциональные `portable`, `cwd` и `required` (`cwd` и `required` только для записей Codex). По умолчанию файла нет, и сравнение integrations не выполняется. Если файл есть, `embraion security scan` сообщает об отсутствующих, неожиданных, расходящихся и непереносимых servers как о high-severity findings `integration-drift`. См. [Объявленные integrations](../security.ru.md#integrations).

@@ -793,8 +793,10 @@ def collect_project_config_issues(project: Path, root: Path) -> list[dict[str, s
             continue
         try:
             data = read_yaml(path)
-        except Exception:
-            add("config-parse", name, "File is not valid YAML")
+        except Exception as error:
+            mark = getattr(error, "problem_mark", None)
+            place = f": line {mark.line + 1}, column {mark.column + 1}" if mark is not None else ""
+            add("config-parse", name, f"File is not valid YAML{place}")
             continue
         if (data is None or data == {}) and name != "decisions.yaml":  # an empty decisions file selects the defaults
             add("config-inert", name, "File is empty and has no effect")

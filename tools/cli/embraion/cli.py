@@ -20,7 +20,7 @@ from .organization import check_organization
 from .skill_evals import run_suite
 from .artifacts import read_framework_pin, read_project_artifact_lock, verify_project_artifact
 from .bootstrap import _safe_path as bootstrap_safe_path, apply_bootstrap, plan_bootstrap
-from .common import find_project_root, framework_root, project_root
+from .common import find_project_root, framework_root, project_root, yaml_error_text
 from .context import build_context, read_context
 from .contracts import (
     PROJECT_CONTRACT_SLOT_NAMES,
@@ -35,6 +35,7 @@ from .enforcement import (
     install_enforcement_surface,
 )
 from .harness import audit_harness
+from .host_files import HOST_TITLES, installed_host_files, outdated_host_files, outdated_message
 from .evals import compare, create_baseline, run_case
 from .learning import observe, transition
 from .policy import effective_policy, read_knowledge_config
@@ -68,7 +69,7 @@ from .security import (
     redact_text,
     save_mcp_inventory,
 )
-from .validation import collect_issues
+from .validation import collect_issues, collect_project_config_issues
 from .worktree import (
     create_branch, create_detached_worktree, create_worktree, gc_report, list_worktrees, prepare_task,
     publish_branch, register_worktree, restore_cleanup, salvage_worktree,
@@ -132,9 +133,9 @@ def _print_main_help(file: object | None = None) -> None:
         "  deployment Inspect the project-owned deployment/provider registry",
         "  route      Resolve host-default or project routing for a task route class",
         "  dispatch   Create a bounded execution plan with access and owned-path constraints",
-        "  execute    Process a versioned execution request from stdin",
-        "  execution  Build context envelopes, check readiness, or show attempt health",
-        "  pricing    Inspect or explicitly refresh approved official pricing sources",
+        "  execute    Process a versioned execution request from stdin (experimental)",
+        "  execution  Build context envelopes, check readiness, or show attempt health (experimental)",
+        "  pricing    Inspect or explicitly refresh approved official pricing sources (experimental)",
         "  context    Select project knowledge with provenance and privacy metadata",
         "  run        Record structured execution evidence for an engineering run",
         "  session    Create, inspect, or update normalized task/session state",
@@ -145,7 +146,7 @@ def _print_main_help(file: object | None = None) -> None:
         "  security   Scan a path for secrets and policy drift",
         "  mcp        Inspect and record privacy-safe MCP configuration",
         "  harness    Audit host agents, skills, and native enforcement surfaces",
-        "  capabilities Diagnose declared external and selected built-in capabilities",
+        "  capabilities Diagnose declared external capabilities (experimental)",
         "  sources    List the project source registry or show local availability",
         "  organization Check configured namespace, assembly, and Unity metadata rules",
         "  decisions  Check that architectural changes carry a decision record or waiver",
@@ -153,10 +154,10 @@ def _print_main_help(file: object | None = None) -> None:
         "  pr-template Install the optional pull request template, never overwriting",
         "  checkpoint Record or inspect local task continuity anchors",
         "  knowledge  Snapshot or audit declared documentation/source relationships",
-        "  claude-native Inspect scoped Claude agents and install guard/observer hooks",
+        "  claude-native Inspect scoped Claude agents and install guard/observer hooks (experimental)",
         "  worktree   List, create, clean, or salvage Git worktrees",
-        "  learning   Record evidence and manage gated learning candidates",
-        "  eval       Run behavioral evals and compare baselines",
+        "  learning   Record evidence and manage gated learning candidates (experimental)",
+        "  eval       Run behavioral evals and compare baselines (experimental)",
         "",
         "Help",
         "  help       Show this command catalog or detailed help for one command",
@@ -565,11 +566,24 @@ def _cmd_update(args: argparse.Namespace) -> int:
     artifact_lock = read_project_artifact_lock(manifest, required=True)
     assert artifact_lock is not None
 
-    print(f"Updated framework version: {previous} -> {current}")
+    if previous == current:
+        print(f"Framework version: {current} (unchanged)")
+    else:
+        print(f"Updated framework version: {previous} -> {current}")
     print(
         f"Locked artifact: {artifact_lock.release}/{artifact_lock.asset} "
         f"({artifact_lock.digest})"
     )
+    project = manifest.parent.parent
+    # Only the pinned version can compare its files; another one can only name the installed hosts.
+    commands = [row["command"] for row in (outdated_host_files(project) if current == __version__
+                                           else installed_host_files(project))]
+    if commands:
+        print()
+        print("Next steps: the installed host files belong to the previous setup. Reinstall them:"
+              if current == __version__ else "Next steps: reinstall the host files with the new version:")
+        for command in commands:
+            print(f"- {command}")
     return 0
 
 
@@ -1354,6 +1368,8 @@ def _print_local_check(record: dict, *, as_json: bool) -> int:
             print(f"  {finding}")
         if item["id"] == "protected-sources" and item["status"] == "failed":
             print("  These files are protected. Without the owner's approval of this change, revert them.")
+    if record.get("note"):
+        print(f"Note: {record['note']}")
     not_run = [item["id"] for item in record["checks"] if item["status"] == "not-run"]
     result = "PASS" if record["passed"] else "FAIL"
     print(f"{result} (not run: {', '.join(not_run)})" if not_run else result)
@@ -1675,8 +1691,9 @@ def _cmd_check(args: argparse.Namespace) -> int:
             code, output = run_check(parser, check["argv"])
             results.append({**check, "exit": code, "passed": code == 0, "output": output})
     failed = [item["id"] for item in results if item["passed"] is False]
+    not_run = [item["id"] for item in results if item["passed"] is None]
     if args.json:
-        _print_json({"passed": not failed, "failed": failed, "checks": results})
+        _print_json({"passed": not failed, "failed": failed, "not-run": not_run, "checks": results})
     else:
         for item in results:
             if item["passed"] is None:
@@ -1687,9 +1704,14 @@ def _cmd_check(args: argparse.Namespace) -> int:
                 continue
             print(f"{'PASS' if item['passed'] else 'FAIL'}  {item['id']:21} embraion {' '.join(item['argv'])}")
             if not item["passed"]:
+                if item.get("hint"):
+                    # The full file lists stay in the JSON report.
+                    print(f"      {item['hint']}")
+                    continue
                 for line in item["output"].rstrip().splitlines():
                     print(f"      {line}")
-        print(f"Check: {'passed' if not failed else 'failed (' + ', '.join(failed) + ')'}")
+        result = f"failed ({', '.join(failed)})" if failed else "passed"
+        print(f"Check: {result}" + (f" (not run: {', '.join(not_run)})" if not_run else ""))
     return 1 if failed else 0
 
 
@@ -1882,6 +1904,13 @@ def _cmd_status(args: argparse.Namespace) -> int:
     project = Path(str(status["project"])) if status["project"] else None
     projections = _detect_host_projections(project)
     status["host-projections"] = projections
+    # Another version cannot tell which files the pinned one would generate.
+    outdated = None
+    if project is not None and status["project-pin"] == __version__:
+        # Status also has to work while a project file is broken; doctor names that file.
+        with contextlib.suppress(OSError, RuntimeError, ValueError, yaml.YAMLError):
+            outdated = outdated_host_files(project)
+    status["outdated-host-files"] = outdated
 
     if args.json:
         _print_json(status)
@@ -1905,6 +1934,10 @@ def _cmd_status(args: argparse.Namespace) -> int:
 
         if projections:
             print(f"Host projections: {', '.join(projections)}")
+            if outdated is None:
+                print("Host files: not compared with the pinned version; run 'embraion doctor'")
+            for row in outdated or []:
+                print(f"[WARN] {outdated_message(row)}")
         else:
             print("Host projections: none detected")
 
@@ -2030,9 +2063,19 @@ def _print_doctor_report(
         )
         print(f"[OK] Worktrees checked ({report['worktrees']})")
 
+    config_issues = report.get("project-config-issues") or []
+    for item in config_issues:
+        print(f"[{'ERROR' if item['severity'] == 'error' else 'WARN'}] {item['path']}: {item['message']}")
+    outdated = report.get("outdated-host-files") or []
+    for row in outdated:
+        print(f"[WARN] {outdated_message(row)}")
+    slots = report.get("knowledge-slots")
+    if slots:
+        print(f"[OK] Project documents declared: {', '.join(slots)}")
+    labels = {"unconfigured": "not configured (optional)", "skipped": "not configured (optional)"}
     for name, result in (report.get("project-controls") or {}).items():
         status = result.get("status", "declared; host loading and execution unverified")
-        print(f"[INFO] {name}: {status}")
+        print(f"[INFO] {name}: {labels.get(status, status)}")
     for message in report.get("project-control-errors", []):
         print(f"[ERROR] {message}")
     setup = report.get("project-setup")
@@ -2050,14 +2093,35 @@ def _print_doctor_report(
         print()
         print("[TODO] " + _setup_status(next((path for path in skills if path.is_file()), None)))
     print()
-    if validation_errors or high_security or report.get("project-control-errors"):
+    if (validation_errors or high_security or report.get("project-control-errors")
+            or any(item["severity"] == "error" for item in config_issues)):
         print("Doctor found issues that need attention.")
-    elif validation_warnings or security or setup == "unknown":
+    elif validation_warnings or security or config_issues or outdated or setup == "unknown":
         print("Doctor completed with warnings.")
     elif unfinished:
         print("No problems found, but project setup is not finished.")
     else:
         print("Everything looks good.")
+
+
+def _bound_knowledge_slots(project: Path | None) -> list[str]:
+    if project is None:
+        return []
+    try:
+        return [name for name, value in (read_knowledge_config(project).get("slots") or {}).items() if value]
+    except (OSError, RuntimeError, ValueError, AttributeError, yaml.YAMLError):
+        return []
+
+
+def _diagnose_capabilities(root: Path, project: Path) -> dict[str, Any]:
+    """Diagnose declared capabilities for each host installed in the project."""
+    inventory = project / ".embraion" / "external-capabilities.yaml"
+    if not inventory.exists() and not inventory.is_symlink():
+        return {"status": "unconfigured", "hosts": [], "capabilities": []}
+    hosts = [host for host, title in HOST_TITLES.items() if title in _detect_host_projections(project)]
+    reports = [diagnose_external_capabilities(root, project, host) for host in hosts or ["codex"]]
+    return {**reports[0], "host": None, "hosts": hosts,
+            "capabilities": [{**item, "host": report["host"]} for report in reports for item in report["capabilities"]]}
 
 
 def _cmd_doctor(args: argparse.Namespace) -> int:
@@ -2070,13 +2134,20 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
     worktree_count = 0
     project_controls: dict[str, object] = {}
     control_errors: list[str] = []
+    config_issues: list[dict[str, str]] = []
+    outdated: list[dict[str, Any]] = []
 
     if project is not None:
+        # A file that cannot be read stops the commands that need it, so it is an error here.
+        config_issues = [{**item, "severity": "error"} if item["code"] == "config-parse" else item
+                         for item in collect_project_config_issues(project, root)]
+        with contextlib.suppress(OSError, RuntimeError, ValueError, yaml.YAMLError):
+            outdated = outdated_host_files(project)
         security = collect_findings(project)
         for name, inspect_control in (
-            ("capabilities", lambda: diagnose_external_capabilities(root, project, "codex")),
+            ("capabilities", lambda: _diagnose_capabilities(root, project)),
             ("organization", lambda: check_organization(project)),
-            ("knowledge", lambda: audit_knowledge(project=project)),
+            ("knowledge-maintenance", lambda: audit_knowledge(project=project)),
         ):
             try:
                 result = inspect_control()
@@ -2107,6 +2178,9 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         "project-control-errors": control_errors,
         "project-diagnostics": "enabled" if project is not None else "skipped-no-project",
         "project-setup": None if project is None else _project_setup_state(project),
+        "project-config-issues": config_issues,
+        "outdated-host-files": outdated,
+        "knowledge-slots": _bound_knowledge_slots(project),
         "validation-errors": sum(
             1 for item in validation if item["severity"] == "error"
         ),
@@ -2128,7 +2202,8 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         for item in security
     )
 
-    return 1 if report["validation-errors"] or has_high_security or control_errors else 0
+    broken_config = any(item["severity"] == "error" for item in config_issues)
+    return 1 if report["validation-errors"] or has_high_security or control_errors or broken_config else 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -2519,7 +2594,7 @@ def build_parser() -> argparse.ArgumentParser:
     deployment_show.add_argument("--json", action="store_true")
     deployment_show.set_defaults(func=_cmd_deployment_show)
 
-    pricing = sub.add_parser("pricing", help="Inspect or refresh approved official pricing")
+    pricing = sub.add_parser("pricing", help="Inspect or refresh approved official pricing (experimental)", description="Experimental: may change in any release. Inspect or refresh approved official pricing.")
     pricing_sub = pricing.add_subparsers(dest="pricing-command", required=True)
     pricing_status_parser = pricing_sub.add_parser("status", help="Inspect the offline validated pricing snapshot")
     pricing_status_parser.add_argument("--json", action="store_true")
@@ -2536,10 +2611,10 @@ def build_parser() -> argparse.ArgumentParser:
     pricing_verify_parser.add_argument("--json", action="store_true")
     pricing_verify_parser.set_defaults(func=_cmd_pricing_verify)
 
-    execute_parser = sub.add_parser("execute", help="Execute a versioned JSON request from stdin")
+    execute_parser = sub.add_parser("execute", help="Execute a versioned JSON request from stdin (experimental)", description="Experimental: may change in any release. Execute a versioned JSON request from stdin.")
     execute_parser.set_defaults(func=_cmd_execute)
 
-    execution_parser = sub.add_parser("execution", help="Build context envelopes, check readiness, or show attempt health")
+    execution_parser = sub.add_parser("execution", help="Build context envelopes, check readiness, or show attempt health (experimental)", description="Experimental: may change in any release. Build context envelopes, check readiness, or show attempt health.")
     execution_sub = execution_parser.add_subparsers(dest="execution_command", required=True)
     from .envelope import DEFAULT_MAX_FILE_BYTES, DEFAULT_MAX_TOTAL_BYTES
     envelope_parser = execution_sub.add_parser(
@@ -2914,7 +2989,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     harness_audit.set_defaults(func=_cmd_harness_audit)
 
-    native = sub.add_parser("claude-native", help="Inspect startup scoped agents and advisory callback metadata")
+    native = sub.add_parser("claude-native", help="Inspect startup scoped agents and advisory callback metadata (experimental)", description="Experimental: may change in any release. Inspect startup scoped agents and advisory callback metadata.")
     native_sub = native.add_subparsers(dest="native_command", required=True)
     native_status = native_sub.add_parser("status", help="Inspect installed scoped definitions and reported hook evidence")
     native_status.add_argument("--require", action="append", type=_native_requirements, metavar="installed,hooks",
@@ -3011,7 +3086,7 @@ def build_parser() -> argparse.ArgumentParser:
     worktree_salvage.add_argument("--output")
     worktree_salvage.set_defaults(func=_cmd_worktree_salvage)
 
-    learning = sub.add_parser("learning", help="Manage learning evidence", description="Record evidence and move learning candidates through gated lifecycle states.")
+    learning = sub.add_parser("learning", help="Manage learning evidence (experimental)", description="Experimental: may change in any release. Record evidence and move learning candidates through gated lifecycle states.")
     learning_sub = learning.add_subparsers(
         dest="learning-command",
         required=True,
@@ -3045,7 +3120,7 @@ def build_parser() -> argparse.ArgumentParser:
             action=action,
         )
 
-    capabilities_parser = sub.add_parser("capabilities", help="Diagnose optional external capability declarations")
+    capabilities_parser = sub.add_parser("capabilities", help="Diagnose optional external capability declarations (experimental)", description="Experimental: may change in any release. Diagnose optional external capability declarations.")
     capabilities_parser.add_argument("--path", default=".")
     capabilities_parser.add_argument("--host", default="codex", choices=["codex", "claude-code", "copilot", "portable"])
     capabilities_parser.add_argument("--observation")
@@ -3151,7 +3226,7 @@ def build_parser() -> argparse.ArgumentParser:
         command_parser.add_argument("--path", default=".")
         command_parser.set_defaults(func=_cmd_knowledge)
 
-    eval_parser = sub.add_parser("eval", help="Run behavioral evaluations", description="Run behavioral eval cases, build baselines, and compare reports.")
+    eval_parser = sub.add_parser("eval", help="Run behavioral evaluations (experimental)", description="Experimental: may change in any release. Run behavioral eval cases, build baselines, and compare reports.")
     eval_sub = eval_parser.add_subparsers(
         dest="eval-command",
         required=True,
@@ -3233,6 +3308,11 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _report_yaml_error(error: yaml.YAMLError) -> int:
+    print(f"ERROR: {yaml_error_text(error)}. Fix the file, then run 'embraion validate --strict'.", file=sys.stderr)
+    return 2
+
+
 def main(argv: list[str] | None = None) -> int:
     actual_argv = list(argv if argv is not None else sys.argv[1:])
 
@@ -3240,7 +3320,9 @@ def main(argv: list[str] | None = None) -> int:
         delegated = resolve_project_runtime(actual_argv, __version__)
         if delegated is not None:
             return delegated
-    except RuntimeError as error:
+    except yaml.YAMLError as error:
+        return _report_yaml_error(error)
+    except (RuntimeError, OSError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 2
     except subprocess.CalledProcessError as error:
@@ -3252,7 +3334,9 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         return int(args.func(args))
-    except (RuntimeError, ValueError) as error:
+    except yaml.YAMLError as error:
+        return _report_yaml_error(error)
+    except (RuntimeError, ValueError, OSError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 2
     except subprocess.CalledProcessError as error:

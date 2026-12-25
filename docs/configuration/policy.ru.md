@@ -195,7 +195,7 @@ projection:
 - Текст корневых `developer_instructions` вне managed orchestration block сообщается всегда.
 - `strict-root: true` превращает эти findings в ошибки проверки, так же как `--strict-root`. Без него это предупреждения, и результат verify зависит только от projection drift.
 
-`components` объявляет, какие установленные projection components [`embraion check`](../reference/cli.md#embraion-check) проверяет для каждого host; host без `components` там не проверяется. Для Codex есть ещё `config-mode` (`replace` по умолчанию или `merge`) для component `config`:
+`components` объявляет, какие установленные projection components [`embraion check`](../reference/cli.md#embraion-check) проверяет для каждого host; host без `components` проверяется там, только если по локальной записи об установке его файлы устарели. Для Codex есть ещё `config-mode` (`replace` по умолчанию или `merge`) для component `config`:
 
 ```yaml
 projection:

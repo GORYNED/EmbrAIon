@@ -1,0 +1,88 @@
+"""Find installed host files that no longer match the active EmbrAIon version and project settings."""
+
+from __future__ import annotations
+
+import shlex
+from pathlib import Path
+from typing import Any
+
+from .common import project_root
+from .policy import read_policy_config
+from .project import HOST_COMPONENTS, default_projection_components, projection_plan, recorded_projections
+
+HOST_TITLES = {"codex": "Codex", "copilot": "GitHub Copilot", "claude-code": "Claude Code", "portable": "Portable"}
+
+
+def _install_command(host: str, place: str, components: list[str], default: list[str], config_mode: str) -> str:
+    options = ["--host", host, "--destination", place]
+    if components != default:
+        for component in components:
+            options += ["--component", component]
+    if config_mode != "replace":
+        options += ["--config-mode", config_mode]
+    return shlex.join(["embraion", "install", *options])
+
+
+def installed_host_files(project: Path | None = None) -> list[dict[str, Any]]:
+    """Return each recorded projection with the command that reinstalls the same selection.
+
+    Only recorded projections count: without the local record EmbrAIon cannot tell an old generated
+    file from one the project edited.
+    """
+    root = project_root(project)
+    policy = read_policy_config(root) if (root / ".embraion" / "policy.yaml").is_file() else {}
+    rows: list[dict[str, Any]] = []
+    for host, destination, record in recorded_projections(root, recovery=True):
+        declared = (policy.get("projection") or {}).get(host) or {}
+        default = list(default_projection_components(host, destination))
+        recorded = set(record.get("managed-components") or [])
+        if recorded >= set(default) - {"permissions"}:
+            # A path protected after the installation needs the permission rules.
+            recorded |= set(default)
+        recorded = set(declared.get("components") or []) or recorded
+        components = [name for name in HOST_COMPONENTS[host] if name in recorded]
+        if not components:
+            continue
+        config_mode = declared.get("config-mode") or record.get("config-mode") or "replace"
+        if host != "codex" or "config" not in components:
+            config_mode = "replace"
+        place = destination.relative_to(root).as_posix()
+        rows.append({
+            "host": host,
+            "destination": place,
+            "components": components,
+            "config-mode": config_mode,
+            "command": _install_command(host, place, components, default, config_mode),
+        })
+    return rows
+
+
+def outdated_host_files(project: Path | None = None) -> list[dict[str, Any]]:
+    """Return the recorded projections that `embraion install` would change.
+
+    Edited files are conflicts, which `embraion projection verify` reports; they are not outdated.
+    """
+    root = project_root(project)
+    rows = []
+    for row in installed_host_files(root):
+        try:
+            plan = projection_plan(row["host"], root / row["destination"], components=row["components"],
+                                   config_mode=row["config-mode"])
+        except (OSError, RuntimeError, ValueError, AttributeError, TypeError):
+            # The command that owns the broken setting reports it.
+            continue
+        changed = plan["create"] + plan["update"] + plan["obsolete-owned"]
+        if changed:
+            command = row["command"] + (" --prune" if plan["obsolete-owned"] else "")
+            edited = len(plan["conflict"] + plan["obsolete-modified"])
+            rows.append({**row, "files": len(changed), "edited-files": edited, "command": command})
+    return rows
+
+
+def outdated_message(row: dict[str, Any]) -> str:
+    """Say in one line what is outdated and which command fixes it."""
+    text = f"{HOST_TITLES[row['host']]} files are out of date ({row['files']}). Run: {row['command']}"
+    if row["edited-files"]:
+        text += (f". Before that, review {row['edited-files']} edited file(s): "
+                 f"embraion projection diff --host {row['host']} --destination {shlex.quote(row['destination'])}")
+    return text

@@ -171,7 +171,7 @@ The project manifest is written atomically with both:
 - `framework.version`
 - `framework.artifact.{schema,source,release,asset,digest}`
 
-A missing release asset, malformed digest, version/lock mismatch, or incompatible configuration fails closed. Existing version-only projects are upgraded automatically; missing modular config files are materialized from compatible defaults without manual migration. Generated host projections and projection state remain untouched.
+A missing release asset, malformed digest, version/lock mismatch, or incompatible configuration fails closed. Existing version-only projects are upgraded automatically; missing modular config files are materialized from compatible defaults without manual migration. Generated host projections and projection state remain untouched. At the end `update` lists the `embraion install --host ...` command for each installed host whose files are out of date.
 
 ### `embraion framework`
 
@@ -265,7 +265,7 @@ embraion execution health --json
 
 ### `embraion doctor`
 
-Run framework and project diagnostics. While the project has no knowledge bindings, validation commands, or protected paths, the report says that project setup is not finished and names the remaining step (`project-setup` in JSON: `configured`, `not-configured`, `not-installed`, or `unknown` when a project file cannot be read); the exit code does not change.
+Run framework and project diagnostics. While the project has no knowledge bindings, validation commands, or protected paths, the report says that project setup is not finished and names the remaining step (`project-setup` in JSON: `configured`, `not-configured`, `not-installed`, or `unknown` when a project file cannot be read); this does not change the exit code. Installed host files that are out of date are a warning with the `embraion install` command to run (`outdated-host-files`). A `.embraion` file that is not valid YAML is an error, and the exit code is 1 (`project-config-issues`).
 
 ```bash
 embraion doctor
@@ -274,7 +274,7 @@ embraion doctor --json
 
 ### `embraion status`
 
-Show launcher version, project pin, resolved runtime, cache, and host projections.
+Show launcher version, project pin, resolved runtime, cache, host projections, and host files that are out of date. The files are compared only when the launcher has the pinned version; otherwise `outdated-host-files` is `null`, and `embraion doctor` compares them.
 
 ```bash
 embraion status
@@ -314,7 +314,7 @@ embraion check --base-ref origin/main --fail-on medium --all-files
 embraion check --json
 ```
 
-It always runs `validate --strict`, `route --validate`, `route --audit-authority` and `security scan` (with `--fail-on`, default `high`, and `--all-files` passed through). It adds `projection verify` for each host whose components `.embraion/policy.yaml` declares under `projection`, `claude-native status --require` when Claude Code `scoped-agents` or `hooks` are declared, `organization check --require-config` when `.embraion/organization.yaml` exists, and `decisions check --require-config` when `.embraion/decisions.yaml` exists and `--base-ref` is given; without `--base-ref` that check is reported as `NOT RUN` and does not fail the command. Without `--base-ref` the organization check audits the whole structure; with it, the check compares against that ref, so only findings the ref does not have fail, together with moves and GUID changes. The `check` section of `.embraion/policy.yaml` can instead declare which organization modes run (`full`, `compare` or both, reported as `organization-full` and `organization-compare`; `compare` is `NOT RUN` without a base ref), and the default of `--fail-on` and `--all-files`; those flags override it. `--require-base-ref` turns those missing-base `NOT RUN` results into failures when comparison checks are selected; it has no effect when none are selected. The check action uses this flag. `validation-profiles` in the same section adds one `validation-<profile>` step per listed project validation profile after every other check; it runs the profile as `validation run` does, keeps its evidence, and fails unless the result is `passed` (an empty or unknown profile fails too). With `--json`, such a step also has `validation-profile` and `evidence` (`profile`, `status`, `evidence-path`). See [Check options](../configuration/policy.md#check-options). The ref must be fetched, so a CI checkout needs its history. Each check prints `PASS` or `FAIL`, a failed check also prints its output, and an error in one check fails only that check. The command exits 1 when any check fails, and 2 when `.embraion/policy.yaml` cannot be read. See [Policy](../configuration/policy.md#projection-root-checks).
+It always runs `validate --strict`, `route --validate`, `route --audit-authority` and `security scan` (with `--fail-on`, default `high`, and `--all-files` passed through). It adds `projection verify` for each host whose components `.embraion/policy.yaml` declares under `projection`, `claude-native status --require` when Claude Code `scoped-agents` or `hooks` are declared, `organization check --require-config` when `.embraion/organization.yaml` exists, and `decisions check --require-config` when `.embraion/decisions.yaml` exists and `--base-ref` is given; without `--base-ref` that check is reported as `NOT RUN` and does not fail the command. Without `--base-ref` the organization check audits the whole structure; with it, the check compares against that ref, so only findings the ref does not have fail, together with moves and GUID changes. The `check` section of `.embraion/policy.yaml` can instead declare which organization modes run (`full`, `compare` or both, reported as `organization-full` and `organization-compare`; `compare` is `NOT RUN` without a base ref), and the default of `--fail-on` and `--all-files`; those flags override it. `--require-base-ref` turns those missing-base `NOT RUN` results into failures when comparison checks are selected; it has no effect when none are selected. The check action uses this flag. `validation-profiles` in the same section adds one `validation-<profile>` step per listed project validation profile after every other check; it runs the profile as `validation run` does, keeps its evidence, and fails unless the result is `passed` (an empty or unknown profile fails too). With `--json`, such a step also has `validation-profile` and `evidence` (`profile`, `status`, `evidence-path`). See [Check options](../configuration/policy.md#check-options). The ref must be fetched, so a CI checkout needs its history. Each check prints `PASS` or `FAIL`, a failed check also prints its output, and an error in one check fails only that check. The last line and `not-run` in the JSON report name the checks that did not run. Without `validation-profiles` the step `validation` is `NOT RUN`, because the project's own commands are not part of the check. An installed host whose files are out of date gets a failing `projection-<host>` step with the command to run, also when the policy does not declare it; this needs the local installation record, which a fresh CI checkout does not have. The command exits 1 when any check fails, and 2 when `.embraion/policy.yaml` cannot be read. See [Policy](../configuration/policy.md#projection-root-checks).
 
 ### `embraion validation`
 
@@ -459,7 +459,7 @@ embraion context build \
   --data PRIVATE
 ```
 
-`--slot` is repeatable and accepts: `constitution`, `architecture`, `source-authority`, `compatibility`, `persistence`, `engineering-workflow`, and `specification`. An explicit slot request bypasses its default task-term trigger but still respects project-configured role and privacy restrictions.
+`--slot` is repeatable and accepts: `constitution`, `architecture`, `source-authority`, `compatibility`, `persistence`, `engineering-workflow`, `specification`, `decisions`, and `deferred-tasks`. An explicit slot request bypasses its default task-term trigger but still respects project-configured role and privacy restrictions.
 
 The saved record stores provenance metadata and hashes, not duplicated knowledge contents.
 
@@ -517,7 +517,7 @@ embraion capabilities --path . --host codex --json
 embraion capabilities --path . --host codex --observation host-observation.json --json
 ```
 
-An inventory entry does not install or load a host capability. Local checks cannot verify host-managed installation or execution; supplied host observations remain self-reported. Legacy `builtin:unity` entries are reported unavailable. See [External capabilities](../configuration/capabilities.md).
+An inventory entry does not install or load a host capability. Local checks cannot verify host-managed installation or execution; supplied host observations remain self-reported. See [External capabilities](../configuration/capabilities.md).
 
 ### `embraion organization`
 
@@ -615,7 +615,7 @@ embraion enforcement check --local
 embraion enforcement check --local --base-ref origin/develop --json
 ```
 
-`--local` compares the current files, including uncommitted ones but not Git-ignored ones, with the default branch, reports changes to protected paths, and runs the short `fast` [validation profile](../configuration/validation.md). The gate's `validation-profile` runs in CI. It exits 1 for a protected change or failed validation, reports missing validation as `not-run`, and stops with an error when it cannot find a base. It accepts only `--base-ref` and `--json`. See [Check your changes locally](../guides/enforcement.md#check-your-changes-locally).
+`--local` compares the current files, including uncommitted ones but not Git-ignored ones, with the default branch, reports changes to protected paths, and runs the short `fast` [validation profile](../configuration/validation.md). The gate's `validation-profile` runs in CI. It exits 1 for a protected change or failed validation, reports missing validation as `not-run`, and stops with an error when it cannot find a base. In a repository without a remote it covers only uncommitted changes while you are on the default branch, and says so; name an earlier commit with `--base-ref` to cover more. It accepts only `--base-ref` and `--json`. See [Check your changes locally](../guides/enforcement.md#check-your-changes-locally).
 
 Evaluate the enabled gate against a Git base ref:
 
@@ -747,7 +747,9 @@ embraion --help
 
 ## Exit behavior
 
-Commands use non-zero exit codes for failed deterministic checks or invalid operations. Machine-readable output is available where documented through `--json`.
+Commands use non-zero exit codes for failed deterministic checks or invalid operations. A project file that is not valid YAML stops a command with exit code 2 and a message that names the file, line and column.
+
+The help marks commands that may change in any release as experimental; see [Compatibility](https://github.com/GORYNED/EmbrAIon/blob/main/SUPPORT.md#compatibility). Machine-readable output is available where documented through `--json`.
 
 ## `embraion claude-native`
 

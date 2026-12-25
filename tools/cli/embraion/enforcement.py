@@ -345,6 +345,19 @@ def _local_base(root: Path, base_ref: str | None) -> tuple[str, str]:
     )
 
 
+def _uncommitted_only_note(root: Path, base: str, merge_base: str) -> str | None:
+    """Say that commits on a local default branch were not compared, because nothing older is known."""
+    def git(*args: str) -> str:
+        result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True,
+                                encoding="utf-8", errors="replace", env=child_environment(), check=False)
+        return result.stdout.strip() if result.returncode == 0 else ""
+
+    if git("remote") or git("rev-parse", "HEAD") != merge_base:
+        return None
+    return (f"This repository has no remote, so only uncommitted changes were compared. To cover commits already "
+            f"on '{base}', name an earlier commit with --base-ref.")
+
+
 def _staged_paths(root: Path) -> list[str]:
     """Return staged changes, which a later working-tree revert hides from `git diff HEAD`."""
     result = subprocess.run(["git", "-C", str(root), "diff", "--cached", "--name-only", "-z", "--no-renames",
@@ -432,6 +445,8 @@ def check_local_changes(*, base_ref: str | None = None, project: Path | None = N
         checks.append({"id": "review", "status": "not-run",
                        "reason": "The enforcement gate checks the required review."})
 
+    note = None if base_ref else _uncommitted_only_note(root, base, merge_base)
+
     evidence_id = f"local-{uuid.uuid4().hex[:12]}"
     record = redact_value({
         "schema-version": 1,
@@ -442,6 +457,7 @@ def check_local_changes(*, base_ref: str | None = None, project: Path | None = N
         "merge-base": merge_base,
         "changed-paths": changed_paths,
         "checks": checks,
+        **({"note": note} if note else {}),
         "passed": all(item["status"] != "failed" for item in checks),
         "created-utc": datetime.now(timezone.utc).isoformat(),
     })

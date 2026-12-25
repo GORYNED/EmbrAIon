@@ -72,8 +72,8 @@ embraion install --host codex --destination .   # или copilot, claude-code
 
 ## Релизы и совместимость
 
-Изменения каждого релиза описаны в [changelog](CHANGELOG.md), а что остаётся стабильным, в разделе [о совместимости](SUPPORT.md#compatibility).
+Изменения каждого релиза описаны в [changelog](CHANGELOG.md), а что остаётся стабильным, в разделе [о совместимости](SUPPORT.md#compatibility). Текущий релиз не проверялся вживую в Codex и GitHub Copilot: см. [Хосты](docs/hosts/index.ru.md).
 
 ---
 
-<sub>Последнее обновление: 2026-12-25 18:20 UTC</sub>
+<sub>Последнее обновление: 2026-12-25 18:31 UTC</sub>

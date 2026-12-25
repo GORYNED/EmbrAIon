@@ -113,6 +113,14 @@ def read_yaml(path: Path) -> Any:
         raise
 
 
+def yaml_error_text(error: yaml.YAMLError) -> str:
+    """Name the file, place and problem of a YAML error without quoting the file content."""
+    mark = getattr(error, "problem_mark", None)
+    place = f"{mark.name}, line {mark.line + 1}, column {mark.column + 1}: " if mark is not None else ""
+    problem = getattr(error, "problem", None) or getattr(error, "reason", None) or "the file cannot be read"
+    return f"{place}not valid YAML: {problem}"
+
+
 def atomic_write_bytes(path: Path, content: bytes, *, mode: int | None = None) -> None:
     """Replace a directory entry without following final links or shared inodes."""
     path.parent.mkdir(parents=True, exist_ok=True)

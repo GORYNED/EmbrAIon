@@ -40,11 +40,7 @@
           "items": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "maxLength": 128}
         },
         "access": {"enum": ["read-only", "workspace-write", "external-execution"]},
-        "data-class": {"enum": ["PUBLIC", "PRIVATE", "CONFIDENTIAL"]},
-        "selected-skills": {
-          "type": "array", "uniqueItems": true, "maxItems": 0,
-          "items": {"type": "string", "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$", "maxLength": 80}
-        }
+        "data-class": {"enum": ["PUBLIC", "PRIVATE", "CONFIDENTIAL"]}
       },
       "oneOf": [
         {"required": ["version"], "not": {"required": ["digest"]}},

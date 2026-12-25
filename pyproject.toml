@@ -4,11 +4,19 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "embraion"
-version = "0.35.0"
+version = "1.0.0"
 description = "Portable AI-First Engineering System"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Software Development",
+]
 dependencies = [
   "PyYAML>=6.0,<7",
   "jsonschema>=4.22,<5",

@@ -220,6 +220,25 @@ def _verified_projection_files(root: Path) -> set[str]:
     return verified
 
 
+def _differing_projection_files(root: Path) -> dict[str, str]:
+    """Map files of an installed host projection that differ from the pinned version to clear advice."""
+    differing: dict[str, str] = {}
+    for host in HOST_COMPONENTS:
+        try:
+            plan = projection_plan(host, root)
+        except (RuntimeError, OSError, ValueError, AttributeError, TypeError):
+            continue
+        # Without one identical file the names may belong to the project, not to EmbrAIon.
+        if plan["unchanged"]:
+            for relative in plan["update"] + plan["conflict"]:
+                differing[relative] = (
+                    "generated host file is out of date or edited; compare it with "
+                    f"'embraion projection diff --host {host}', then run "
+                    f"'embraion install --host {host} --destination .'")
+    differing.pop(CLAUDE_SETTINGS, None)
+    return differing
+
+
 def _is_upstream_checkout(root: Path) -> bool:
     """Distinguish Core's own examples and fixtures from consumer authority."""
     try:
@@ -271,4 +290,11 @@ def audit_routing_authority(project: Path | None = None, *,
             if _is_concrete_line(line, path.suffix.lower(), markers, in_fence):
                 findings.append({"path": relative, "line": str(number),
                                  "reason": "duplicate concrete routing fact"})
-    return findings
+    differing = _differing_projection_files(root) if findings else {}
+    explained: dict[str, dict[str, str]] = {}
+    for finding in findings:
+        reason = differing.get(finding["path"])
+        # One line per generated file: its content is not the project's to fix line by line.
+        explained.setdefault(finding["path"] if reason else f"{finding['path']}:{finding['line']}",
+                             {**finding, "reason": reason} if reason else finding)
+    return list(explained.values())

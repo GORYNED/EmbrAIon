@@ -96,7 +96,7 @@ For engineers, see [Engineering Model Deep Dive](docs/reference/engineering-mode
 
 ## Releases and compatibility
 
-See the [changelog](CHANGELOG.md) for what each release changed and [compatibility](SUPPORT.md#compatibility) for what stays stable.
+See the [changelog](CHANGELOG.md) for what each release changed and [compatibility](SUPPORT.md#compatibility) for what stays stable. The current release was not checked live in Codex and GitHub Copilot; see [Host integrations](docs/hosts/index.md).
 
 ## Examples
 
@@ -110,4 +110,4 @@ Source code and documentation are licensed under the [MIT License](LICENSE) exce
 
 ---
 
-<sub>Last updated: 2026-12-25 18:20 UTC</sub>
+<sub>Last updated: 2026-12-25 18:31 UTC</sub>

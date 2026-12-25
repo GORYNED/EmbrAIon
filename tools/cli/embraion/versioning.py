@@ -17,6 +17,7 @@ from typing import Sequence
 
 import yaml
 
+from .common import read_yaml, yaml_error_text
 from .environment import (
     RESOLUTION_GUARD_ENV,
     RESOLVED_VERSION_ENV,
@@ -67,8 +68,8 @@ def find_project_manifest(start: Path | None = None) -> Path | None:
 
 
 def read_project_pin(manifest: Path) -> str:
-    data = yaml.safe_load(manifest.read_text(encoding="utf-8")) or {}
-    framework = data.get("framework")
+    data = read_yaml(manifest) or {}
+    framework = data.get("framework") if isinstance(data, dict) else None
     if not isinstance(framework, dict):
         raise RuntimeError(f"Invalid EmbrAIon project overlay: {manifest}")
 
@@ -674,7 +675,9 @@ def update_check_report(
     if manifest is not None:
         try:
             pin = read_project_pin(manifest)
-        except (OSError, UnicodeError, yaml.YAMLError) as error:
+        except yaml.YAMLError as error:
+            raise RuntimeError(f"Could not read EmbrAIon project manifest: {yaml_error_text(error)}") from error
+        except (OSError, UnicodeError) as error:
             raise RuntimeError(f"Could not read EmbrAIon project manifest {manifest}: {error}") from error
         project_version = package_version_for_pin(pin)
         artifact_lock = read_project_artifact_lock(manifest, required=False)

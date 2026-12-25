@@ -10,7 +10,7 @@ import tempfile
 import tomllib
 from copy import deepcopy
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 import yaml
 from jsonschema import Draft202012Validator
@@ -130,6 +130,12 @@ def _select_components(
                     or managed_permissions_record(_load_projection_state(project, host, destination))):
         selected += ("permissions",)
     return selected
+
+
+def default_projection_components(host: str, destination: Path) -> tuple[str, ...]:
+    """Return the components that `embraion install` selects when none are named."""
+    destination = _canonical_projection_destination(destination)
+    return _select_components(host, None, project_root(destination), destination)
 
 
 def _component_for_path(host: str, relative: str) -> str | None:
@@ -1480,40 +1486,55 @@ def _merged_projection_output(host: str, relative: str, record: dict[str, Any]) 
                 and record.get("config-mode") == "merge"))
 
 
+def recorded_projections(
+    project: Path, *, recovery: bool = False,
+) -> Iterator[tuple[str, Path, dict[str, Any]]]:
+    """Yield host, destination and ownership record of each projection recorded inside the project.
+
+    Damaged records are skipped. With ``recovery``, evidence proven from the previous pin stands in
+    for a missing record, as it does during installation.
+    """
+    try:
+        root = _canonical_projection_destination(project)
+        state = _projection_target(root, ".embraion/state/projections")
+    except (OSError, RuntimeError):
+        return
+    for host in HOST_COMPONENTS:
+        directory = state / host
+        if not directory.is_dir() or directory.is_symlink():
+            continue
+        for path in sorted(directory.glob("*.json")):
+            evidence = path.name.endswith(".recovery.json")
+            if evidence and (not recovery or path.with_name(path.name.replace(".recovery.json", ".json")).exists()):
+                continue
+            if path.is_symlink() or not path.is_file():
+                continue
+            try:
+                destination = Path(read_json(path).get("destination"))
+                record = (_projection_recovery_record(root, path, host, destination) if evidence
+                          else _projection_record(path, host, destination))
+                destination = _canonical_projection_destination(destination)
+            except (OSError, ValueError, TypeError, AttributeError, RuntimeError):
+                continue
+            if record is not None and destination.is_relative_to(root):
+                yield host, destination, record
+
+
 def projection_ledger_outputs(project: Path) -> list[str]:
     """Return project-relative files recorded in projection ownership ledgers.
 
     Only intact ownership records for destinations inside the project count;
     recovery evidence, damaged records and merged files are skipped.
     """
-    try:
-        root = _canonical_projection_destination(project)
-        state = _projection_target(root, ".embraion/state/projections")
-    except (OSError, RuntimeError):
-        return []
-    if not state.is_dir():
-        return []
     outputs: set[str] = set()
-    for host in HOST_COMPONENTS:
-        if not (state / host).is_dir() or (state / host).is_symlink():
-            continue
-        for path in sorted((state / host).glob("*.json")):
-            if path.name.endswith(".recovery.json") or path.is_symlink() or not path.is_file():
+    for host, destination, record in recorded_projections(project):
+        relative = destination.relative_to(_canonical_projection_destination(project))
+        for name in record["files"]:
+            parts = Path(name).parts
+            if not parts or Path(name).is_absolute() or ".." in parts:
                 continue
-            try:
-                destination = Path(read_json(path).get("destination"))
-                record = _projection_record(path, host, destination)
-                if record is None:
-                    continue
-                relative = _canonical_projection_destination(destination).relative_to(root)
-            except (OSError, ValueError, TypeError, AttributeError, RuntimeError):
-                continue
-            for name in record["files"]:
-                parts = Path(name).parts
-                if not parts or Path(name).is_absolute() or ".." in parts:
-                    continue
-                if not _merged_projection_output(host, name, record):
-                    outputs.add((relative / name).as_posix())
+            if not _merged_projection_output(host, name, record):
+                outputs.add((relative / name).as_posix())
     return sorted(outputs)
 
 

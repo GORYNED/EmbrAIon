@@ -223,11 +223,11 @@ class ProjectSetupHintTests(unittest.TestCase):
             self.assertEqual(0, main(["install", "--host", host, "--destination", str(project)]))
         return output.getvalue()
 
-    def doctor(self, project: Path) -> str:
+    def doctor(self, project: Path, code: int = 0) -> str:
         output = io.StringIO()
         with patch("embraion.cli.resolve_project_runtime", return_value=None), \
                 patch("embraion.cli.find_project_root", return_value=project), redirect_stdout(output):
-            self.assertEqual(0, main(["doctor"]))
+            self.assertEqual(code, main(["doctor"]))
         return output.getvalue()
 
     def test_install_and_doctor_report_unfinished_setup_until_the_project_is_configured(self) -> None:
@@ -272,7 +272,8 @@ class ProjectSetupHintTests(unittest.TestCase):
             project = Path(temporary).resolve()
             init_project(project, name="Consumer")
             (project / ".embraion/validation.yaml").write_text("a: [unclosed\n", encoding="utf-8")
-            text = self.doctor(project)
+            text = self.doctor(project, code=1)
+            self.assertIn("[ERROR] .embraion/validation.yaml", text)
             self.assertIn("Project setup: unknown", text)
             self.assertNotIn("Everything looks good.", text)
 
