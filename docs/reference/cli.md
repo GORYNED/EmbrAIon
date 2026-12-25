@@ -34,7 +34,7 @@ embraion bootstrap plan --output .embraion/state/bootstrap-plan.json
 embraion bootstrap apply --plan .embraion/state/bootstrap-plan.json
 ```
 
-The plan also takes literal check commands, such as `python -m unittest`, from code blocks in `README.md`, `CONTRIBUTING.md` and `AGENTS.md`. They fill only profiles that `package.json` and CI left empty.
+The plan also takes literal check commands, such as `python -m unittest`, from code blocks in `README.md`, `CONTRIBUTING.md` and `AGENTS.md`. Options that rewrite files, such as `--fix`, are not taken. They fill only profiles that `package.json` and CI left empty.
 
 `plan` reports evidence, proposed knowledge/policy/validation changes, and limitations. Read the original sources before applying: filename candidates are not proof of authority and CI commands need local context/safety review. `--path` selects the initialized project. Output must be in local `.embraion/state/` or outside the repository.
 

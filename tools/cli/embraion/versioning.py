@@ -432,6 +432,11 @@ def resolve_project_runtime(
     if artifact_lock is None and package_version == active_version:
         return None
 
+    # A hook before a shell command must not install anything: with no runtime ready, this launcher answers.
+    if list(argv[:2]) == ["policy", "guard-shell"] and not cached_runtime_ready(
+            package_version, artifact_lock=artifact_lock):
+        return None
+
     runtime = ensure_cached_runtime(
         package_version,
         artifact_lock=artifact_lock,
@@ -703,7 +708,9 @@ def describe_launcher(latest: str) -> dict[str, object]:
     elif (prefix / "pipx_metadata.json").is_file():
         tool, command = "pipx", f"pipx install --force embraion=={latest}"
     else:
-        python = f'"{sys.executable}"' if " " in sys.executable else sys.executable
+        # Forward slashes survive Git Bash, and every Windows shell accepts them.
+        executable = sys.executable.replace("\\", "/") if os.name == "nt" else sys.executable
+        python = f'"{executable}"' if " " in executable else executable
         tool, command = "pip", f"{python} -m pip install --upgrade embraion=={latest}"
     on_path = _launchers_on_path()
     return {

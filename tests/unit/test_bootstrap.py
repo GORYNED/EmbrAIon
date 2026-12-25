@@ -168,7 +168,7 @@ class BootstrapTests(unittest.TestCase):
 
     def test_readme_commands_fill_only_profiles_nothing_else_filled(self):
         (self.root / "README.md").write_text(
-            "Run the tests:\n\n    python -m unittest\n\n```sh\n$ ruff check .\nrm -rf build\n```\n\n"
+            "Run the tests:\n\n    python -m unittest\n\n```sh\n$ ruff check .\nrm -rf build\nruff check --fix .\n```\n\n"
             "```sh\ncd web\npytest\n```\n", encoding="utf-8")
         plan = plan_bootstrap(self.root)
         found = [e["command"] for e in plan["evidence"] if e["kind"] == "command-candidate"]

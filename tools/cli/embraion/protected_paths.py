@@ -218,7 +218,8 @@ def _merge_shell_guard(settings: dict[str, Any], wanted: bool) -> None:
     if not isinstance(hooks, dict):
         raise RuntimeError("Claude settings hooks must be an object.")
     entries = hooks.get("PreToolUse", [])
-    if not isinstance(entries, list) or not all(isinstance(entry, dict) for entry in entries):
+    if not isinstance(entries, list) or not all(
+            isinstance(entry, dict) and isinstance(entry.get("hooks", []), list) for entry in entries):
         raise RuntimeError("Existing Claude hook entries are malformed; settings were preserved.")
     command = SHELL_GUARD_HOOK["hooks"][0]["command"]
     present = any(isinstance(item, dict) and item.get("command") == command

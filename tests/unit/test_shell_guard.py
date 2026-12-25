@@ -3,6 +3,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +12,7 @@ from unittest.mock import patch
 from embraion import cli
 from embraion.protected_paths import SHELL_GUARD_HOOK, merge_permission_settings
 from embraion.shell_guard import guard_shell
+from embraion.versioning import resolve_project_runtime
 
 WRITES = (
     "echo x >> migrations/001.sql",
@@ -33,6 +35,22 @@ WRITES = (
     "make build;\ntruncate -s 0 migrations/001.sql",
     "cat <<'EOF' > migrations/002.sql\nselect 1;\nEOF",
     "echo x >> .claude/settings.json",
+    "cp new.sql migrations/002.sql 2>/dev/null",
+    "cp new.sql migrations/002.sql 2>&1",
+    "echo x >& migrations/001.sql",
+    "cd \"$(git rev-parse --show-toplevel)\" && echo x >> migrations/001.sql",
+    "cd ~/proj && echo x >> migrations/001.sql",
+    "(cd web && npm ci) && rm migrations/001.sql",
+    "NOW=$(date); rm migrations/001.sql",
+    "(echo a; echo b)>migrations/x.sql",
+    "sed -Ei 's/a/b/' migrations/001.sql",
+    "sed -i -e 's/a/b/' migrations/001.sql",
+    "perl -0pi -e 's/a/b/' migrations/001.sql",
+    "perl -pi.bak -e 's/a/b/' migrations/001.sql",
+    "git -C . rm migrations/001.sql",
+    "mv new.sql migrations",
+    "echo x >> \\\nmigrations/001.sql",
+    "{ rm migrations/001.sql; }",
 )
 
 READS = (
@@ -49,6 +67,14 @@ READS = (
     "rm build/output.txt",
     "echo x > \"$TARGET\"",
     "echo x > ../elsewhere/migrations/001.sql",
+    "mv dist/app.js .",
+    "git mv src/a.py .",
+    "mv notes.txt docs/",
+    "grep '>' migrations/001.sql",
+    "(cd migrations && ls) > listing.txt",
+    "sed -i 's/migrations/schema/' src/app.py",
+    "tee copy.sql < migrations/001.sql",
+    "echo ok # > migrations/001.sql",
 )
 
 
@@ -79,10 +105,40 @@ class ShellGuardTests(unittest.TestCase):
 
     def test_powershell_forms(self) -> None:
         for command in ("Add-Content migrations\\001.sql 'x'", "'x' | Out-File -FilePath migrations/001.sql",
-                        "Remove-Item .\\migrations -Recurse", "Copy-Item a.sql -Destination migrations\\b.sql"):
+                        "Remove-Item .\\migrations -Recurse", "Copy-Item a.sql -Destination migrations\\b.sql",
+                        "Copy-Item new.sql migrations\\b.sql -ErrorAction Stop", "Set-Content -Path:migrations/a x",
+                        "rm a.txt,migrations\\001.sql", "ni -ItemType File -Path migrations -Name b.sql"):
             with self.subTest(command=command):
                 self.assertTrue(self.decide(command, tool="PowerShell"))
-        self.assertEqual({}, self.decide("Get-Content migrations\\001.sql", tool="PowerShell"))
+        for command in ("Get-Content migrations\\001.sql", "Add-Content .gitignore '.claude/settings.json'",
+                        "Set-Content notes.md -Value 'migrations/001.sql'", "mv dist\\app.js ."):
+            with self.subTest(command=command):
+                self.assertEqual({}, self.decide(command, tool="PowerShell"))
+
+    def test_non_ascii_event_is_read_as_utf8_bytes(self) -> None:
+        self.policy.write_text("sources:\n  protected: [данные/**]\n", encoding="utf-8")
+        event = json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": str(self.root),
+                            "tool_input": {"command": "echo x >> данные/a.txt"}}, ensure_ascii=False)
+        stdin = io.TextIOWrapper(io.BytesIO(event.encode("utf-8")), encoding="cp1252")
+        output = io.StringIO()
+        with patch("sys.stdin", stdin), contextlib.redirect_stdout(output), \
+                patch.object(cli, "resolve_project_runtime", return_value=None):
+            self.assertEqual(0, cli.main(["policy", "guard-shell"]))
+        self.assertTrue(output.getvalue().isascii())
+        self.assertIn("ask", output.getvalue())
+
+    def test_unresolved_runtime_blocks_the_scoped_guard_but_not_the_shell_guard(self) -> None:
+        with patch.object(cli, "resolve_project_runtime", side_effect=RuntimeError("offline")), \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(1, cli.main(["policy", "guard-shell"]))
+            self.assertEqual(2, cli.main(["claude-native", "guard"]))
+
+    def test_the_hook_never_installs_a_runtime(self) -> None:
+        (self.root / ".embraion" / "project.yaml").write_text(
+            "framework:\n  repository: GORYNED/EmbrAIon\n  version: 9.9.9\n", encoding="utf-8")
+        with patch.dict(os.environ, {"EMBRAION_HOME": "", "EMBRAION_CACHE_HOME": str(self.root / "cache")}), \
+                patch("embraion.versioning.ensure_cached_runtime", side_effect=AssertionError("installed")):
+            self.assertIsNone(resolve_project_runtime(["policy", "guard-shell"], "1.0.0", start=self.root))
 
     def test_absolute_path_and_subfolder_session(self) -> None:
         target = (self.root / "migrations" / "001.sql").as_posix()

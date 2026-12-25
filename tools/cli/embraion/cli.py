@@ -506,12 +506,14 @@ def _cmd_policy_guard_shell(args: argparse.Namespace) -> int:
 
     # Hook input holds the command line, so neither it nor a parser error is echoed.
     try:
-        decision = guard_shell(json.load(sys.stdin))
+        # Claude Code writes UTF-8; the console code page of Windows would misread it.
+        stream = getattr(sys.stdin, "buffer", sys.stdin)
+        decision = guard_shell(json.loads(stream.read()))
     except (ValueError, TypeError, OSError, RuntimeError, yaml.YAMLError):
         print("EmbrAIon could not check this command against the protected paths.", file=sys.stderr)
         return 1
     if decision:
-        _print_json(decision)
+        print(json.dumps(decision))  # ASCII only, whatever the console code page is.
     return 0
 
 
@@ -3331,12 +3333,9 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-# Claude Code runs these as hooks, where exit code 2 blocks the tool call.
-_HOOK_COMMANDS = (["claude-native", "guard"], ["claude-native", "observe"], ["policy", "guard-shell"])
-
-
 def _failure_code(argv: list[str], code: int = 2) -> int:
-    return 1 if argv[:2] in _HOOK_COMMANDS else code
+    # Exit code 2 of a Claude hook command blocks the tool call, and the shell guard must never block.
+    return 1 if argv[:2] == ["policy", "guard-shell"] else code
 
 
 def _report_yaml_error(error: yaml.YAMLError, argv: list[str]) -> int:
@@ -3352,7 +3351,7 @@ def _report_yaml_error(error: yaml.YAMLError, argv: list[str]) -> int:
             _print_json(decision)
             return 0
     # Exit code 2 of a Claude hook command blocks the tool call, also the one that would fix the file.
-    return _failure_code(argv)
+    return 1 if argv[:2] in (["claude-native", "guard"], ["claude-native", "observe"]) else _failure_code(argv)
 
 
 def main(argv: list[str] | None = None) -> int:

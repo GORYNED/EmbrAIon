@@ -51,7 +51,7 @@ _COMMAND_DOCUMENTS = ("README.md", "CONTRIBUTING.md", "AGENTS.md")
 # A small allowlist admits literal check commands; anything else stays for the skill to judge.
 _KNOWN_CHECK = re.compile(
     r"(?:python(?:3)? -m pytest|pytest|python(?:3)? -m unittest(?: discover)?|python(?:3)? -m ruff check|ruff check)"
-    r"(?: [A-Za-z0-9_./=-]+)*")
+    r"(?: (?!--(?:fix|unsafe|add-noqa))[A-Za-z0-9_./=-]+)*")  # Never a form that rewrites files.
 
 
 def _credential_bearing(text: str) -> bool:
