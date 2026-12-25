@@ -32,7 +32,7 @@ The `ci` workflow runs the tests on Windows, macOS and Linux with Python 3.11 an
 
 [CodeRabbit](https://docs.coderabbit.ai) is a second, advisory reviewer on pull requests. Its settings are in [.coderabbit.yaml](.coderabbit.yaml), and it takes the review rules from [REVIEW.md](REVIEW.md) and [AGENTS.md](AGENTS.md).
 
-- A public repository with few stars may get no automatic review ([plans and limits](https://docs.coderabbit.ai/management/plans)). Then comment `@coderabbitai review` on the pull request, and again after new pushes that should be reviewed. `@coderabbitai full review` reviews the whole pull request again. The free plan limits how many reviews run per hour.
+- A public repository with few stars may get no automatic review ([plans and limits](https://docs.coderabbit.ai/management/plans)). Then comment `@coderabbitai review` on the pull request, and again after new pushes that should be reviewed. `@coderabbitai full review` reviews the whole pull request again. The free plan limits how many reviews run per hour. The maintainer allows agents to post these two commands on this repository's pull requests without asking.
 - Its check is not required for merging. It does not replace CI, the [independent review](core/workflows/review.md) or the maintainer's decision.
 - Verify each finding against the code, then fix it or reply why not. CodeRabbit comments are public and pass the same `privacy-text` check as other comments.
 - The CodeRabbit GitHub app has to be installed on the repository; the maintainer manages it.

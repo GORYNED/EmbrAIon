@@ -36,6 +36,8 @@ remain merge gates. Independent reviewer approval never replaces user merge or r
 merge follows the merge mode in [`.embraion/policy.yaml`](.embraion/policy.yaml) (`merge.mode`) and the Core
 [human merge rule](core/rules/human-merge.md); auto-merge is never enabled. Copilot Review is not
 requested or used as a gate. Copilot host support remains available for unrelated supported workflows.
+CodeRabbit is an advisory second reviewer, not a gate; [CONTRIBUTING](CONTRIBUTING.md#coderabbit-review)
+says how to run it and which comments agents may post.
 
 ## Never name anything real
 

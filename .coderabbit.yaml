@@ -5,6 +5,8 @@
 reviews:
   profile: chill
   poem: false
+  # The pull request description stays as its author wrote it.
+  high_level_summary: false
   auto_review:
     enabled: true
   # CodeRabbit comments only: it does not add commits to a pull request.
@@ -22,7 +24,6 @@ reviews:
     - "!.agents/**"
     - "!.codex/**"
     - "!.claude/agents/**"
-    - "!.claude/skills/**"
     - "!.claude/rules/embraion*.md"
     - "!.github/agents/**"
     - "!.github/skills/**"
