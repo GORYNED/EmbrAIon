@@ -126,6 +126,20 @@ def _matches_protected(path: str, patterns: list[str], root: Path) -> bool:
     return path_matches(path, patterns)
 
 
+def deny_scoped(payload: Any) -> dict[str, Any]:
+    """Deny only a scoped identity, for a project whose configuration cannot be read."""
+    if not isinstance(payload, dict) or payload.get("hook_event_name") != "PreToolUse":
+        return {}
+    tool, inputs = payload.get("tool_name"), payload.get("tool_input")
+    if tool in _LAUNCH_TOOLS:
+        identity = inputs.get("subagent_type") if isinstance(inputs, dict) else None
+    else:
+        identity = payload.get("agent_type") if tool in _READ_TOOLS else None
+    if isinstance(identity, str) and identity.startswith(_SCOPED_PREFIX):
+        return _deny("Scoped agent configuration is unavailable.")
+    return {}
+
+
 def guard(payload: Any, project: Path | None = None) -> dict[str, Any]:
     """Return a Claude denial only for a configured scoped identity and tool."""
     if not isinstance(payload, dict) or payload.get("hook_event_name") != "PreToolUse":
@@ -149,11 +163,7 @@ def guard(payload: Any, project: Path | None = None) -> dict[str, Any]:
         installation, assignments = _installation(root) if config is not None else ("missing", [])
     except (OSError, ValueError, RuntimeError, YAMLError):
         # A malformed configuration cannot authorize a scoped invocation.
-        if tool in _LAUNCH_TOOLS and isinstance(inputs, dict) and str(inputs.get("subagent_type", "")).startswith(_SCOPED_PREFIX):
-            return _deny("Scoped agent configuration is unavailable.")
-        if tool in _READ_TOOLS and isinstance(agent_type, str) and agent_type.startswith(_SCOPED_PREFIX):
-            return _deny("Scoped agent configuration is unavailable.")
-        return {}
+        return deny_scoped(payload)
 
     scoped_names = {record["plan"]["scoped-definition"]["name"] for record in assignments}
     if tool in _LAUNCH_TOOLS:

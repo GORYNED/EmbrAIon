@@ -90,9 +90,41 @@ class HostFilesTests(_Project):
         rows = {row["host"]: row for row in outdated_host_files(self.project)}
         self.assertEqual(["agents", "skills"], rows["copilot"]["components"])
         self.assertEqual(["agents", "skills", "permissions"], rows["claude-code"]["components"])
+        code, output = self.run_cli("check")
+        self.assertEqual(1, code)
+        for host in rows:
+            self.assertIn(f"FAIL  projection-{host}", output)
         for row in rows.values():
             self.assertEqual(0, self.run_cli(*row["command"].split()[1:])[0])
         self.assertEqual([], outdated_host_files(self.project))
+
+    def test_a_merged_codex_config_stays_merged_whatever_the_policy_declares(self) -> None:
+        install("codex", self.project, config_mode="merge")
+        path = self.project / ".embraion/policy.yaml"
+        policy = read_yaml(path)
+        policy["projection"] = {"codex": {"components": ["config"], "config-mode": "replace"}}
+        write_yaml(path, policy)
+        self.assertIn("--config-mode merge", installed_host_files(self.project)[0]["command"])
+        self.assertEqual([], outdated_host_files(self.project))
+
+    def test_removed_scoped_assignments_do_not_hide_the_other_files(self) -> None:
+        install("claude-code", self.project)
+        path = self.project / ".embraion/state/projections/claude-code/root.json"
+        record = read_json(path)
+        record["managed-components"] += ["scoped-agents", "hooks"]
+        path.write_text(json.dumps(record), encoding="utf-8")
+        self.make_older("claude-code", ".claude/skills/review/SKILL.md")
+        self.assertEqual(["embraion install --host claude-code --destination ."],
+                         [row["command"] for row in outdated_host_files(self.project)])
+
+    def test_check_names_the_folder_for_its_commands(self) -> None:
+        install("copilot", self.project)
+        self.make_older("copilot", ".github/skills/review/SKILL.md")
+        folder = self.project / "src"
+        folder.mkdir()
+        os.chdir(folder)
+        self.addCleanup(os.chdir, self.project)
+        self.assertIn(f"Run the printed commands in {self.project}.", self.run_cli("check")[1])
 
     def test_commands_work_outside_the_project_root(self) -> None:
         install("copilot", self.project)
@@ -271,7 +303,7 @@ class BrokenYamlTests(_Project):
                              "data-class": "PRIVATE", "access": "write"}]})
         events = {"guard": {"hook_event_name": "PreToolUse", "tool_name": "Read",
                             "tool_input": {"file_path": "README.md"}},
-                  "observe": {"hook_event_name": "SubagentStart", "session_id": "session-1",
+                  "observe": {"hook_event_name": "SubagentStop", "session_id": "session-1",
                               "agent_id": "agent-1", "agent_type": "worker"}}
         for name in ("policy", "routing", "deployments", "project"):
             path = self.project / f".embraion/{name}.yaml"
@@ -296,8 +328,19 @@ class BrokenYamlTests(_Project):
         (self.project / ".embraion/routing.yaml").write_text("a: [unclosed\n", encoding="utf-8")
         event = {"hook_event_name": "PreToolUse", "tool_name": "Read", "tool_input": {"file_path": "README.md"}}
         self.assertEqual({}, guard(event, self.project))
-        denied = guard({**event, "agent_type": "embraion--worker", "agent_id": "agent-1"}, self.project)
-        self.assertEqual("deny", denied["hookSpecificOutput"]["permissionDecision"])
+        scoped = ({**event, "agent_type": "embraion--worker", "agent_id": "agent-1"},
+                  {**event, "tool_name": "Agent", "tool_input": {"subagent_type": "embraion--worker"}})
+        for payload in scoped:
+            denied = guard(payload, self.project)
+            self.assertEqual("deny", denied["hookSpecificOutput"]["permissionDecision"])
+        # A broken pin fails before the guard itself runs.
+        (self.project / ".embraion/project.yaml").write_text("a: [unclosed\n", encoding="utf-8")
+        for payload in scoped:
+            output = io.StringIO()
+            with patch("sys.stdin", io.StringIO(json.dumps(payload))), redirect_stdout(output), \
+                    redirect_stderr(io.StringIO()):
+                self.assertEqual(0, main(["claude-native", "guard"]))
+            self.assertEqual("deny", json.loads(output.getvalue())["hookSpecificOutput"]["permissionDecision"])
 
     def test_status_still_works_with_a_broken_policy(self) -> None:
         (self.project / ".embraion/policy.yaml").write_text("a: [unclosed\n", encoding="utf-8")

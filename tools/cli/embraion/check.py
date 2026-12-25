@@ -45,22 +45,25 @@ def planned_checks(
         {"id": "routing-authority", "argv": ["route", "--audit-authority"]},
     ]
     outdated = outdated_host_files(root)
-    hints = {(row["host"], row["destination"]): outdated_message(row) for row in outdated}
+    rows = {(row["host"], row["destination"]): row for row in outdated}
     for host in ("codex", "copilot", "claude-code"):
         components = list((projection.get(host) or {}).get("components") or [])
         if not components:
             continue
+        row = rows.pop((host, "."), None)
+        config_mode = (projection.get(host) or {}).get("config-mode", "replace") if "config" in components else None
+        if row is not None and "error" not in row:
+            # Installed components that the policy does not declare are out of date too.
+            config_mode = config_mode or row["config-mode"]
+            components = row["components"]
         argv = ["projection", "verify", "--host", host, "--json"]
         for component in components:
             argv += ["--component", component]
         if host == "codex" and "config" in components:
-            argv += ["--config-mode", (projection.get(host) or {}).get("config-mode", "replace")]
-        checks.append({"id": f"projection-{host}", "argv": argv, **_hint(hints.pop((host, "."), None))})
+            argv += ["--config-mode", config_mode]
+        checks.append({"id": f"projection-{host}", "argv": argv, **_hint(outdated_message(row) if row else None)})
     # A projection the policy does not declare is still checked once its files are known to be out of date.
-    for row in outdated:
-        hint = hints.get((row["host"], row["destination"]))
-        if hint is None:
-            continue
+    for row in rows.values():
         argv = ["projection", "verify", "--host", row["host"], "--json"]
         for component in row["components"]:
             argv += ["--component", component]
@@ -70,7 +73,7 @@ def planned_checks(
         if row["destination"] != ".":
             argv += ["--destination", row["destination"]]
             suffix = f":{row['destination']}"
-        checks.append({"id": f"projection-{row['host']}{suffix}", "argv": argv, "hint": hint})
+        checks.append({"id": f"projection-{row['host']}{suffix}", "argv": argv, "hint": outdated_message(row)})
     claude = list((projection.get("claude-code") or {}).get("components") or [])
     required = [name for name, component in (("installed", "scoped-agents"), ("hooks", "hooks"))
                 if component in claude]

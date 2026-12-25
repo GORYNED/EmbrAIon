@@ -1709,6 +1709,8 @@ def _cmd_check(args: argparse.Namespace) -> int:
                 for line in item["output"].rstrip().splitlines():
                     print(f"      {line}")
         result = f"failed ({', '.join(failed)})" if failed else "passed"
+        if failed and Path.cwd().resolve() != project:
+            print(f"Run the printed commands in {project}.")
         print(f"Check: {result}" + (f" (not run: {', '.join(not_run)})" if not_run else ""))
     return 1 if failed else 0
 
@@ -3308,6 +3310,16 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _report_yaml_error(error: yaml.YAMLError, argv: list[str]) -> int:
     print(f"ERROR: {yaml_error_text(error)}. Fix the file, then run 'embraion validate --strict'.", file=sys.stderr)
+    if argv[:2] == ["claude-native", "guard"]:
+        from .claude_guard import deny_scoped
+        try:
+            decision = deny_scoped(json.load(sys.stdin))
+        except (ValueError, OSError):
+            decision = {}
+        if decision:
+            # Claude Code reads a decision only with exit code 0.
+            _print_json(decision)
+            return 0
     # Exit code 2 of a Claude hook command blocks the tool call, also the one that would fix the file.
     return 1 if argv[:2] in (["claude-native", "guard"], ["claude-native", "observe"]) else 2
 

@@ -598,8 +598,9 @@ class EnforcementWiringTests(ProtectedSourcesTestCase):
         malformed = self.commit(project, "malformed policy")
         write_yaml(project / ".embraion/policy.yaml", policy)
         self.commit(project, "restore policy")
-        with self.assertRaisesRegex(RuntimeError, "cannot be parsed"):
+        with self.assertRaisesRegex(RuntimeError, "cannot be parsed: .*line .*not valid YAML") as caught:
             check_enforcement(base_ref=malformed, project=project)
+        self.assertNotIn("enforcement: [", str(caught.exception))
 
     def test_unknown_mode_is_rejected(self) -> None:
         project, base = self.make_repo()

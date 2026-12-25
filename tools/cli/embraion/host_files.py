@@ -50,17 +50,23 @@ def installed_host_files(project: Path | None = None) -> list[dict[str, Any]]:
     policy = read_policy_config(root) if (root / ".embraion" / "policy.yaml").is_file() else {}
     rows: list[dict[str, Any]] = []
     for host, destination, record in recorded_projections(root, recovery=True):
-        declared = (policy.get("projection") or {}).get(host) or {}
+        # The policy describes the installation at the project root.
+        declared = (policy.get("projection") or {}).get(host) or {} if destination == root else {}
         default = list(default_projection_components(host, destination))
         # The policy may declare fewer components than were installed, or more.
         selected = set(record.get("managed-components") or []) | set(declared.get("components") or [])
+        if not (root / ".embraion/claude-native.yaml").is_file():
+            # Without the assignments these components cannot be generated any more.
+            selected -= {"scoped-agents", "hooks"} - set(declared.get("components") or [])
         if selected and "permissions" in default:
             # A path protected after the installation needs the permission rules.
             selected.add("permissions")
         components = [name for name in HOST_COMPONENTS[host] if name in selected]
         if not components:
             continue
-        config_mode = declared.get("config-mode") or record.get("config-mode") or "replace"
+        # A merged file holds the project's own settings, so the policy cannot turn it into a replaced one.
+        config_mode = ("merge" if record.get("config-mode") == "merge"
+                       else declared.get("config-mode") or record.get("config-mode") or "replace")
         if host != "codex" or "config" not in components:
             config_mode = "replace"
         place = destination.relative_to(root).as_posix()
