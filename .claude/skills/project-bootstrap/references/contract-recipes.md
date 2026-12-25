@@ -78,6 +78,8 @@ profiles:
 
 Verify: `embraion validation list` (loads the full shape), then `embraion validation run <profile>` for a profile you confirmed is safe. Report the real outcome. Never claim a command you did not run.
 
+`embraion check` runs project commands only from the profiles listed in `policy.yaml` `check.validation-profiles`; otherwise it reports `validation` as not run. List each profile that passed and is safe to run in CI there (`configure-check`).
+
 ## validation-guards
 
 Fills per-command and per-profile options of `validation.yaml` `profiles`: optional commands, prerequisites, a clean-tree guard, and a log size limit. These need the structured form (`commands:` list).
