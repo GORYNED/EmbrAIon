@@ -11,9 +11,15 @@ from typing import Any
 
 import yaml
 
-from .common import project_root
+from .common import project_root, yaml_error_text
 from .host_files import outdated_host_files, outdated_message
 from .policy import effective_policy, read_policy_config
+
+
+def _error_line(error: Exception) -> str:
+    """Name an error; a YAML error never quotes the file content."""
+    text = yaml_error_text(error) if isinstance(error, yaml.YAMLError) else str(error)
+    return f"ERROR: {type(error).__name__}: {text}"
 
 
 def planned_checks(
@@ -135,7 +141,7 @@ def run_validation_step(project: Path, profile: str) -> tuple[int, str, dict[str
     try:
         record = run_validation_profile(profile, project=project)
     except Exception as error:  # noqa: BLE001 - one broken profile must not stop the other checks
-        return 2, f"ERROR: {type(error).__name__}: {error}\n", {}
+        return 2, _error_line(error) + "\n", {}
     status = record.get("status")
     lines = [f"Validation profile: {record.get('profile', profile)}", f"Status: {status}"]
     for item in record.get("commands") or []:
@@ -168,6 +174,6 @@ def run_check(parser: argparse.ArgumentParser, argv: list[str]) -> tuple[int, st
             print(f"ERROR: {error}")
             code = error.returncode or 2
         except Exception as error:  # noqa: BLE001 - one broken check must not stop the others
-            print(f"ERROR: {type(error).__name__}: {error}")
+            print(_error_line(error))
             code = 2
     return code, output.getvalue()

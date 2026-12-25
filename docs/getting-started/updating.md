@@ -17,10 +17,9 @@ pipx upgrade embraion
 
 cd MyProject
 embraion update --check
-embraion update
+embraion update             # ends with the install command for each installed host
 embraion framework install
-embraion projection diff --host codex --destination .
-embraion install --host codex --destination .
+embraion install ...        # run each command that update printed
 embraion doctor
 embraion status
 embraion check
@@ -28,7 +27,7 @@ embraion check
 
 `update --check` is read-only: it compares the launcher and the pin with the latest stable release and verifies its wheel and SHA-256 digest (`--json` for scripts).
 
-`embraion update` ends by listing the `embraion install --host ...` command for every installed host whose files are out of date; run each one. `status`, `doctor` and `check` report outdated host files too, also after a change of protected paths.
+`embraion update` ends by listing the `embraion install --host ...` command for every installed host whose files are out of date; run each one as printed, because it keeps the components and the Codex config mode that the project installed. `status`, `doctor` and `check` report outdated host files too, also after a change of protected paths.
 
 ## What update changes
 

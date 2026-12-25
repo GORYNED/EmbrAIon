@@ -72,9 +72,8 @@ Ask:
 ### Commands the agent runs
 
 ```bash
-embraion status
-embraion projection diff --host codex --destination .
-embraion install --host codex --destination .
+embraion status             # names the outdated hosts and the command for each
+embraion install ...        # run the command that status printed
 ```
 
 ## Launcher and project versions differ

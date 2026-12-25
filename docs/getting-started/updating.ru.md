@@ -17,10 +17,9 @@ pipx upgrade embraion
 
 cd MyProject
 embraion update --check
-embraion update
+embraion update             # в конце печатает команду install для каждого установленного хоста
 embraion framework install
-embraion projection diff --host codex --destination .
-embraion install --host codex --destination .
+embraion install ...        # выполнить каждую команду, которую напечатал update
 embraion doctor
 embraion status
 embraion check
@@ -28,7 +27,7 @@ embraion check
 
 `update --check` только читает: сравнивает launcher и pin с последним стабильным релизом и проверяет его wheel и SHA-256 digest (`--json` для скриптов).
 
-В конце `embraion update` перечисляет команды `embraion install --host ...` для каждого установленного хоста, чьи файлы устарели; выполните каждую. `status`, `doctor` и `check` тоже сообщают об устаревших файлах хоста, в том числе после изменения защищённых путей.
+В конце `embraion update` перечисляет команды `embraion install --host ...` для каждого установленного хоста, чьи файлы устарели; выполните каждую как напечатано: она сохраняет компоненты и режим конфигурации Codex, выбранные в проекте. `status`, `doctor` и `check` тоже сообщают об устаревших файлах хоста, в том числе после изменения защищённых путей.
 
 ## Что меняет update
 

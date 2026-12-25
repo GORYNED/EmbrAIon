@@ -10,7 +10,7 @@ from typing import Iterable
 
 from .common import project_root, read_yaml
 from .policy import read_deployments_config, read_routing_config
-from .project import CLAUDE_SETTINGS, HOST_COMPONENTS, projection_plan
+from .project import CLAUDE_SETTINGS, CODEX_CONFIG_PATH, HOST_COMPONENTS, projection_plan
 
 
 _FACT_KEYS = (
@@ -222,19 +222,44 @@ def _verified_projection_files(root: Path) -> set[str]:
 
 def _differing_projection_files(root: Path) -> dict[str, str]:
     """Map files of an installed host projection that differ from the pinned version to clear advice."""
+    from .host_files import installed_host_files
+
     differing: dict[str, str] = {}
+    recorded: set[str] = set()
+    try:
+        rows = installed_host_files(root)
+    except (RuntimeError, OSError, ValueError):
+        rows = []
+    for row in rows:
+        if row["destination"] == ".":
+            recorded.add(row["host"])
+        try:
+            plan = projection_plan(row["host"], root / row["destination"], components=row["components"],
+                                   config_mode=row["config-mode"])
+        except (RuntimeError, OSError, ValueError, AttributeError, TypeError):
+            continue
+        for relative in plan["update"] + plan["conflict"]:
+            if relative == CODEX_CONFIG_PATH and row["config-mode"] == "merge":
+                # A merged file holds the project's own settings.
+                continue
+            differing[(Path(row["destination"]) / relative).as_posix()] = (
+                "generated host file is out of date or edited; compare it with "
+                f"'{row['diff-command']}', then run '{row['command']}'")
     for host in HOST_COMPONENTS:
+        if host in recorded:
+            continue
         try:
             plan = projection_plan(host, root)
         except (RuntimeError, OSError, ValueError, AttributeError, TypeError):
             continue
-        # Without one identical file the names may belong to the project, not to EmbrAIon.
+        # Without one identical file the names may belong to the project, not to EmbrAIon. Without an
+        # installation record the selection is unknown, so no install command is safe to suggest.
         if plan["unchanged"]:
             for relative in plan["update"] + plan["conflict"]:
-                differing[relative] = (
-                    "generated host file is out of date or edited; compare it with "
-                    f"'embraion projection diff --host {host}', then run "
-                    f"'embraion install --host {host} --destination .'")
+                if relative != CODEX_CONFIG_PATH:
+                    differing.setdefault(relative, (
+                        "file differs from the one EmbrAIon generates; compare it with "
+                        f"'embraion projection diff --host {host}'"))
     differing.pop(CLAUDE_SETTINGS, None)
     return differing
 

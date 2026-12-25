@@ -252,7 +252,7 @@ embraion execution health --json
 
 ### `embraion doctor`
 
-Запустить framework/project diagnostics. Пока в проекте нет knowledge bindings, validation commands и protected paths, отчёт сообщает, что настройка не закончена, и называет оставшийся шаг (`project-setup` в JSON: `configured`, `not-configured`, `not-installed` или `unknown`, если файл проекта не удаётся прочитать); на код завершения это не влияет. Устаревшие файлы установленных хостов дают предупреждение с нужной командой `embraion install` (`outdated-host-files`). Файл `.embraion` с неверным YAML считается ошибкой, и код завершения равен 1 (`project-config-issues`).
+Запустить framework/project diagnostics. Пока в проекте нет knowledge bindings, validation commands и protected paths, отчёт сообщает, что настройка не закончена, и называет оставшийся шаг (`project-setup` в JSON: `configured`, `not-configured`, `not-installed` или `unknown`, если файл проекта не удаётся прочитать); на код завершения это не влияет. Устаревшие файлы установленных хостов дают предупреждение с нужной командой `embraion install`, а хост, чьи файлы не удалось сравнить, предупреждение с причиной (`outdated-host-files`). Файл `.embraion` с неверным YAML считается ошибкой, и код завершения равен 1 (`project-config-issues`).
 
 ```bash
 embraion doctor

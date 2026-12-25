@@ -78,6 +78,7 @@ state/
 cache/
 """
 
+CODEX_CONFIG_PATH = ".codex/config.toml"
 CODEX_CONFIG_MODES = {"replace", "merge"}
 
 
@@ -505,7 +506,10 @@ def update_project(path: Path, version: str | None = None) -> tuple[str | None, 
     if not isinstance(data, dict):
         raise RuntimeError(f"Invalid project configuration mapping: {manifest}")
 
-    previous = (data.get("framework") or {}).get("version")
+    framework = data.get("framework") or {}
+    if not isinstance(framework, dict):
+        raise RuntimeError(f"Invalid framework section in {manifest}")
+    previous = framework.get("version")
     current = str(version or __version__).strip()
     if current != __version__:
         raise RuntimeError(

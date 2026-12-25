@@ -10,11 +10,14 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
+import yaml
+
 from embraion.check import planned_checks
+from embraion.claude_guard import guard
 from embraion.cli import main
-from embraion.common import read_json, read_yaml, write_yaml
+from embraion.common import read_json, read_yaml, write_yaml, yaml_error_text
 from embraion.host_files import installed_host_files, outdated_host_files
-from embraion.project import init_project, install
+from embraion.project import init_project, install, update_project
 from embraion.routing_authority import audit_routing_authority
 
 
@@ -70,6 +73,47 @@ class HostFilesTests(_Project):
         install("codex", self.project, components=["config", "agents"], config_mode="merge")
         self.assertEqual("embraion install --host codex --destination . --component config --component agents "
                          "--config-mode merge", installed_host_files(self.project)[0]["command"])
+
+    def test_the_policy_selection_does_not_hide_other_installed_files(self) -> None:
+        path = self.project / ".embraion/policy.yaml"
+        policy = read_yaml(path)
+        policy["projection"] = {"copilot": {"components": ["skills"]},
+                                "claude-code": {"components": ["agents", "skills"]}}
+        write_yaml(path, policy)
+        for host in ("copilot", "claude-code"):
+            install(host, self.project)
+        self.assertEqual([], outdated_host_files(self.project))
+        agent = next((self.project / ".github/agents").iterdir()).relative_to(self.project).as_posix()
+        self.make_older("copilot", agent)
+        policy["sources"]["protected"] = ["migrations/**"]
+        write_yaml(path, policy)
+        rows = {row["host"]: row for row in outdated_host_files(self.project)}
+        self.assertEqual(["agents", "skills"], rows["copilot"]["components"])
+        self.assertEqual(["agents", "skills", "permissions"], rows["claude-code"]["components"])
+        for row in rows.values():
+            self.assertEqual(0, self.run_cli(*row["command"].split()[1:])[0])
+        self.assertEqual([], outdated_host_files(self.project))
+
+    def test_commands_work_outside_the_project_root(self) -> None:
+        install("copilot", self.project)
+        self.make_older("copilot", ".github/skills/review/SKILL.md")
+        folder = self.project / "src"
+        folder.mkdir()
+        os.chdir(folder)
+        self.addCleanup(os.chdir, self.project)
+        row = outdated_host_files(self.project)[0]
+        self.assertEqual(".", row["destination"])
+        self.assertIn(self.project.name, row["command"])
+        install(row["host"], Path(row["command"].split("--destination ")[1].strip("'\"")))
+        self.assertEqual([], outdated_host_files(self.project))
+        self.assertFalse((folder / ".github").exists())
+
+    def test_a_host_that_cannot_be_planned_is_not_silently_skipped(self) -> None:
+        install("codex", self.project)
+        with patch("embraion.host_files.projection_plan", side_effect=RuntimeError("broken setting")):
+            code, output = self.run_cli("status")
+        self.assertEqual(0, code)
+        self.assertIn("[WARN] Codex files could not be compared: broken setting", output)
 
     def test_a_path_protected_after_installation_makes_every_host_outdated(self) -> None:
         for host in ("codex", "copilot", "claude-code"):
@@ -136,6 +180,25 @@ class HostFilesTests(_Project):
         self.assertEqual("duplicate concrete routing fact",
                          audit_routing_authority(self.project, paths=[manual])[0]["reason"])
 
+    def test_routing_audit_never_suggests_replacing_a_merged_codex_config(self) -> None:
+        config = self.project / ".codex/config.toml"
+        config.parent.mkdir(parents=True)
+        config.write_text('model = "example-model"\n', encoding="utf-8")
+        install("codex", self.project, config_mode="merge")
+        relative = ".agents/skills/routing-configuration/SKILL.md"
+        target = self.project / relative
+        self.make_older("codex", relative, target.read_text(encoding="utf-8") + "\n```yaml\nmodel: example-a\n```\n")
+        reasons = {item["path"]: item["reason"]
+                   for item in audit_routing_authority(self.project, paths=[target, config])}
+        self.assertIn("--config-mode merge", reasons[relative])
+        self.assertNotIn("embraion install", reasons.get(".codex/config.toml", ""))
+        # Without the installation record the selection is unknown.
+        (self.project / ".embraion/state/projections/codex/root.json").unlink()
+        reasons = {item["path"]: item["reason"]
+                   for item in audit_routing_authority(self.project, paths=[target, config])}
+        self.assertIn("embraion projection diff", reasons[relative])
+        self.assertNotIn("embraion install", " ".join(reasons.values()))
+
     def test_update_lists_the_reinstall_commands(self) -> None:
         from embraion import __version__
 
@@ -158,7 +221,8 @@ class BrokenYamlTests(_Project):
 
     def test_commands_name_the_broken_file_and_line_without_a_traceback(self) -> None:
         cases = {
-            ".embraion/policy.yaml": (["policy", "show"], ["check"]),
+            ".embraion/policy.yaml": (["policy", "show"], ["check"],
+                                       ["install", "--host", "codex", "--destination", "."]),
             ".embraion/validation.yaml": (["validation", "list"], ["validation", "run", "fast"]),
         }
         for name, commands in cases.items():
@@ -180,6 +244,60 @@ class BrokenYamlTests(_Project):
         with redirect_stderr(output):
             self.assertEqual(2, main(["check"]))
         self.assertIn("project.yaml, line ", output.getvalue())
+
+    def test_a_failed_check_does_not_quote_the_broken_file(self) -> None:
+        (self.project / ".embraion/routing.yaml").write_text("secret-looking: [unclosed\n", encoding="utf-8")
+        output = self.run_cli("check")[1]
+        self.assertIn("routing.yaml", output)
+        self.assertNotIn("secret-looking", output)
+
+    def test_an_unreadable_character_names_the_file(self) -> None:
+        path = self.project / "broken.yaml"
+        path.write_text("a: \x07\n", encoding="utf-8")
+        with self.assertRaises(yaml.YAMLError) as caught:
+            read_yaml(path)
+        self.assertIn("broken.yaml: not valid YAML", yaml_error_text(caught.exception))
+
+    def test_a_scalar_framework_section_is_reported(self) -> None:
+        (self.project / ".embraion/project.yaml").write_text("framework: text\n", encoding="utf-8")
+        with self.assertRaisesRegex(RuntimeError, "Invalid framework section"):
+            update_project(self.project)
+
+    def test_claude_hooks_never_block_a_tool_call_because_of_broken_yaml(self) -> None:
+        """Claude Code blocks the tool call when a hook command exits with code 2."""
+        write_yaml(self.project / ".embraion/claude-native.yaml", {
+            "bindings": {"worker": "worker"},
+            "assignments": [{"role": "worker", "route-class": "complex",
+                             "data-class": "PRIVATE", "access": "write"}]})
+        events = {"guard": {"hook_event_name": "PreToolUse", "tool_name": "Read",
+                            "tool_input": {"file_path": "README.md"}},
+                  "observe": {"hook_event_name": "SubagentStart", "session_id": "session-1",
+                              "agent_id": "agent-1", "agent_type": "worker"}}
+        for name in ("policy", "routing", "deployments", "project"):
+            path = self.project / f".embraion/{name}.yaml"
+            original = path.read_bytes() if path.is_file() else None
+            path.write_text("secret-looking: [unclosed\n", encoding="utf-8")
+            for command, event in events.items():
+                # A broken pin fails while the pinned version is resolved, before the command runs.
+                run = main if name == "project" else (lambda argv: self.run_cli(*argv)[0])
+                output = io.StringIO()
+                with self.subTest(name=name, command=command), redirect_stdout(output), redirect_stderr(output), \
+                        patch("sys.stdin", io.StringIO(json.dumps(event))):
+                    self.assertEqual(1 if name == "project" else 0, run(["claude-native", command]))
+                    self.assertNotIn("secret-looking", output.getvalue())
+                    self.assertNotIn("Traceback", output.getvalue())
+            path.unlink() if original is None else path.write_bytes(original)
+
+    def test_the_guard_still_denies_a_scoped_agent_when_yaml_is_broken(self) -> None:
+        write_yaml(self.project / ".embraion/claude-native.yaml", {
+            "bindings": {"worker": "worker"},
+            "assignments": [{"role": "worker", "route-class": "complex",
+                             "data-class": "PRIVATE", "access": "write"}]})
+        (self.project / ".embraion/routing.yaml").write_text("a: [unclosed\n", encoding="utf-8")
+        event = {"hook_event_name": "PreToolUse", "tool_name": "Read", "tool_input": {"file_path": "README.md"}}
+        self.assertEqual({}, guard(event, self.project))
+        denied = guard({**event, "agent_type": "embraion--worker", "agent_id": "agent-1"}, self.project)
+        self.assertEqual("deny", denied["hookSpecificOutput"]["permissionDecision"])
 
     def test_status_still_works_with_a_broken_policy(self) -> None:
         (self.project / ".embraion/policy.yaml").write_text("a: [unclosed\n", encoding="utf-8")

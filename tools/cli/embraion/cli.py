@@ -378,8 +378,7 @@ def _cmd_install(args: argparse.Namespace) -> int:
             config_mode=args.config_mode,
         )
     except yaml.YAMLError as error:
-        # Not in main(): exit code 2 of a Claude hook command would block the tool call.
-        raise RuntimeError(f"Invalid YAML: {error}") from error
+        raise RuntimeError(yaml_error_text(error)) from error
     if args.json:
         _print_json(plan)
     elif args.dry_run:
@@ -576,14 +575,13 @@ def _cmd_update(args: argparse.Namespace) -> int:
     )
     project = manifest.parent.parent
     # Only the pinned version can compare its files; another one can only name the installed hosts.
-    commands = [row["command"] for row in (outdated_host_files(project) if current == __version__
-                                           else installed_host_files(project))]
-    if commands:
+    rows = outdated_host_files(project) if current == __version__ else installed_host_files(project)
+    if rows:
         print()
         print("Next steps: the installed host files belong to the previous setup. Reinstall them:"
               if current == __version__ else "Next steps: reinstall the host files with the new version:")
-        for command in commands:
-            print(f"- {command}")
+        for row in rows:
+            print(f"- {outdated_message(row) if row.get('edited-files') or 'error' in row else row['command']}")
     return 0
 
 
@@ -839,7 +837,7 @@ def _cmd_claude_native(args: argparse.Namespace) -> int:
     try:
         payload = json.load(sys.stdin)
         observe(payload)
-    except (ValueError, TypeError, OSError, RuntimeError):
+    except (ValueError, TypeError, OSError, RuntimeError, yaml.YAMLError):
         # This observer records evidence; it is not an enforcement hook.
         return 0
     return 0
@@ -3308,9 +3306,10 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _report_yaml_error(error: yaml.YAMLError) -> int:
+def _report_yaml_error(error: yaml.YAMLError, argv: list[str]) -> int:
     print(f"ERROR: {yaml_error_text(error)}. Fix the file, then run 'embraion validate --strict'.", file=sys.stderr)
-    return 2
+    # Exit code 2 of a Claude hook command blocks the tool call, also the one that would fix the file.
+    return 1 if argv[:2] in (["claude-native", "guard"], ["claude-native", "observe"]) else 2
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -3321,7 +3320,7 @@ def main(argv: list[str] | None = None) -> int:
         if delegated is not None:
             return delegated
     except yaml.YAMLError as error:
-        return _report_yaml_error(error)
+        return _report_yaml_error(error, actual_argv)
     except (RuntimeError, OSError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 2
@@ -3335,7 +3334,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return int(args.func(args))
     except yaml.YAMLError as error:
-        return _report_yaml_error(error)
+        return _report_yaml_error(error, actual_argv)
     except (RuntimeError, ValueError, OSError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 2

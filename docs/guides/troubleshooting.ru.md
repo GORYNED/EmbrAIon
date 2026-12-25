@@ -72,9 +72,8 @@ embraion install --host codex --destination . --component skills
 ### Команды, которые выполняет агент
 
 ```bash
-embraion status
-embraion projection diff --host codex --destination .
-embraion install --host codex --destination .
+embraion status             # называет устаревшие хосты и команду для каждого
+embraion install ...        # выполнить команду, которую напечатал status
 ```
 
 ## Версии launcher и проекта различаются

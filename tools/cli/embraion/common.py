@@ -111,12 +111,19 @@ def read_yaml(path: Path) -> Any:
         if error.problem_mark is not None:
             error.problem_mark.name = str(path)
         raise
+    except yaml.reader.ReaderError as error:
+        error.name = str(path)
+        raise
 
 
 def yaml_error_text(error: yaml.YAMLError) -> str:
     """Name the file, place and problem of a YAML error without quoting the file content."""
     mark = getattr(error, "problem_mark", None)
-    place = f"{mark.name}, line {mark.line + 1}, column {mark.column + 1}: " if mark is not None else ""
+    if mark is not None:
+        place = f"{mark.name}, line {mark.line + 1}, column {mark.column + 1}: "
+    else:
+        name = getattr(error, "name", None)
+        place = f"{name}: " if name else ""
     problem = getattr(error, "problem", None) or getattr(error, "reason", None) or "the file cannot be read"
     return f"{place}not valid YAML: {problem}"
 
