@@ -28,6 +28,15 @@ A new test that writes to the runtime cache, the user's home, a fixed path or a 
 
 The `ci` workflow runs the tests on Windows, macOS and Linux with Python 3.11 and 3.15, and with the versions between them on Linux, plus the repository validation, the reference projects, the two GitHub actions and the documentation build. Its last job, `ci passed`, is green only when all of them passed; merging into `main` requires it. These tests do not prove how a live AI host behaves: say which host you tried and which you did not. State every missing check in the pull request.
 
+## CodeRabbit review
+
+[CodeRabbit](https://docs.coderabbit.ai) is a second, advisory reviewer on pull requests. Its settings are in [.coderabbit.yaml](.coderabbit.yaml), and it takes the review rules from [REVIEW.md](REVIEW.md) and [AGENTS.md](AGENTS.md).
+
+- A public repository with few stars may get no automatic review ([plans and limits](https://docs.coderabbit.ai/management/plans)). Then comment `@coderabbitai review` on the pull request, and again after new pushes that should be reviewed. `@coderabbitai full review` reviews the whole pull request again. The free plan limits how many reviews run per hour.
+- Its check is not required for merging. It does not replace CI, the [independent review](core/workflows/review.md) or the maintainer's decision.
+- Verify each finding against the code, then fix it or reply why not. CodeRabbit comments are public and pass the same `privacy-text` check as other comments.
+- The CodeRabbit GitHub app has to be installed on the repository; the maintainer manages it.
+
 ## Keep real names out
 
 The repository, its commit messages and its pull requests are public. Do not name a real project, device, machine, person, address or user folder in a test, an example, a screenshot, a changelog entry or a commit message; use made-up names (`ExampleApp`, `build-pc`, `dev`). `python tools/check_privacy.py` checks what a branch adds, its commit messages and branch name, and (with `--text-file`) a pull request, issue or comment text (the `privacy` check on a pull request is required for merging into `main` and runs again when the pull request is edited; the `privacy-text` workflow checks issues and comments); it finds user folders, e-mail addresses, private addresses and device ids by pattern, and names from a private list outside the repository and a list of hashes in `tools/privacy-terms.sha256`. Look at every image yourself: the script cannot read it. [AGENTS.md](AGENTS.md) has the details.

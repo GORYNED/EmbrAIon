@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+# Shared CodeRabbit settings. Keep this file identical in the repositories that use it.
+# CodeRabbit reads REVIEW.md and AGENTS.md by default, so review rules stay in those files.
+
+reviews:
+  profile: chill
+  poem: false
+  auto_review:
+    enabled: true
+  # CodeRabbit comments only: it does not add commits to a pull request.
+  finishing_touches:
+    autofix:
+      enabled: false
+    unit_tests:
+      enabled: false
+    fix_ci:
+      enabled: false
+    resolve_merge_conflict:
+      enabled: false
+  # Generated AI host files are checked where they come from.
+  path_filters:
+    - "!.agents/**"
+    - "!.codex/**"
+    - "!.claude/agents/**"
+    - "!.claude/skills/**"
+    - "!.claude/rules/embraion*.md"
+    - "!.github/agents/**"
+    - "!.github/skills/**"
+    - "!.github/instructions/embraion-core.instructions.md"
