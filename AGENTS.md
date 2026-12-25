@@ -10,6 +10,7 @@ EmbrAIon is the upstream source of truth for reusable AI-First engineering behav
 - Put machine-readable contracts in `schemas/`.
 - Put project bootstrap material in `templates/`.
 - Keep product/domain-specific semantics in consuming-project overlays.
+- For anything goryned.com shows about this project (`publishing/`), use the `publishing` skill (a synced copy from goryned.com, never edited here; a new version goes into `.embraion/skills/publishing/` and reaches the host folders through `embraion install --component skills`).
 
 ## Capability loading
 
