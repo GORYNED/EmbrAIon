@@ -110,10 +110,15 @@ supported, then inspect for a complete, partial, or absent `.embraion/` contract
 If the launcher is missing, follow the official installation page for the observed
 platform and package manager; verify the installed version and release identity.
 Do not invent a download URL, bypass an artifact lock, or copy a guessed YAML
-template. Run `embraion init` only after confirming that existing project files
-will be preserved. For a new project, run `embraion update --check` against the
-official release; if the launcher is outdated, use the supported launcher upgrade
-procedure before continuing. Run `embraion update` to write the verified official
+template. Before `embraion init`, run `embraion update --check`: an outdated
+launcher configures the project its old way. Upgrade the launcher that a plain
+`embraion` starts, with the tool that installed it (the report names the command;
+an older launcher does not, so check the `PATH` order and `pipx list` or
+`uv tool list`). Ask first when that would replace an installation made from a
+local file, folder or URL, install an older version, or remove a launcher. Then
+confirm with `embraion --version` outside the project. Run `embraion init` only
+after confirming that existing project files will be preserved. Run
+`embraion update` to write the verified official
 release artifact lock, then `embraion framework install` to verify its SHA-256
 digest and prepare the project runtime before installing any host projection.
 If release verification or runtime installation is unavailable, preserve the
