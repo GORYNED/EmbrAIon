@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- `embraion doctor` and `embraion validate` no longer stop with "No such file or directory" on Python 3.11 when a folder is removed while they are reading the tree.
+- `embraion doctor` and `embraion validate` no longer stop with "No such file or directory" on Python 3.11 when a file or folder is removed while they are checking the framework files.
 
 ## 1.1.0 - 2026-12-25
 
