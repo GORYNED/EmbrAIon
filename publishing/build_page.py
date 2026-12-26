@@ -98,6 +98,9 @@ COPY = {
         "sentence": "Install EmbrAIon from https://github.com/GORYNED/EmbrAIon in this project and set it up.",
         "start_note": "The agent does the installation. You allow it and open a new session.",
         "docs": "Documentation",
+        "links_label": "Project links",
+        "releases": "Releases",
+        "install": "Install",
         "since": "First released in {released}",
         "updated": "Updated {updated}",
         "licence": "Open source, MIT",
@@ -150,6 +153,9 @@ COPY = {
         "sentence": "Установи EmbrAIon из https://github.com/GORYNED/EmbrAIon в этот проект и настрой его.",
         "start_note": "Установку делает агент. Вы разрешаете её и открываете новый сеанс.",
         "docs": "Документация",
+        "links_label": "Ссылки проекта",
+        "releases": "Выпуски",
+        "install": "Установить",
         "since": "Первый выпуск: {released}",
         "updated": "Обновлён {updated}",
         "licence": "Открытый код, MIT",
@@ -169,6 +175,8 @@ ARROW = (
     'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" '
     'aria-hidden="true" focusable="false"><path d="M7 17 17 7M7 7h10v10"></path></svg>'
 )
+
+ARROW_DOWN = ARROW.replace("M7 17 17 7M7 7h10v10", "M12 5v14M5 12l7 7 7-7")
 
 # The geometry of docs/assets/brand-mark.svg.
 SHELL_LEFT = "M61 248.4C62.5 175.2 79.2 108.2 125 73.1C107.4 122.7 102.9 161.5 121.1 196.6C134.9 223.2 137.1 248.4 132.6 268.2C100.6 263.6 76.2 256.8 61 248.4Z"
@@ -319,6 +327,12 @@ def build(project: dict, language: str) -> str:
 {ways}
       </nav>
       <p class="embraion-hint">{e(text["hint"])}</p>
+      <nav class="embraion-go" aria-label="{e(text["links_label"])}">
+        <a href="{github}">GitHub {ARROW}</a>
+        <a href="{docs}">{e(text["docs"])} {ARROW}</a>
+        <a href="{github}/releases">{e(text["releases"])} {ARROW}</a>
+        <a href="#embraion-start">{e(text["install"])} {ARROW_DOWN}</a>
+      </nav>
     </div>
     <div class="embraion-try__answer">
       <div class="embraion-stage">
@@ -367,7 +381,7 @@ def build(project: dict, language: str) -> str:
     </div>
   </section>
 
-  <section class="embraion-start">
+  <section class="embraion-start" id="embraion-start">
     <h2>{e(text["start_title"])}</h2>
     <p class="embraion-sentence">{e(text["sentence"])}</p>
     <p class="embraion-start__note">{e(text["start_note"])}</p>

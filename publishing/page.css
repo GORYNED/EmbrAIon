@@ -84,8 +84,9 @@
 .embraion-ways {
   position: relative;
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem;
-  max-width: 22.5rem;
+  max-width: 26rem;
 }
 
 /* A link scrolls to its anchor. The large margin keeps a desktop window where it is. */
@@ -99,13 +100,16 @@
 .embraion-way {
   display: flex;
   align-items: center;
+  justify-content: center;
   min-height: 3.25rem;
-  padding: 0.5rem 1.5rem;
+  padding: 0.5rem 0.75rem;
   border: 1px solid var(--embraion-line);
   border-radius: 999px;
   color: var(--embraion-text);
+  font-size: 0.9375rem;
   font-weight: 500;
   line-height: 1.3;
+  text-align: center;
   text-decoration: none;
 }
 
@@ -115,6 +119,7 @@
 }
 
 .embraion-way:focus-visible,
+.embraion-page .embraion-go a:focus-visible,
 .embraion-links a:focus-visible,
 .embraion-page summary:focus-visible {
   outline: 3px solid var(--embraion-ember);
@@ -124,6 +129,40 @@
 .embraion-page .embraion-hint {
   max-width: 24rem;
   font-size: 0.875rem;
+}
+
+/* The project's own links, set apart from the choices above by a line and a squarer shape. */
+.embraion-page .embraion-go {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  max-width: 26rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--embraion-line);
+}
+
+.embraion-page .embraion-go a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--embraion-line);
+  border-radius: 10px;
+  background: var(--embraion-panel);
+  color: var(--embraion-text);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.embraion-page .embraion-go a:hover {
+  border-color: var(--embraion-ember);
+}
+
+.embraion-page .embraion-go .embraion-arrow {
+  color: var(--embraion-accent);
 }
 
 .embraion-stage {
@@ -509,6 +548,8 @@
 .embraion-start {
   display: grid;
   gap: 1.25rem;
+  /* Below the site's sticky header. */
+  scroll-margin-top: 6.5rem;
 }
 
 .embraion-page .embraion-sentence {
@@ -553,8 +594,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .embraion-ways {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .embraion-ways,
+  .embraion-page .embraion-go {
     max-width: none;
   }
 
@@ -564,11 +605,8 @@
   }
 
   .embraion-way {
-    justify-content: center;
     min-height: 2.75rem;
-    padding: 0.5rem 0.75rem;
     font-size: 0.875rem;
-    text-align: center;
   }
 
   .embraion-page .embraion-hint {
