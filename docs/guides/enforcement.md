@@ -27,7 +27,7 @@ What happens to a change in a protected path:
 | Found afterwards by the local check or the gate | Scripts and programs that open files themselves (`python fix.py`, a formatter, a build), a path held in a variable or produced by a glob or another command (`xargs`, `find -delete`), other commands the guard does not know, and everything done outside Claude Code. |
 | Not found | A change that is undone before the check, and files that Git ignores or that are marked `assume-unchanged` or `skip-worktree`. |
 
-The shell guard reads command text; it is not a sandbox and is easy to get around on purpose. Its hook command needs a POSIX shell (Git Bash on Windows). It runs without installing anything: when the pinned runtime is not prepared yet, the launcher on `PATH` answers. It only asks. If it cannot run (no `embraion` on `PATH`, a broken policy file) the command goes on as without it. It can ask about a command that would not change anything, because it does not run it. Codex and Copilot have only the instruction.
+The shell guard reads command text; it is not a sandbox and is easy to get around on purpose. Its hook command needs a POSIX shell (Git Bash on Windows). It runs without installing anything: when the pinned runtime is not prepared yet, the launcher on `PATH` answers (an older launcher does not know this rule, so upgrade it too). It only asks. If it cannot run (no `embraion` on `PATH`, a broken policy file) the command goes on as without it. It can ask about a command that would not change anything, because it does not run it. Codex and Copilot have only the instruction.
 
 ### Check your changes locally
 

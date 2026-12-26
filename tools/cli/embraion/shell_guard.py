@@ -109,14 +109,18 @@ def protected_writes(command: str, root: Path, cwd: Path, patterns: list[str], *
         """Check a copy or move target; into a folder, each file is written under its own name."""
         full = _resolve(target, base)
         if full is not None and (os.path.isdir(full) or target.endswith(("/", "\\"))):
-            for source in sources:
-                name = source.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
+            names = [source.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1] for source in sources]
+            # A name the text does not say (a variable, a pipeline) still lands in the folder.
+            if not names or any(mark in name for name in names for mark in "$`%"):
+                check(full, base)
+            for name in names:
                 check(os.path.join(full, name), base)
         else:
             check(target, base)
 
     base = cwd
     outer: list[Path] = []
+    pushed: list[Path] = []
     for words, redirects, boundary in _commands(command, powershell=powershell):
         for target in redirects:
             check(target, base)
@@ -127,7 +131,11 @@ def protected_writes(command: str, root: Path, cwd: Path, patterns: list[str], *
             arguments = words[1:]
             if powershell:
                 name = _POWERSHELL_ALIASES.get(name, name)
-            if name in _CHANGE_DIRECTORY:
+            if name in ("popd", "pop-location"):
+                base = pushed.pop() if pushed else cwd
+            elif name in _CHANGE_DIRECTORY:
+                if name in ("pushd", "push-location"):
+                    pushed.append(base)
                 operands = _operands(arguments)
                 target = _resolve(operands[-1], base) if operands else None
                 # An unknown folder (a variable, `~`, `cd -`) falls back to where the session is.
@@ -170,12 +178,15 @@ def _unix_writes(name: str, arguments: list[str], base: Path, check, put) -> Non
             check(word, base, removes=name in ("rm", "rmdir"))
     elif name == "mv" or name in _DESTINATION:
         named = None
+        # In rsync `-t`, `-m`, `-o` and `-g` are plain flags.
+        target_options = () if name == "rsync" else ("-t", "--target-directory")
+        valued = ("-e", "--exclude") if name == "rsync" else (*target_options, "-m", "-o", "-g")
         for index, word in enumerate(arguments):
-            if word in ("-t", "--target-directory") and index + 1 < len(arguments):
+            if word in target_options and index + 1 < len(arguments):
                 named = arguments[index + 1]
             elif word.startswith("--target-directory="):
                 named = word.split("=", 1)[1]
-        operands = _operands(arguments, ("-t", "--target-directory", "-m", "-o", "-g", "-e", "--exclude"))
+        operands = _operands(arguments, valued)
         sources = operands if named else operands[:-1]
         if not named and len(operands) < 2:
             return
@@ -297,7 +308,10 @@ def _relative(full: str, root: Path) -> str | None:
     for start in (root, root.resolve()):
         if os.path.splitdrive(full)[0].lower() != os.path.splitdrive(str(start))[0].lower():
             continue
-        relative = os.path.relpath(full, start)
+        try:
+            relative = os.path.relpath(full, start)
+        except ValueError:  # A Windows device name such as `nul` is on no drive.
+            continue
         if relative != ".." and not relative.startswith(".." + os.sep):
             return Path(relative).as_posix()
     return None
@@ -327,7 +341,8 @@ def _commands(command: str, *, powershell: bool):
 def _tokens(command: str, *, powershell: bool):
     """Yield ("word", text) and ("operator", text); quoted operators stay part of their word.
 
-    Comments are dropped, and so are here-document bodies, which are data.
+    Comments are dropped, and so are here-document bodies, which are data. A brace that opens
+    or closes a block separates commands.
     """
     escape = "`" if powershell else "\\"
     length, index = len(command), 0
@@ -335,6 +350,7 @@ def _tokens(command: str, *, powershell: bool):
     started = False
     heredocs: list[str] = []
     expect_delimiter = False
+    quoted = False
     while index < length:
         char = command[index]
         if char == escape and index + 1 < length:
@@ -343,7 +359,20 @@ def _tokens(command: str, *, powershell: bool):
                 started = True
             index += 3 if command[index + 1:index + 3] == "\r\n" else 2
             continue
+        if powershell and command.startswith(("@'", '@"'), index) and command[index + 2:index + 3] in ("\r", "\n"):
+            end = command.find("\n" + command[index + 1] + "@", index + 2)
+            end = length if end < 0 else end
+            word.append(command[index + 2:end].strip("\r\n"))
+            started, quoted, index = True, True, end + 3
+            continue
+        if powershell and char == "{" and word and word[-1] == "$":  # `${name}` is a variable.
+            end = command.find("}", index)
+            end = length - 1 if end < 0 else end
+            word.append(command[index:end + 1])
+            index = end + 1
+            continue
         if char in "'\"":
+            quoted = True
             end = index + 1
             while end < length and command[end] != char:
                 if command[end] == escape and char == '"' and end + 1 < length:
@@ -354,7 +383,8 @@ def _tokens(command: str, *, powershell: bool):
             started, index = True, end + 1
             continue
         operator = next((item for item in _OPERATORS if command.startswith(item, index)), None)
-        if operator is None and char not in " \t\r\n" and not (char == "#" and not started) \
+        brace = powershell and char in "{}"
+        if operator is None and not brace and char not in " \t\r\n" and not (char == "#" and not started) \
                 and not (char == "`" and not powershell):
             word.append(char)
             started, index = True, index + 1
@@ -364,11 +394,15 @@ def _tokens(command: str, *, powershell: bool):
             # A digit right before a redirection is its file descriptor, not an operand.
             if not (operator and operator[0] in "<>" and text.isdigit()):
                 if expect_delimiter:
-                    heredocs.append(text)
+                    # `1<<2` in arithmetic is a shift, not a here-document.
+                    if not text.isdigit():
+                        heredocs.append(text)
                     expect_delimiter = False
+                elif text in ("{", "}") and not quoted:
+                    yield "operator", ";"
                 else:
                     yield "word", text
-            word, started = [], False
+            word, started, quoted = [], False, False
         if operator in ("<<", "<<-"):
             expect_delimiter = True
             index += len(operator)
@@ -387,7 +421,7 @@ def _tokens(command: str, *, powershell: bool):
                 if command[index:end].strip() == heredocs[0]:
                     heredocs.pop(0)
                 index = end + 1
-        elif char == "`":
+        elif brace or char == "`":
             yield "operator", ";"
             index += 1
         else:

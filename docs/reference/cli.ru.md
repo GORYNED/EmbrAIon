@@ -34,7 +34,7 @@ embraion bootstrap plan --output .embraion/state/bootstrap-plan.json
 embraion bootstrap apply --plan .embraion/state/bootstrap-plan.json
 ```
 
-План берёт и буквальные команды проверок, например `python -m unittest`, из блоков кода в `README.md`, `CONTRIBUTING.md` и `AGENTS.md`. Параметры, переписывающие файлы, например `--fix`, не берутся. Они заполняют только профили, оставшиеся пустыми после `package.json` и CI.
+План берёт и буквальные команды проверок, например `python -m unittest`, из блоков кода в `README.md`, `CONTRIBUTING.md` и `AGENTS.md`. Параметры ruff, переписывающие файлы, например `--fix`, не берутся. Они заполняют только профили, оставшиеся пустыми после `package.json` и CI.
 
 `plan` сообщает evidence, proposed knowledge/policy/validation changes и limitations. Перед применением прочитайте оригинальные источники: имя документа не доказывает authority, CI commands требуют проверки локального контекста и безопасности. `--path` выбирает инициализированный проект. Output должен находиться в локальном `.embraion/state/` или вне репозитория.
 

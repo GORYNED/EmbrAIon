@@ -51,6 +51,14 @@ WRITES = (
     "mv new.sql migrations",
     "echo x >> \\\nmigrations/001.sql",
     "{ rm migrations/001.sql; }",
+    "cp \"$f\" migrations/",
+    "mv \"$TMP\" migrations",
+    "for f in *.sql; do cp \"$f\" migrations/; done",
+    "cp -t migrations \"$f\"",
+    "function f { rm migrations/001.sql; }",
+    "pushd web && npm ci && popd && rm migrations/001.sql",
+    "x=$((1<<2))\nrm migrations/001.sql",
+    "rsync -r -t new/ migrations/",
 )
 
 READS = (
@@ -75,6 +83,10 @@ READS = (
     "sed -i 's/migrations/schema/' src/app.py",
     "tee copy.sql < migrations/001.sql",
     "echo ok # > migrations/001.sql",
+    "cp \"$f\" docs/",
+    "mv \"$f\" .",
+    "pushd migrations && popd && rm build.txt",
+    "find . -name '*.pyc' -exec rm {} \\;",
 )
 
 
@@ -107,11 +119,18 @@ class ShellGuardTests(unittest.TestCase):
         for command in ("Add-Content migrations\\001.sql 'x'", "'x' | Out-File -FilePath migrations/001.sql",
                         "Remove-Item .\\migrations -Recurse", "Copy-Item a.sql -Destination migrations\\b.sql",
                         "Copy-Item new.sql migrations\\b.sql -ErrorAction Stop", "Set-Content -Path:migrations/a x",
-                        "rm a.txt,migrations\\001.sql", "ni -ItemType File -Path migrations -Name b.sql"):
+                        "rm a.txt,migrations\\001.sql", "ni -ItemType File -Path migrations -Name b.sql",
+                        "Copy-Item $src migrations", "Get-ChildItem *.sql | Copy-Item -Destination migrations",
+                        "Get-Item a.sql | Move-Item -Destination migrations",
+                        "try { Set-Content migrations/a.sql x } catch { }",
+                        "1..3 | ForEach-Object {Add-Content migrations/a.sql $_}",
+                        "if ($ok) { Get-Date } else { Remove-Item migrations/a.sql }",
+                        "@'\ndon't\n'@ | Set-Content migrations/a.sql"):
             with self.subTest(command=command):
                 self.assertTrue(self.decide(command, tool="PowerShell"))
         for command in ("Get-Content migrations\\001.sql", "Add-Content .gitignore '.claude/settings.json'",
-                        "Set-Content notes.md -Value 'migrations/001.sql'", "mv dist\\app.js ."):
+                        "Set-Content notes.md -Value 'migrations/001.sql'", "mv dist\\app.js .",
+                        "Set-Content ${env:TEMP}\\a.txt x", "@'\nrm migrations/a.sql\n'@ | Set-Content notes.md"):
             with self.subTest(command=command):
                 self.assertEqual({}, self.decide(command, tool="PowerShell"))
 
