@@ -114,6 +114,7 @@ def shown_date(value: str, language: str) -> str:
 
 
 def build(project: dict, language: str) -> str:
+    """The whole page in one language."""
     text = {key: html.escape(value) if isinstance(value, str) else value for key, value in COPY[language].items()}
     e = html.escape
     title = project["title"]
@@ -241,9 +242,10 @@ def build(project: dict, language: str) -> str:
 
 
 def main() -> None:
+    """Write the pages project.json names."""
     project = json.loads((FOLDER / "project.json").read_text(encoding="utf-8"))
-    for language, key in (("en", "en"), ("ru", "ru")):
-        target = FOLDER / project["page"][key]
+    for language in COPY:
+        target = FOLDER / project["page"][language]
         target.write_text(build(project, language), encoding="utf-8", newline="\n")
         print(f"wrote {target.name}")
 
