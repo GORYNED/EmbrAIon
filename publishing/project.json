@@ -15,11 +15,12 @@
   "platforms": ["GitHub"],
   "released": "2026-09",
   "created": "2026-09-23",
-  "updated": "2026-10-08",
+  "updated": "2026-12-25",
   "links": {
     "github": "https://github.com/GORYNED/EmbrAIon",
     "external": "https://embraion.goryned.com"
   },
+  "page": { "en": "page.html", "ru": "page.ru.html", "css": "page.css" },
   "descriptions": {
     "en": "descriptions/en.md",
     "ru": "descriptions/ru.md"
