@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- `embraion doctor` and `embraion validate` no longer stop with "No such file or directory" on Python 3.11 when a folder is removed while they are reading the tree.
+
 ## 1.1.0 - 2026-12-25
 
 Findings of a live check of 1.0.0 in Claude Code.

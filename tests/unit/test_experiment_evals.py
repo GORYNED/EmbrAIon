@@ -89,7 +89,8 @@ class ExperimentRoutingContract(unittest.TestCase):
     def test_cli_assess_forwards_preserved_baselines_and_candidate_suite(self):
         from embraion.cli import _eval_experiment
 
-        with tempfile.TemporaryDirectory(dir=ROOT) as temporary:
+        (ROOT / "build").mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=ROOT / "build") as temporary:
             location = Path(temporary)
             report_path, budget_path, suite_path = (location / name for name in ("report.json", "budget.json", "suite.json"))
             for path in (report_path, budget_path, suite_path):
@@ -128,7 +129,8 @@ class ExperimentRoutingContract(unittest.TestCase):
 
     def test_cli_resolves_suite_role_and_access(self):
         from embraion.cli import _eval_experiment
-        with tempfile.TemporaryDirectory(dir=ROOT) as temporary:
+        (ROOT / "build").mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=ROOT / "build") as temporary:
             suite = Path(temporary) / "suite.json"
             suite.write_text(json.dumps({"schema-version": 2, "id": "finite", "baseline": "baseline", "seed": 1,
                 "execution": {"role": "reviewer", "access": "read-only"}, "variants": [{"id": "baseline",

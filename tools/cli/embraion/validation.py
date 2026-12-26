@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import re
+from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
 
 import yaml
 from jsonschema import Draft202012Validator
 
-from .common import iter_text_files, read_json, read_yaml
+from .common import iter_files, iter_text_files, read_json, read_yaml
 
 README_TIMESTAMP = re.compile(
     r"<sub>(?:Last updated|Последнее обновление|最后更新|अंतिम अपडेट|Última actualización)[^<]*UTC</sub>\s*$",
@@ -598,10 +599,13 @@ def collect_issues(root: Path) -> list[dict[str, str]]:
                 "Missing required Russian translation",
             )
 
-    for path in root.rglob("README*.md"):
-        if ".git" in path.parts:
+    for path in iter_files(root, {".git"}):
+        if not fnmatch(path.name, "README*.md"):
             continue
-        text = path.read_text(encoding="utf-8")
+        try:
+            text = path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            continue
         if not README_TIMESTAMP.search(text):
             add(
                 "readme-timestamp",

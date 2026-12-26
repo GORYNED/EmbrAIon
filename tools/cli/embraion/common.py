@@ -165,8 +165,25 @@ def framework_version(root: Path) -> str:
     return str(version)
 
 
+def iter_files(root: Path, skip: set[str]) -> Iterable[Path]:
+    """List the files under root without entering the folders named in skip.
+
+    A folder that disappears during the walk is passed over: pathlib's rglob
+    raises FileNotFoundError for it on Python 3.11.
+    """
+
+    def unreadable(error: OSError) -> None:
+        if not isinstance(error, (FileNotFoundError, NotADirectoryError, PermissionError)):
+            raise error
+
+    for directory, dirs, files in os.walk(root, onerror=unreadable):
+        dirs[:] = [name for name in dirs if name not in skip]
+        for name in files:
+            yield Path(directory) / name
+
+
 def iter_text_files(root: Path) -> Iterable[Path]:
-    for path in root.rglob("*"):
+    for path in iter_files(root, SKIP_PARTS):
         if not path.is_file():
             continue
         relative = path.relative_to(root)
