@@ -608,6 +608,17 @@
   }
 }
 
+/* A browser without :has() shows the shell guard's answer and no switching. */
+@supports not selector(:has(*)) {
+  .embraion-page .embraion-on-shell {
+    display: revert;
+  }
+
+  .embraion-page .embraion-answer--shell {
+    visibility: visible;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .embraion-dot {
     animation: embraion-fly 0.6s ease-out;
