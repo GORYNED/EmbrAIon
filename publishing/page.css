@@ -173,6 +173,10 @@
   color: var(--embraion-bg);
 }
 
+.embraion-page .embraion-go a.embraion-go__install:hover {
+  border-color: var(--embraion-ember);
+}
+
 .embraion-page .embraion-go a.embraion-go__install .embraion-icon {
   color: var(--embraion-bg);
 }
@@ -328,7 +332,7 @@
   opacity: 0.25;
 }
 
-/* The answers share one cell, so choosing does not move the page below. */
+/* Only the chosen answer is shown, so the panel is as tall as what it says. */
 .embraion-answers {
   min-width: 0;
 }

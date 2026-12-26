@@ -178,7 +178,7 @@ ARROW = (
 
 
 def icon(paths: str, *, filled: bool = False) -> str:
-    """A 16 px mark in front of a link's name. The name says what it is, so the mark is hidden from readers."""
+    """A small mark in front of a link's name. The name says what it is, so the mark is hidden from readers."""
     look = (
         'viewBox="0 0 16 16" fill="currentColor"' if filled else
         'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
@@ -190,7 +190,23 @@ def icon(paths: str, *, filled: bool = False) -> str:
     )
 
 
-# The GitHub mark is GitHub's Octicons "mark-github" (MIT).
+# The GitHub mark is the "mark-github" icon of Octicons, https://github.com/primer/octicons, under its MIT License:
+#
+# Copyright (c) 2026 GitHub Inc.
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+# documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+# the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and
+# to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all copies or substantial portions of
+# the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+# THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+# CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+# DEALINGS IN THE SOFTWARE.
 ICONS = {
     "install": icon("M12 3v12M7 10l5 5 5-5M5 21h14"),
     "github": icon(
