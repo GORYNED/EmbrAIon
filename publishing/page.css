@@ -1,606 +1,712 @@
 .embraion-page {
-  --embraion-surface: #f5f0ea;
+  --embraion-bg: #f5f0ea;
+  --embraion-panel: #fffdfa;
   --embraion-text: #0e0e0f;
-  --embraion-muted: #706a65;
-  --ember: #ff7a00;
-  --amber: #ffb23f;
-  --line: rgba(14, 14, 15, 0.14);
-  /* The frame keeps margins inside: with the next section's own, 6rem separate them. */
-  margin-block: var(--space-4, 2rem);
+  --embraion-muted: #5c5650;
+  --embraion-line: #d9d1c7;
+  --embraion-ember: #ff7a00;
+  --embraion-on-ember: #141009;
+  --embraion-accent: #9a4700;
+  --embraion-stop: #b3261e;
+  --embraion-code: #241f1a;
+  --embraion-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace;
   color: var(--embraion-text);
+  /* The background runs to the edges of the window without widening the page. */
+  background: var(--embraion-bg);
+  box-shadow: 0 0 0 100vmax var(--embraion-bg);
+  clip-path: inset(0 -100vmax);
+  margin-block: var(--space-4, 2rem);
+  padding-block: clamp(1.5rem, 4vw, 3rem);
 }
 
 :root[data-theme="dark"] .embraion-page {
-  --embraion-surface: #0e0e0f;
+  --embraion-bg: #0e0e0f;
+  --embraion-panel: #17171a;
   --embraion-text: #f5f0ea;
   --embraion-muted: #aaa39d;
-  --line: rgba(245, 240, 234, 0.14);
+  --embraion-line: #34312f;
+  --embraion-accent: #ff8d21;
+  --embraion-stop: #ff7a6b;
+  --embraion-code: #e8e1d8;
 }
 
-.embraion-hero {
-  position: relative;
-  min-height: 680px;
-  overflow: hidden;
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(280px, 0.75fr);
-  align-items: center;
-  gap: var(--space-6, 3rem);
-  padding: clamp(var(--space-4, 2rem), 6vw, var(--space-12, 6rem));
-  border: var(--border-width, 1px) solid var(--line);
-  border-radius: var(--radius-lg, 28px);
+.embraion-page :where(h1, h2, h3, p, ul, ol, li, blockquote, summary, details, nav) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.embraion-page h1,
+.embraion-page h2,
+.embraion-page h3 {
   color: var(--embraion-text);
-  background:
-    radial-gradient(circle at 75% 28%, rgba(255, 122, 0, 0.16), transparent 28%),
-    radial-gradient(circle at 18% 82%, rgba(255, 178, 63, 0.08), transparent 24%),
-    var(--embraion-surface);
-  box-shadow: 0 30px 100px rgba(0, 0, 0, 0.18);
+  line-height: 1.15;
+  text-wrap: balance;
 }
 
-.embraion-hero__glow {
-  position: absolute;
-  width: 420px;
-  aspect-ratio: 1;
-  right: 6%;
-  top: 14%;
-  border-radius: var(--radius-round, 50%);
-  background: radial-gradient(
-    circle,
-    rgba(255, 145, 59, 0.28),
-    rgba(255, 122, 0, 0.08) 35%,
-    transparent 70%
-  );
-  filter: blur(18px);
+.embraion-page h1 {
+  font-size: clamp(2rem, 3.6vw, 2.875rem);
+  letter-spacing: -0.02em;
 }
 
-.embraion-hero__content {
-  position: relative;
-  z-index: 2;
-  max-width: 720px;
+.embraion-page h2 {
+  font-size: clamp(1.5rem, 2.6vw, 2.125rem);
+  letter-spacing: -0.015em;
+}
+
+.embraion-page h3 {
+  font-size: 1.125rem;
+}
+
+.embraion-page p {
+  color: var(--embraion-muted);
+  line-height: 1.65;
+}
+
+.embraion-try {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(1.5rem, 5vw, 5rem);
+  align-items: start;
+}
+
+.embraion-try__ask,
+.embraion-try__answer {
+  display: grid;
+  gap: 1.5rem;
   min-width: 0;
-  container-type: inline-size;
 }
 
-.embraion-kicker,
-.embraion-label {
-  color: var(--embraion-muted);
-  font-size: var(--font-xs, 0.75rem);
-  font-weight: 750;
-  letter-spacing: var(--tracking-wider, 0.12em);
-  text-transform: uppercase;
+.embraion-page .embraion-lede {
+  font-size: 1.125rem;
 }
 
-.embraion-kicker {
+.embraion-ways {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  max-width: 26rem;
+}
+
+/* A link scrolls to its anchor. The large margin keeps a desktop window where it is. */
+.embraion-anchor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  scroll-margin-top: 62vh;
+}
+
+.embraion-way {
   display: flex;
-  align-items: center;
-  gap: var(--space-1, 0.5rem);
-}
-
-.embraion-spark {
-  width: 8px;
-  height: 8px;
-  border-radius: var(--radius-round, 50%);
-  background: var(--ember);
-  box-shadow: 0 0 22px var(--amber);
-}
-
-.embraion-hero h1 {
-  margin: var(--space-3, 1.5rem) 0 0;
-  font-size: clamp(4.6rem, 20cqi, 9.5rem);
-  line-height: 0.78;
-  letter-spacing: var(--tracking-tight, -0.04em);
-}
-
-.embraion-hero h1 span {
-  color: var(--ember);
-  text-shadow: 0 0 45px rgba(255, 122, 0, 0.22);
-}
-
-.embraion-tagline {
-  margin: var(--space-4, 2rem) 0 0;
-  font-size: clamp(var(--font-xl, 1.25rem), 5cqi, var(--font-3xl, 2rem));
-  letter-spacing: var(--tracking-tight, -0.04em);
-}
-
-.embraion-lede {
-  max-width: 650px;
-  margin: var(--space-2, 1rem) 0 0;
-  color: var(--embraion-muted);
-  font-size: var(--font-md, 1rem);
-  line-height: var(--leading-relaxed, 1.75);
-}
-
-.embraion-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-15, 0.75rem);
-  margin-top: var(--space-4, 2rem);
-}
-
-.embraion-button {
-  display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 46px;
-  padding: var(--space-15, 0.75rem) var(--space-2, 1rem);
-  border: var(--border-width, 1px) solid var(--line);
-  border-radius: var(--radius-sm, 12px);
+  min-height: 3.25rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--embraion-line);
+  border-radius: 999px;
   color: var(--embraion-text);
-  background: color-mix(in srgb, var(--embraion-surface) 88%, var(--embraion-text) 12%);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: center;
   text-decoration: none;
-  transition:
-    transform 0.18s ease,
-    background 0.18s ease,
-    border-color 0.18s ease;
 }
 
-.embraion-button:hover {
-  transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--embraion-text) 28%, transparent);
+.embraion-way:hover {
+  border-color: var(--embraion-ember);
+  color: var(--embraion-text);
 }
 
-.embraion-button--primary {
-  border-color: transparent;
-  color: #0e0e0f;
-  background: linear-gradient(135deg, var(--amber), var(--ember));
-  font-weight: 750;
+.embraion-way:focus-visible,
+.embraion-page .embraion-go a:focus-visible,
+.embraion-links a:focus-visible,
+.embraion-page summary:focus-visible {
+  outline: 3px solid var(--embraion-ember);
+  outline-offset: 2px;
 }
 
-.embraion-button--dark {
-  color: #f7f7f8;
-  border-color: rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.06);
+.embraion-page .embraion-hint {
+  max-width: 24rem;
+  font-size: 0.875rem;
 }
 
-.embraion-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1, 0.5rem);
-  margin-top: var(--space-4, 2rem);
-}
-
-.embraion-meta span {
-  padding: var(--space-05, 0.25rem) var(--space-1, 0.5rem);
-  border: var(--border-width, 1px) solid var(--line);
-  border-radius: var(--radius-pill, 999px);
-  color: var(--embraion-muted);
-  font-size: var(--font-xs, 0.75rem);
-}
-
-.embraion-mark {
-  position: relative;
-  z-index: 1;
+/* The project's own links, set apart from the choices above by a line and a squarer shape. */
+.embraion-page .embraion-go {
   display: grid;
-  place-items: center;
-  width: min(32vw, 360px);
-  aspect-ratio: 1;
-  justify-self: center;
-  border-radius: var(--radius-round, 50%);
-  background: radial-gradient(circle at 50% 44%, rgba(255, 178, 63, 0.12), transparent 58%);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  max-width: 26rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--embraion-line);
 }
 
-.embraion-mark__ring {
-  position: absolute;
-  inset: 8%;
-  border: var(--border-width, 1px) solid rgba(255, 122, 0, 0.2);
-  border-radius: var(--radius-round, 50%);
-  box-shadow:
-    inset 0 0 60px rgba(255, 122, 0, 0.06),
-    0 0 100px rgba(255, 122, 0, 0.08);
+.embraion-page .embraion-go a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--embraion-line);
+  border-radius: 10px;
+  background: var(--embraion-panel);
+  color: var(--embraion-text);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
 }
 
-.embraion-mark__ring::before,
-.embraion-mark__ring::after {
-  content: '';
-  position: absolute;
-  inset: 18%;
-  border: var(--border-width, 1px) solid rgba(255, 255, 255, 0.08);
-  border-radius: 42% 58% 48% 52% / 56% 44% 56% 44%;
-  transform: rotate(28deg);
-}
-
-.embraion-mark__ring::after {
-  inset: 32%;
-  transform: rotate(-18deg);
-  border-color: rgba(255, 122, 0, 0.28);
+.embraion-page .embraion-go a:hover {
+  border-color: var(--embraion-ember);
 }
 
 .embraion-icon {
+  flex: none;
+  color: var(--embraion-accent);
+}
+
+/* Installing is the main action. Filled with the text colour, so it does not read as a chosen way. */
+.embraion-page .embraion-go a.embraion-go__install {
+  border-color: var(--embraion-text);
+  background: var(--embraion-text);
+  color: var(--embraion-bg);
+}
+
+.embraion-page .embraion-go a.embraion-go__install:hover {
+  border-color: var(--embraion-ember);
+}
+
+.embraion-page .embraion-go a.embraion-go__install .embraion-icon {
+  color: var(--embraion-bg);
+}
+
+.embraion-stage {
   position: relative;
-  z-index: 2;
-  width: 76%;
-  height: auto;
-  object-fit: contain;
-  filter: drop-shadow(0 20px 55px rgba(255, 122, 0, 0.18));
-}
-
-.embraion-story,
-.embraion-offers,
-.embraion-resources {
-  padding: var(--space-8, 4rem) 0;
-  border-bottom: var(--border-width, 1px) solid var(--border, #dddddd);
-  color: var(--text-primary, #2b2b2b);
-}
-
-.embraion-story__intro {
-  display: grid;
   width: 100%;
-  gap: var(--space-3, 1.5rem);
+  max-width: 42.5rem;
+  min-width: 0;
+  justify-self: center;
+  container-type: inline-size;
 }
 
-.embraion-story p,
-.embraion-offers p,
-.embraion-resources p,
-.embraion-status p {
-  font-size: clamp(var(--font-md, 1rem), 1.25vw, var(--font-lg, 1.125rem));
-  line-height: var(--leading-relaxed, 1.75);
-  color: var(--text-secondary, #686868);
-}
-
-.embraion-story__intro > p:last-child {
-  max-width: 82ch;
-  margin: 0;
-}
-
-.embraion-story__hook {
-  width: 100%;
-  max-width: none;
-  margin: 0;
-  color: var(--text-primary, #2b2b2b) !important;
-  font-size: clamp(var(--font-2xl, 1.5rem), 2.4vw, var(--font-3xl, 2rem)) !important;
-  line-height: 1.42 !important;
-  letter-spacing: var(--tracking-tight, -0.04em);
-  font-weight: 650;
-}
-
-.embraion-status {
-  display: grid;
-  grid-template-columns: minmax(180px, 0.34fr) minmax(0, 1fr);
-  gap: clamp(var(--space-3, 1.5rem), 5vw, var(--space-6, 3rem));
-  align-items: start;
-  margin: var(--space-4, 2rem) 0;
-  padding: var(--space-4, 2rem);
-  border: var(--border-width, 1px) solid color-mix(in srgb, var(--ember) 20%, var(--border, #dddddd));
-  border-radius: var(--radius-lg, 28px);
-  background:
-    radial-gradient(circle at 8% 0%, rgba(255, 122, 0, 0.09), transparent 30%), var(--surface, #ededed);
-  box-shadow: var(--shadow-sm, 0 8px 24px rgba(0, 0, 0, 0.04));
-}
-
-.embraion-status > p {
-  margin: 0;
-}
-
-.embraion-status > .embraion-label {
-  color: var(--embraion-muted);
-  font-size: var(--font-xs, 0.75rem);
-  line-height: var(--leading-snug, 1.4);
-}
-
-.embraion-section__heading {
-  max-width: 900px;
-}
-
-.embraion-section__heading h2,
-.embraion-resources h2 {
-  margin: var(--space-1, 0.5rem) 0 0;
-  font-size: clamp(var(--font-3xl, 2rem), 5vw, 4.8rem);
-  line-height: 0.98;
-  letter-spacing: var(--tracking-tight, -0.04em);
-}
-
-.embraion-section__heading > p:last-child {
-  max-width: 760px;
-  margin: var(--space-3, 1.5rem) 0 0;
-}
-
-.embraion-feature-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2, 1rem);
-  margin-top: var(--space-6, 3rem);
-}
-
-.embraion-feature {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--space-2, 1rem);
-  align-items: start;
-  min-height: 210px;
-  padding: clamp(var(--space-3, 1.5rem), 4vw, var(--space-4, 2rem));
-  border: var(--border-width, 1px) solid var(--border, #dddddd);
-  border-radius: var(--radius-md, 18px);
-  background: var(--surface, #ededed);
-  box-shadow: var(--shadow-sm, 0 8px 24px rgba(0, 0, 0, 0.04));
-}
-
-.embraion-feature__marker {
-  padding-top: 0.15rem;
-  font-size: var(--font-lg, 1.125rem);
-  line-height: 1;
-}
-
-.embraion-feature h3 {
-  margin: 0;
-  font-size: clamp(var(--font-lg, 1.125rem), 2vw, var(--font-2xl, 1.5rem));
-  letter-spacing: var(--tracking-tight, -0.04em);
-}
-
-.embraion-feature p {
-  margin: var(--space-15, 0.75rem) 0 0;
-  font-size: var(--font-md, 1rem);
-  line-height: var(--leading-relaxed, 1.75);
-}
-
-.embraion-inline-code {
-  display: inline-block;
-  margin: 0.08em 0.18em;
-  padding: 0.22em 0.5em;
-  border: var(--border-width, 1px) solid rgba(255, 122, 0, 0.28);
-  border-radius: var(--radius-xs, 8px);
-  color: color-mix(in srgb, var(--text-primary, #2b2b2b) 86%, var(--ember) 14%);
-  background: color-mix(in srgb, var(--surface, #ededed) 88%, var(--ember) 12%);
-  font:
-    600 0.9em/1.4 ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace;
-  white-space: nowrap;
-}
-
-.embraion-resources {
+.embraion-diagram {
   display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
 }
 
-.embraion-resources__copy {
-  max-width: 860px;
+.embraion-shell {
+  fill: var(--embraion-panel);
+  stroke: var(--embraion-ember);
+  stroke-width: 5;
 }
 
-.embraion-resource-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2, 1rem);
-  margin-top: calc(var(--space-4, 2rem) + var(--space-1, 0.5rem));
+.embraion-flame,
+.embraion-spark-near {
+  fill: #ffc247;
 }
 
-.embraion-resource-card {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3, 1.5rem);
-  min-height: 144px;
-  padding: var(--space-4, 2rem);
-  border: var(--border-width, 1px) solid var(--border, #dddddd);
-  border-radius: var(--radius-md, 18px);
-  color: var(--text-primary, #2b2b2b);
-  background: var(--surface, #ededed);
-  text-decoration: none;
-  box-shadow: var(--shadow-sm, 0 8px 24px rgba(0, 0, 0, 0.04));
-  transition:
-    transform 0.18s ease,
-    border-color 0.18s ease,
-    box-shadow 0.18s ease;
+.embraion-spark-far {
+  fill: var(--embraion-ember);
 }
 
-.embraion-resource-card:hover {
-  transform: translateY(-3px);
-  border-color: color-mix(in srgb, var(--ember) 55%, var(--border, #dddddd));
-  box-shadow: var(--shadow-lg, 0 30px 90px rgba(0, 0, 0, 0.1));
+.embraion-sphere {
+  stroke: #ffe08a;
+  stroke-width: 4;
 }
 
-.embraion-resource-card--primary {
-  border-color: rgba(255, 122, 0, 0.36);
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--surface, #ededed) 85%, var(--amber) 15%),
-    color-mix(in srgb, var(--surface, #ededed) 90%, var(--ember) 10%)
-  );
+.embraion-sphere-changed {
+  fill: var(--embraion-panel);
+  stroke: var(--embraion-stop);
+  stroke-width: 5;
+  stroke-dasharray: 9 6;
 }
 
-.embraion-resource-card > span:first-child {
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  width: 48px;
-  height: 48px;
-  border: var(--border-width, 1px) solid color-mix(in srgb, var(--ember) 24%, var(--border, #dddddd));
-  border-radius: var(--radius-sm, 12px);
-  background: color-mix(in srgb, var(--surface, #ededed) 86%, var(--ember) 14%);
-  font-size: var(--font-xl, 1.25rem);
+.embraion-gate {
+  stroke: var(--embraion-muted);
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 
-.embraion-resource-card > span:last-child {
-  display: grid;
-  gap: var(--space-05, 0.25rem);
+.embraion-gate-hit {
+  stroke: var(--embraion-accent);
+  stroke-width: 7;
+  stroke-linecap: round;
 }
 
-.embraion-resource-card strong {
-  font-size: var(--font-lg, 1.125rem);
+.embraion-trail {
+  stroke: var(--embraion-ember);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 2 8;
 }
 
-.embraion-resource-card small {
-  color: var(--text-secondary, #686868);
-  font-size: var(--font-xs, 0.75rem);
+.embraion-dot {
+  fill: #ffb23f;
 }
 
-.embraion-cta {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  display: grid;
-  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
-  gap: clamp(var(--space-4, 2rem), 7vw, var(--space-8, 4rem));
-  margin-top: var(--space-6, 3rem);
-  padding: clamp(var(--space-4, 2rem), 6vw, var(--space-8, 4rem));
-  border: var(--border-width, 1px) solid rgba(255, 178, 63, 0.14);
-  border-radius: var(--radius-lg, 28px);
-  color: #f7f7f8;
-  background:
-    radial-gradient(circle at 9% 14%, rgba(255, 178, 63, 0.13), transparent 28%),
-    radial-gradient(circle at 92% 18%, rgba(255, 122, 0, 0.2), transparent 34%),
-    linear-gradient(145deg, #111214, #090a0c 70%);
-  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.24);
+.embraion-ring {
+  fill: none;
+  stroke: var(--embraion-stop);
+  stroke-width: 3;
 }
 
-.embraion-cta::after {
-  content: '';
+.embraion-gate-name,
+.embraion-check-name,
+.embraion-target-name {
   position: absolute;
-  z-index: -1;
-  width: 360px;
-  aspect-ratio: 1;
-  right: -120px;
-  bottom: -190px;
-  border: var(--border-width, 1px) solid rgba(255, 122, 0, 0.18);
-  border-radius: var(--radius-round, 50%);
-  box-shadow:
-    0 0 0 42px rgba(255, 122, 0, 0.035),
-    0 0 0 84px rgba(255, 122, 0, 0.02);
+  font-family: var(--embraion-mono);
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  transform: translateX(-50%);
 }
 
-.embraion-cta .embraion-label {
-  color: #979aa3;
+.embraion-gate-name {
+  top: 81%;
+  color: var(--embraion-muted);
 }
 
-.embraion-cta h2 {
-  max-width: 560px;
-  margin: var(--space-2, 1rem) 0 0;
-  font-size: clamp(var(--font-3xl, 2rem), 5vw, 4.8rem);
-  line-height: 0.98;
-  letter-spacing: var(--tracking-tight, -0.04em);
+.embraion-gate-name--ask {
+  left: 19.1%;
 }
 
-.embraion-cta__body {
-  align-self: center;
+.embraion-gate-name--edit {
+  left: 34.7%;
 }
 
-.embraion-cta__lead {
-  max-width: 62ch;
-  margin: 0;
-  color: #c4c6cc;
-  font-size: clamp(var(--font-md, 1rem), 1.25vw, var(--font-lg, 1.125rem));
-  line-height: var(--leading-relaxed, 1.75);
+.embraion-gate-name--shell {
+  left: 50.3%;
 }
 
-.embraion-cta__feedback {
-  max-width: 62ch;
-  margin: var(--space-3, 1.5rem) 0 0;
-  color: #fff;
-  font-size: clamp(var(--font-lg, 1.125rem), 2vw, var(--font-2xl, 1.5rem));
-  line-height: var(--leading-snug, 1.4);
+.embraion-check-name {
+  top: 36%;
+  left: 51%;
+  color: var(--embraion-stop);
   font-weight: 700;
-  letter-spacing: var(--tracking-tight, -0.04em);
 }
 
-/* Facts and link arrows, as the site draws them. */
-.embraion-facts {
+.embraion-target-name {
+  top: 94%;
+  left: 76.8%;
+}
+
+/* One part at a time: the chosen way, or the shell guard before any choice. */
+.embraion-on {
+  display: none;
+}
+
+.embraion-page:not(:has(.embraion-anchor:target)) .embraion-on-shell,
+.embraion-page:has(#embraion-try-ask:target) .embraion-on-ask,
+.embraion-page:has(#embraion-try-edit:target) .embraion-on-edit,
+.embraion-page:has(#embraion-try-shell:target) .embraion-on-shell,
+.embraion-page:has(#embraion-try-script:target) .embraion-on-script {
+  display: revert;
+}
+
+.embraion-page:not(:has(.embraion-anchor:target)) .embraion-way--shell,
+.embraion-page:has(#embraion-try-ask:target) .embraion-way--ask,
+.embraion-page:has(#embraion-try-edit:target) .embraion-way--edit,
+.embraion-page:has(#embraion-try-shell:target) .embraion-way--shell,
+.embraion-page:has(#embraion-try-script:target) .embraion-way--script {
+  border-color: var(--embraion-ember);
+  color: var(--embraion-on-ember);
+  background: var(--embraion-ember);
+}
+
+.embraion-page:not(:has(.embraion-anchor:target)) .embraion-gate-name--shell,
+.embraion-page:has(#embraion-try-ask:target) .embraion-gate-name--ask,
+.embraion-page:has(#embraion-try-edit:target) .embraion-gate-name--edit,
+.embraion-page:has(#embraion-try-shell:target) .embraion-gate-name--shell {
+  color: var(--embraion-text);
+  font-weight: 700;
+}
+
+.embraion-page:has(#embraion-try-script:target) .embraion-gate {
+  stroke-dasharray: 4 7;
+}
+
+.embraion-page:has(#embraion-try-script:target) .embraion-flame {
+  opacity: 0.25;
+}
+
+/* Only the chosen answer is shown, so the panel is as tall as what it says. */
+.embraion-answers {
+  min-width: 0;
+}
+
+.embraion-answer {
+  display: none;
+  gap: 0.875rem;
+  min-width: 0;
+  padding: clamp(1rem, 2.4vw, 1.875rem);
+  border: 1px solid var(--embraion-line);
+  border-radius: 20px;
+  background: var(--embraion-panel);
+}
+
+.embraion-page:not(:has(.embraion-anchor:target)) .embraion-answer--shell,
+.embraion-page:has(#embraion-try-ask:target) .embraion-answer--ask,
+.embraion-page:has(#embraion-try-edit:target) .embraion-answer--edit,
+.embraion-page:has(#embraion-try-shell:target) .embraion-answer--shell,
+.embraion-page:has(#embraion-try-script:target) .embraion-answer--script {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
-  gap: var(--space-2, 1rem);
-  margin: var(--space-3, 1.5rem) 0;
 }
 
-.embraion-facts div {
-  padding-top: var(--space-2, 1rem);
-  border-top: var(--border-width, 1px) solid var(--border, #dddddd);
+.embraion-page h2.embraion-verdict {
+  color: var(--embraion-accent);
+  font-size: clamp(1.125rem, 1.8vw, 1.375rem);
 }
 
-.embraion-facts dt {
-  color: var(--text-tertiary, #6c6c6c);
-  font-size: var(--font-xs, 0.75rem);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-wide, 0.08em);
+.embraion-page .embraion-answer--script h2.embraion-verdict {
+  color: var(--embraion-stop);
 }
 
-.embraion-facts dd {
-  margin: var(--space-1, 0.5rem) 0 0;
-  font-size: var(--font-sm, 0.875rem);
+.embraion-page .embraion-said {
+  color: var(--embraion-muted);
+  line-height: 1.5;
+  border: 0;
+  background: none;
+  font-style: italic;
 }
 
-.embraion-arrow {
-  display: inline-block;
-  flex-shrink: 0;
-  width: 1em;
-  height: 1em;
-  vertical-align: -0.125em;
+.embraion-page .embraion-reply {
+  color: var(--embraion-text);
 }
 
-@media (max-width: 980px) {
-  .embraion-facts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.embraion-page .embraion-note {
+  font-size: 0.875rem;
+}
+
+.embraion-page .embraion-code {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--embraion-code);
+  font-family: var(--embraion-mono);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.embraion-page .embraion-code--ask {
+  color: var(--embraion-accent);
+}
+
+.embraion-page .embraion-code--stop {
+  color: var(--embraion-stop);
+}
+
+.embraion-limits,
+.embraion-files,
+.embraion-path,
+.embraion-hosts,
+.embraion-start {
+  margin-top: clamp(4rem, 9vw, 7.5rem);
+}
+
+.embraion-limits ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 2rem;
+}
+
+.embraion-page .embraion-limit {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  padding: 1.25rem 2rem 0 0;
+  border-top: 4px solid var(--embraion-ember);
+}
+
+.embraion-page .embraion-limit--after {
+  border-top: 4px dotted var(--embraion-ember);
+}
+
+.embraion-page .embraion-limit--never {
+  border-top: 4px dotted var(--embraion-line);
+}
+
+.embraion-files,
+.embraion-hosts {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(1.5rem, 5vw, 5rem);
+  align-items: start;
+}
+
+.embraion-heading {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.embraion-page .embraion-file,
+.embraion-page .embraion-host {
+  border-bottom: 1px solid var(--embraion-line);
+}
+
+.embraion-page .embraion-file summary,
+.embraion-page .embraion-host summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  position: relative;
+  min-height: 2.75rem;
+  padding: 1rem 2rem 1rem 0;
+  cursor: pointer;
+}
+
+/* The list marker is gone, so a sign says that the row opens. */
+.embraion-page .embraion-file summary::after,
+.embraion-page .embraion-host summary::after {
+  content: "+";
+  content: "+" / "";
+  position: absolute;
+  top: 0.875rem;
+  right: 0.25rem;
+  color: var(--embraion-accent);
+  font-size: 1.25rem;
+  line-height: 1.4;
+}
+
+.embraion-page .embraion-file[open] summary::after,
+.embraion-page .embraion-host[open] summary::after {
+  content: "−";
+  content: "−" / "";
+}
+
+.embraion-file-name,
+.embraion-host-name {
+  font-weight: 700;
+}
+
+.embraion-file-name {
+  font-family: var(--embraion-mono);
+  font-size: 0.9375rem;
+  color: var(--embraion-accent);
+}
+
+.embraion-file-use,
+.embraion-host-check {
+  color: var(--embraion-muted);
+  font-size: 0.9375rem;
+}
+
+.embraion-page .embraion-file .embraion-code {
+  padding-bottom: 1.25rem;
+}
+
+.embraion-page .embraion-host ul {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0 0 1.25rem 1rem;
+  font-family: var(--embraion-mono);
+  font-size: 0.875rem;
+}
+
+.embraion-page .embraion-path ol {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-top: 2rem;
+}
+
+.embraion-page .embraion-step {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  padding: 2rem 1.25rem 0 0;
+}
+
+.embraion-page .embraion-step::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 0;
+  right: 0;
+  border-top: 3px dotted var(--embraion-ember);
+}
+
+.embraion-page .embraion-step::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #ffb23f;
+}
+
+/* The path ends at a gate that only a person opens. */
+.embraion-page .embraion-step:last-child::before {
+  display: none;
+}
+
+.embraion-page .embraion-step:last-child::after {
+  top: -8px;
+  width: 7px;
+  height: 32px;
+  border-radius: 4px;
+  background: var(--embraion-accent);
+}
+
+.embraion-start {
+  display: grid;
+  gap: 1.25rem;
+  /* Below the site's sticky header. */
+  scroll-margin-top: 6.5rem;
+}
+
+.embraion-page .embraion-sentence {
+  max-width: 50rem;
+  padding: 1.5rem clamp(1rem, 3vw, 2rem);
+  border: 2px solid var(--embraion-ember);
+  border-radius: 28px;
+  background: var(--embraion-panel);
+  color: var(--embraion-text);
+  font-size: clamp(1.125rem, 2.2vw, 1.5rem);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.embraion-page .embraion-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+}
+
+.embraion-page .embraion-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  color: var(--embraion-accent);
+  font-weight: 700;
+}
+
+.embraion-page .embraion-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 2rem;
+  font-size: 0.875rem;
+}
+
+@media (max-width: 900px) {
+  .embraion-try,
+  .embraion-files,
+  .embraion-hosts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .embraion-ways,
+  .embraion-page .embraion-go {
+    max-width: none;
+  }
+
+  /* Below the site's sticky header. */
+  .embraion-anchor {
+    scroll-margin-top: 6.5rem;
+  }
+
+  .embraion-way {
+    min-height: 2.75rem;
+    font-size: 0.875rem;
+  }
+
+  .embraion-page .embraion-hint {
+    display: none;
+  }
+
+  .embraion-limits ul {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem;
+  }
+
+  .embraion-page .embraion-path ol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .embraion-page .embraion-step {
+    padding: 0 0 1.5rem 2.25rem;
+  }
+
+  .embraion-page .embraion-step::before {
+    top: 0;
+    bottom: 0;
+    left: 6px;
+    right: auto;
+    border-top: 0;
+    border-left: 3px dotted var(--embraion-ember);
+  }
+
+  .embraion-page .embraion-step:last-child::after {
+    top: 6px;
+    left: -8px;
+    width: 32px;
+    height: 7px;
   }
 }
 
-@media (max-width: 980px) {
-  .embraion-hero {
-    grid-template-columns: 1fr;
-    min-height: auto;
+/* Where the diagram is narrow, only the gate that stops the attempt is named. */
+@container (max-width: 34rem) {
+  .embraion-gate-name {
+    visibility: hidden;
   }
 
-  .embraion-mark {
-    width: min(62vw, 300px);
-    margin-top: var(--space-2, 1rem);
+  .embraion-page:not(:has(.embraion-anchor:target)) .embraion-gate-name--shell,
+  .embraion-page:has(#embraion-try-ask:target) .embraion-gate-name--ask,
+  .embraion-page:has(#embraion-try-edit:target) .embraion-gate-name--edit,
+  .embraion-page:has(#embraion-try-shell:target) .embraion-gate-name--shell {
+    visibility: visible;
   }
 
-  .embraion-status,
-  .embraion-cta {
-    grid-template-columns: 1fr;
+  /* Centred under its gate, the longest name would cross the mark. */
+  .embraion-gate-name--shell {
+    transform: translateX(-75%);
+  }
+
+  .embraion-check-name,
+  .embraion-target-name {
+    font-size: 0.6875rem;
+  }
+
+  .embraion-check-name {
+    left: 46%;
   }
 }
 
-@media (max-width: 640px) {
-  .embraion-feature-list,
-  .embraion-resource-actions {
-    grid-template-columns: 1fr;
+/* A browser without :has() shows the shell guard's answer and no switching. */
+@supports not selector(:has(*)) {
+  .embraion-page .embraion-on-shell {
+    display: revert;
   }
 
-  .embraion-feature {
-    min-height: 0;
-  }
-}
-
-@media (max-width: 520px) {
-  .embraion-page {
-    margin-top: var(--space-2, 1rem);
-  }
-
-  .embraion-hero {
-    padding: var(--space-4, 2rem) var(--space-3, 1.5rem);
-    border-radius: var(--radius-md, 18px);
-  }
-
-  .embraion-hero h1 {
-    font-size: clamp(var(--font-5xl, 4rem), 22cqi, 6rem);
-  }
-
-  .embraion-story,
-  .embraion-offers,
-  .embraion-resources {
-    padding: var(--space-6, 3rem) 0;
-  }
-
-  .embraion-status {
-    grid-template-columns: 1fr;
-    gap: var(--space-2, 1rem);
-    padding: var(--space-3, 1.5rem);
-  }
-
-  .embraion-resource-card {
-    min-height: 112px;
-    padding: var(--space-3, 1.5rem);
-  }
-
-  .embraion-cta {
-    gap: var(--space-4, 2rem);
-    padding: var(--space-4, 2rem) var(--space-3, 1.5rem);
-    border-radius: var(--radius-lg, 28px);
-  }
-
-  .embraion-cta .embraion-actions {
+  .embraion-page .embraion-answer--shell {
     display: grid;
-    grid-template-columns: 1fr;
   }
 
-  .embraion-cta .embraion-button {
-    width: 100%;
+  .embraion-page .embraion-gate-name--shell {
+    visibility: visible;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .embraion-dot {
+    animation: embraion-fly 0.6s ease-out;
+  }
+}
+
+@keyframes embraion-fly {
+  from {
+    transform: translateX(-90px);
   }
 }

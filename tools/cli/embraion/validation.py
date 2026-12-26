@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import re
+from fnmatch import fnmatch
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 import yaml
 from jsonschema import Draft202012Validator
 
-from .common import iter_text_files, read_json, read_yaml
+from .common import iter_files, iter_text_files, read_json, read_yaml
 
 README_TIMESTAMP = re.compile(
     r"<sub>(?:Last updated|Последнее обновление|最后更新|अंतिम अपडेट|Última actualización)[^<]*UTC</sub>\s*$",
@@ -38,15 +39,20 @@ def _contains_model_selector(value: Any) -> bool:
     return False
 
 
+def _matching_files(root: Path, pattern: str) -> Iterable[Path]:
+    """Match a path or a "folder/**/name" pattern, passing over a folder removed during the walk."""
+    folder, recursive, name = pattern.partition("/**/")
+    candidates = iter_files(root / folder, set()) if recursive else [root / pattern]
+    return (path for path in candidates if (not recursive or fnmatch(path.name, name)) and path.is_file())
+
+
 def find_model_agnostic_violations(root: Path) -> list[Path]:
     matches: set[Path] = set()
     for pattern in MODEL_AGNOSTIC_FORBIDDEN_GLOBS:
-        matches.update(path for path in root.glob(pattern) if path.is_file())
+        matches.update(_matching_files(root, pattern))
 
     for suffix in ("yaml", "yml", "json"):
-        for path in root.glob(f"adapters/**/routes.{suffix}"):
-            if not path.is_file():
-                continue
+        for path in _matching_files(root, f"adapters/**/routes.{suffix}"):
             try:
                 data = read_json(path) if suffix == "json" else read_yaml(path)
             except Exception:
@@ -88,7 +94,10 @@ def find_model_agnostic_semantic_violations(
         if not in_scope or path.suffix.lower() not in {".md", ".yaml", ".yml"}:
             continue
 
-        text = path.read_text(encoding="utf-8", errors="ignore")
+        try:
+            text = path.read_text(encoding="utf-8", errors="ignore")
+        except FileNotFoundError:
+            continue
         for line_number, line in enumerate(text.splitlines(), start=1):
             lowered = line.lower()
             reason: str | None = None
@@ -223,6 +232,8 @@ def collect_issues(root: Path) -> list[dict[str, str]]:
                     read_yaml(path)
             elif path.suffix.lower() == ".json":
                 read_json(path)
+        except FileNotFoundError:
+            continue
         except Exception as error:
             add("parse", str(relative), str(error))
 
@@ -558,14 +569,16 @@ def collect_issues(root: Path) -> list[dict[str, str]]:
     # Public documentation is bilingual: English is canonical and every
     # canonical page must have a Russian suffix translation next to it.
     docs_root = root / "docs"
+    markdown = [path for path in iter_files(docs_root, set()) if fnmatch(path.name, "*.md")]
     english_docs = {
         path.relative_to(docs_root)
-        for path in docs_root.rglob("*.md")
+        for path in markdown
         if not path.name.endswith(".ru.md")
     }
     russian_docs = {
         Path(str(path.relative_to(docs_root)).replace(".ru.md", ".md"))
-        for path in docs_root.rglob("*.ru.md")
+        for path in markdown
+        if fnmatch(path.name, "*.ru.md")
     }
 
     for relative in sorted(english_docs - russian_docs):
@@ -598,10 +611,15 @@ def collect_issues(root: Path) -> list[dict[str, str]]:
                 "Missing required Russian translation",
             )
 
-    for path in root.rglob("README*.md"):
-        if ".git" in path.parts:
+    for path in iter_files(root, {".git"}):
+        if not fnmatch(path.name, "README*.md"):
             continue
-        text = path.read_text(encoding="utf-8")
+        try:
+            text = path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            if path.is_symlink():
+                raise
+            continue
         if not README_TIMESTAMP.search(text):
             add(
                 "readme-timestamp",
@@ -615,7 +633,10 @@ def collect_issues(root: Path) -> list[dict[str, str]]:
         "AI" + "-first": "Use AI-First",
     }
     for path in iter_text_files(root):
-        text = path.read_text(encoding="utf-8", errors="ignore")
+        try:
+            text = path.read_text(encoding="utf-8", errors="ignore")
+        except FileNotFoundError:
+            continue
         for token, message in forbidden.items():
             if token in text:
                 add(
