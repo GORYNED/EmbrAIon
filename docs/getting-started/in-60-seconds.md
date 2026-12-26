@@ -17,8 +17,8 @@ The agent installs EmbrAIon, then studies the project and records its knowledge,
 pipx install embraion
 
 cd MyProject
+embraion update --check   # upgrade an outdated launcher before init
 embraion init
-embraion update --check
 embraion update
 embraion framework install
 embraion install --host codex --destination .   # or copilot, claude-code

@@ -41,14 +41,20 @@ Then work normally:
 
 > Fix the retry flow and add regression coverage.
 
+<p>
+  <img src="docs/assets/screenshots/doctor.png" alt="embraion doctor in a set up project" width="720">
+</p>
+
+*A real console window: `embraion doctor` in a test project after the agent set it up with EmbrAIon 1.0.0.*
+
 ### Commands the agent runs
 
 ```bash
 pipx install embraion
 
 cd MyProject
+embraion update --check   # upgrade an outdated launcher before init
 embraion init
-embraion update --check
 embraion update
 embraion framework install
 embraion install --host codex --destination .   # or copilot, claude-code
@@ -110,4 +116,4 @@ Source code and documentation are licensed under the [MIT License](LICENSE) exce
 
 ---
 
-<sub>Last updated: 2026-12-25 18:31 UTC</sub>
+<sub>Last updated: 2026-12-25 23:05 UTC</sub>

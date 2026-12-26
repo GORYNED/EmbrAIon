@@ -64,7 +64,7 @@ class HostFilesTests(_Project):
         self.assertEqual(1, rows[0]["files"])
         for command in ("status", "doctor"):
             with self.subTest(command=command):
-                self.assertIn("GitHub Copilot files are out of date (1). Run: " + rows[0]["command"],
+                self.assertIn(f"GitHub Copilot files are out of date ({rows[0]['paths'][0]}). Run: " + rows[0]["command"],
                               self.run_cli(command)[1])
         self.assertEqual(0, self.run_cli(*rows[0]["command"].split()[1:])[0])
         self.assertEqual([], outdated_host_files(self.project))

@@ -12,6 +12,7 @@ import venv
 import zipfile
 from contextlib import ExitStack
 from dataclasses import dataclass
+from importlib import metadata
 from pathlib import Path
 from typing import Sequence
 
@@ -431,6 +432,11 @@ def resolve_project_runtime(
     if artifact_lock is None and package_version == active_version:
         return None
 
+    # A hook before a shell command must not install anything: with no runtime ready, this launcher answers.
+    if list(argv[:2]) == ["policy", "guard-shell"] and not cached_runtime_ready(
+            package_version, artifact_lock=artifact_lock):
+        return None
+
     runtime = ensure_cached_runtime(
         package_version,
         artifact_lock=artifact_lock,
@@ -662,6 +668,61 @@ def _compare_to_latest(version: str, latest: str) -> str:
     return "current"
 
 
+def _launchers_on_path() -> list[str]:
+    """Return the `embraion` executables in PATH order, one for each real file."""
+    names = ["embraion.exe", "embraion.cmd", "embraion.bat"] if os.name == "nt" else ["embraion"]
+    found: list[str] = []
+    seen: set[str] = set()
+    for folder in os.environ.get("PATH", "").split(os.pathsep):
+        if not folder or not os.path.isabs(folder):
+            continue
+        for name in names:
+            path = os.path.join(folder, name)
+            try:
+                usable = os.path.isfile(path) and os.access(path, os.X_OK)
+                real = os.path.normcase(os.path.realpath(path))
+            except OSError:
+                continue
+            if usable:
+                if real not in seen:
+                    seen.add(real)
+                    found.append(path)
+                break
+    return found
+
+
+def _installed_from_local_source() -> bool:
+    """Say whether the running launcher came from a file, folder or URL instead of the package index."""
+    try:
+        return metadata.distribution("embraion").read_text("direct_url.json") is not None
+    except (metadata.PackageNotFoundError, OSError):
+        return False
+
+
+def describe_launcher(latest: str) -> dict[str, object]:
+    """Say which tool installed the running launcher, how to upgrade it, and which others are on PATH."""
+    prefix = Path(sys.prefix)
+    # An exact version also moves an installation that was pinned or came from another source.
+    if (prefix / "uv-receipt.toml").is_file():
+        tool, command = "uv", f"uv tool install --force embraion=={latest}"
+    elif (prefix / "pipx_metadata.json").is_file():
+        tool, command = "pipx", f"pipx install --force embraion=={latest}"
+    else:
+        # Forward slashes survive Git Bash, and every Windows shell accepts them.
+        executable = sys.executable.replace("\\", "/") if os.name == "nt" else sys.executable
+        python = f'"{executable}"' if " " in executable else executable
+        tool, command = "pip", f"{python} -m pip install --upgrade embraion=={latest}"
+    on_path = _launchers_on_path()
+    return {
+        "tool": tool,
+        "location": str(prefix),
+        "upgrade-command": command,
+        "local-source": _installed_from_local_source(),
+        "first-on-path": on_path[0] if on_path else None,
+        "other-launchers": on_path[1:],
+    }
+
+
 def update_check_report(
     current_version: str,
     *,
@@ -691,10 +752,21 @@ def update_check_report(
         else None
     )
 
+    launcher = describe_launcher(latest)
     actions: list[str] = []
     if launcher_status == "outdated":
+        action = f"Upgrade the EmbrAIon launcher to {latest}: {launcher['upgrade-command']}"
+        if launcher["local-source"]:
+            action += (". This launcher was installed from a local file, a folder or a URL, which the "
+                       "command replaces; ask the owner first")
+        actions.append(action + ".")
+    others = launcher["other-launchers"]
+    if others:
         actions.append(
-            f"Upgrade the EmbrAIon launcher to {latest} (for example: pipx upgrade embraion)."
+            "More than one EmbrAIon launcher is on PATH; a plain 'embraion' starts the first: "
+            + ", ".join([launcher["first-on-path"], *others] if launcher["first-on-path"] else others)
+            + ". Check '--version' of each outside a project and upgrade an old one with the tool "
+              "that installed it."
         )
     if project_status == "outdated":
         actions.append(
@@ -709,6 +781,7 @@ def update_check_report(
     return {
         "launcher-version": current_version,
         "launcher-status": launcher_status,
+        "launcher": launcher,
         "latest-version": latest,
         "latest-release": artifact["release"],
         "latest-asset": artifact["asset"],

@@ -34,8 +34,8 @@ cd embraion-playground
 git init
 
 pipx install embraion
+embraion update --check   # upgrade an outdated launcher before init
 embraion init --name EmbrAIonPlayground
-embraion update --check
 embraion update
 embraion framework install
 embraion install --host codex --destination .   # or copilot, claude-code

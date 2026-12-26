@@ -70,9 +70,17 @@ embraion install --host claude-code --destination . --component agents --compone
 
 ## Protected paths
 
-When `.embraion/policy.yaml` declares `sources.protected`, the default installation also selects the `permissions` component. It merges `permissions.ask` rules such as `Edit(/billing/**)` into `.claude/settings.json`, so Claude Code asks before its editing tools change a protected file. The same rules cover `.embraion/policy.yaml` and `.claude/settings.json`, because editing either could remove the protection. In non-interactive runs without a permission handler nobody can answer, so the edit is refused.
+When `.embraion/policy.yaml` declares `sources.protected`, the default installation also selects the `permissions` component. It merges `permissions.ask` rules such as `Edit(/billing/**)` into `.claude/settings.json`, so Claude Code asks before its editing tools change a protected file. Those rules do not cover a shell command such as `echo >> file`, so the component also adds a `PreToolUse` hook, `embraion policy guard-shell`, which asks before a Bash or PowerShell command that plainly writes into a protected path. It does not see what a script does; [what is stopped, what is found later](../guides/enforcement.md#what-protects-a-path-right-after-setup) lists the difference. The same rules cover `.embraion/policy.yaml` and `.claude/settings.json`, because editing either could remove the protection. In non-interactive runs without a permission handler nobody can answer, so the edit is refused.
 
 Other settings and rules stay as they are. EmbrAIon records the rules it manages and removes them when a path is no longer protected; a rule of your own with exactly the same text is treated as managed. The record is local and Git-ignored: in a fresh clone EmbrAIon cannot tell an old rule from yours, so remove a rule that is no longer needed by hand. `*` in a policy pattern also crosses folders, so such patterns become slightly wider rules. Malformed settings stop the installation and are not changed. The component works only at the project root, so start Claude Code there: a session started in a subfolder does not read these rules, and cloud threads in a Claude project do not apply them. `embraion enforcement check --local` finds a protected change in those cases too. See [what each layer covers](../guides/enforcement.md#what-protects-a-path-right-after-setup).
+
+![A protected edit is stopped](../assets/screenshots/protected-path.png){ loading=lazy }
+
+*A card drawn from the log of a real headless session with EmbrAIon 1.0.0 (long parts shortened): the agent asked first, and the edit was still refused because nobody could answer the permission prompt.*
+
+![The local check finds a shell write](../assets/screenshots/enforcement-check.png){ loading=lazy }
+
+*A real console window with EmbrAIon 1.0.0, which had no shell guard yet: `enforcement check --local` reports a protected file changed from the shell.*
 
 ## Startup scoped agents
 

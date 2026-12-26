@@ -34,6 +34,8 @@ embraion bootstrap plan --output .embraion/state/bootstrap-plan.json
 embraion bootstrap apply --plan .embraion/state/bootstrap-plan.json
 ```
 
+The plan also takes literal check commands, such as `python -m unittest`, from code blocks in `README.md`, `CONTRIBUTING.md` and `AGENTS.md`. ruff's options that rewrite files, such as `--fix`, are not taken. They fill only profiles that `package.json` and CI left empty.
+
 `plan` reports evidence, proposed knowledge/policy/validation changes, and limitations. Read the original sources before applying: filename candidates are not proof of authority and CI commands need local context/safety review. `--path` selects the initialized project. Output must be in local `.embraion/state/` or outside the repository.
 
 `apply` accepts only an unchanged, reviewed plan matching current discovery, source hashes, configuration, and project root. It fills unbound slots/empty profiles and conservatively populates empty canonical sources; populated settings and stricter restrictions survive. It does not configure routing/agents, create docs, install dependencies, run commands, or claim validation passed. Semantic correction belongs to bounded project edits followed by a fresh plan. Lead owns subsequent verification.
@@ -131,6 +133,12 @@ embraion policy check
 embraion policy check --json
 ```
 
+```bash
+embraion policy guard-shell
+```
+
+Ask before a shell command writes into a protected path. This is the Claude Code `PreToolUse` hook that `embraion install` adds next to the permission rules: it reads the hook event from stdin and prints an `ask` decision or nothing. When it cannot check, it exits 1, which does not block the command. See [what it sees](../guides/enforcement.md#what-protects-a-path-right-after-setup).
+
 ### `embraion report`
 
 Render or check the project's completion report contract, declared in `.embraion/report.yaml` (see [Completion report](../configuration/report.md)):
@@ -159,6 +167,8 @@ Check for a newer published release without changing any file:
 embraion update --check
 embraion update --check --json
 ```
+
+The report also describes the running launcher (`launcher`): the `tool` that installed it, its `location`, the `upgrade-command`, whether it came from a local file, folder or URL (`local-source`), and the `first-on-path` and `other-launchers` executables. See [updating](../getting-started/updating.md#upgrade-the-launcher-that-runs).
 
 `--check` reads the latest stable GitHub Release, validates its tag and expected wheel digest, and reports the launcher and project-pin status (`current`, `outdated`, `ahead`, or `not-comparable`), whether the project has an artifact lock, and the next steps. It exits `0` whether or not an update is available; `update-available` in the JSON report carries that answer. Unreachable or malformed release metadata exits non-zero. `--check` cannot be combined with `--framework-version`.
 
@@ -265,7 +275,7 @@ embraion execution health --json
 
 ### `embraion doctor`
 
-Run framework and project diagnostics. While the project has no knowledge bindings, validation commands, or protected paths, the report says that project setup is not finished and names the remaining step (`project-setup` in JSON: `configured`, `not-configured`, `not-installed`, or `unknown` when a project file cannot be read); this does not change the exit code. Installed host files that are out of date are a warning with the `embraion install` command to run, and so is a host whose files could not be compared, with the reason (`outdated-host-files`). A `.embraion` file that is not valid YAML is an error, and the exit code is 1 (`project-config-issues`).
+Run framework and project diagnostics. While the project has no knowledge bindings, validation commands, or protected paths, the report says that project setup is not finished and names the remaining step (`project-setup` in JSON: `configured`, `not-configured`, `not-installed`, or `unknown` when a project file cannot be read); this does not change the exit code. Installed host files that are out of date are a warning with the `embraion install` command to run, and so is a host whose files could not be compared, with the reason (`outdated-host-files`, with the file names in `paths`). A `.embraion` file that is not valid YAML is an error, and the exit code is 1 (`project-config-issues`).
 
 ```bash
 embraion doctor

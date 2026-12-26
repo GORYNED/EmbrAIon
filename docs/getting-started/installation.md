@@ -41,8 +41,8 @@ The agent checks Python, Git and the repository, installs the launcher, pins the
 pipx install embraion
 
 cd MyProject
+embraion update --check   # upgrade an outdated launcher before init
 embraion init
-embraion update --check
 embraion update
 embraion framework install
 embraion install --host codex --destination .   # or copilot, claude-code
@@ -50,7 +50,7 @@ embraion install --host codex --destination .   # or copilot, claude-code
 
 Then the agent configures the project ([Project Bootstrap](../configuration/bootstrap.md)).
 
-If `update --check` reports an outdated launcher, the agent upgrades it (`pipx upgrade embraion`) before `update`. A failed release or runtime check leaves setup incomplete and is reported.
+The order matters: an old launcher that runs `init` first configures the project its old way. If `update --check` reports an outdated launcher, the agent upgrades it before `init` ([which command](updating.md#upgrade-the-launcher-that-runs)). A failed release or runtime check leaves setup incomplete and is reported.
 
 If `pipx` is missing, install the launcher into a virtual environment (`python -m venv`, then `pip install embraion`) and put `embraion` on `PATH` so that later sessions find it.
 

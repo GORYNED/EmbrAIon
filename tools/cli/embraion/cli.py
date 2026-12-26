@@ -501,6 +501,22 @@ def _cmd_policy_show(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_policy_guard_shell(args: argparse.Namespace) -> int:
+    from .shell_guard import guard_shell
+
+    # Hook input holds the command line, so neither it nor a parser error is echoed.
+    try:
+        # Claude Code writes UTF-8; the console code page of Windows would misread it.
+        stream = getattr(sys.stdin, "buffer", sys.stdin)
+        decision = guard_shell(json.loads(stream.read()))
+    except (ValueError, TypeError, OSError, RuntimeError, yaml.YAMLError):
+        print("EmbrAIon could not check this command against the protected paths.", file=sys.stderr)
+        return 1
+    if decision:
+        print(json.dumps(decision))  # ASCII only, whatever the console code page is.
+    return 0
+
+
 def _cmd_policy_check(args: argparse.Namespace) -> int:
     from .ceilings import check_policy_ceilings, read_ceilings
 
@@ -2465,6 +2481,15 @@ def build_parser() -> argparse.ArgumentParser:
     policy_show.add_argument("--ref", help="Read the schema-checked policy committed at this Git ref, not working-tree overlays")
     policy_show.add_argument("--json", action="store_true")
     policy_show.set_defaults(func=_cmd_policy_show)
+    policy_guard = policy_sub.add_parser(
+        "guard-shell",
+        help="Claude Code hook: ask before a shell command writes into a protected path",
+        description=(
+            "Read a Claude Code PreToolUse event from stdin and ask for permission when its Bash or "
+            "PowerShell command plainly writes into a protected path. Scripts are not inspected."
+        ),
+    )
+    policy_guard.set_defaults(func=_cmd_policy_guard_shell)
     policy_check = policy_sub.add_parser(
         "check",
         help="Fail when configuration widens policy ceilings",
@@ -3308,6 +3333,11 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _failure_code(argv: list[str], code: int = 2) -> int:
+    # Exit code 2 of a Claude hook command blocks the tool call, and the shell guard must never block.
+    return 1 if argv[:2] == ["policy", "guard-shell"] else code
+
+
 def _report_yaml_error(error: yaml.YAMLError, argv: list[str]) -> int:
     print(f"ERROR: {yaml_error_text(error)}. Fix the file, then run 'embraion validate --strict'.", file=sys.stderr)
     if argv[:2] == ["claude-native", "guard"]:
@@ -3321,7 +3351,7 @@ def _report_yaml_error(error: yaml.YAMLError, argv: list[str]) -> int:
             _print_json(decision)
             return 0
     # Exit code 2 of a Claude hook command blocks the tool call, also the one that would fix the file.
-    return 1 if argv[:2] in (["claude-native", "guard"], ["claude-native", "observe"]) else 2
+    return 1 if argv[:2] in (["claude-native", "guard"], ["claude-native", "observe"]) else _failure_code(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -3335,10 +3365,10 @@ def main(argv: list[str] | None = None) -> int:
         return _report_yaml_error(error, actual_argv)
     except (RuntimeError, OSError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
-        return 2
+        return _failure_code(actual_argv)
     except subprocess.CalledProcessError as error:
         print(f"ERROR: {_subprocess_error_message(error)}", file=sys.stderr)
-        return error.returncode or 2
+        return _failure_code(actual_argv, error.returncode or 2)
 
     parser = build_parser()
     args = parser.parse_args(actual_argv)
@@ -3349,10 +3379,10 @@ def main(argv: list[str] | None = None) -> int:
         return _report_yaml_error(error, actual_argv)
     except (RuntimeError, ValueError, OSError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
-        return 2
+        return _failure_code(actual_argv)
     except subprocess.CalledProcessError as error:
         print(f"ERROR: {_subprocess_error_message(error)}", file=sys.stderr)
-        return error.returncode or 2
+        return _failure_code(actual_argv, error.returncode or 2)
 
 
 if __name__ == "__main__":

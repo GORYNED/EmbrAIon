@@ -49,7 +49,7 @@ On Windows, a long `EMBRAION_CACHE_HOME` can make paths inside the release wheel
 Upgrade the global launcher first, then update the project:
 
 ```bash
-pipx upgrade embraion
+pipx upgrade embraion   # for a pipx install; `embraion update --check` names the right command
 cd MyProject
 embraion update
 ```

@@ -166,6 +166,18 @@ class BootstrapTests(unittest.TestCase):
         self.assertNotIn("secrets.TOKEN", str(plan))
         self.assertTrue(any(e["kind"] == "command-candidate" and e["path"].endswith("check.yml") for e in plan["evidence"]))
 
+    def test_readme_commands_fill_only_profiles_nothing_else_filled(self):
+        (self.root / "README.md").write_text(
+            "Run the tests:\n\n    python -m unittest\n\n```sh\n$ ruff check .\nrm -rf build\nruff check --fix .\n```\n\n"
+            "```sh\ncd web\npytest\n```\n", encoding="utf-8")
+        plan = plan_bootstrap(self.root)
+        found = [e["command"] for e in plan["evidence"] if e["kind"] == "command-candidate"]
+        self.assertEqual(["python -m unittest", "ruff check ."], found)
+        profiles = next(c["value"] for c in plan["changes"] if c["path"].endswith("validation.yaml"))["profiles"]
+        self.assertEqual(found, profiles["full"])
+        self.assertEqual(found, profiles["affected"])
+        self.assertEqual(["ruff check ."], profiles["fast"])
+
     def test_ambiguous_authority_and_package_manager_remain_unbound(self):
         self.source("ARCHITECTURE.md", "# Design A\n")
         self.source("docs/architecture.md", "# Design B\n")

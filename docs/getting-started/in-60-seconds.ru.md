@@ -17,8 +17,8 @@
 pipx install embraion
 
 cd MyProject
+embraion update --check   # устаревший launcher обновить до init
 embraion init
-embraion update --check
 embraion update
 embraion framework install
 embraion install --host codex --destination .   # или copilot, claude-code

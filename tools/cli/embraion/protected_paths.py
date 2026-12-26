@@ -23,6 +23,13 @@ GUARD_FILES = (".embraion/policy.yaml", ".claude/settings.json")
 
 _MAX_SPLIT_WILDCARDS = 3
 
+# Installed with the ask rules: they cover the editing tools, not a shell command that writes.
+# Exit code 2 would block every shell command, so any failure of the check ends with 1.
+SHELL_GUARD_HOOK = {
+    "matcher": "Bash|PowerShell",
+    "hooks": [{"type": "command", "command": "embraion policy guard-shell || exit 1", "timeout": 30}],
+}
+
 
 def protected_patterns(project: Path | None) -> list[str]:
     """Return the declared `sources.protected` list; an invalid list fails closed.
@@ -173,6 +180,7 @@ def merge_permission_settings(
 ) -> tuple[dict[str, Any], bool]:
     """Add the wanted ask rules and drop recorded ones that are no longer wanted.
 
+    With rules wanted, the shell guard hook is installed too; without them it is removed.
     Every other setting, rule, and their order are preserved.
     """
     try:
@@ -200,4 +208,27 @@ def merge_permission_settings(
             settings["permissions"] = permissions
         else:
             settings.pop("permissions", None)
+    _merge_shell_guard(settings, bool(wanted))
     return settings, settings != original
+
+
+def _merge_shell_guard(settings: dict[str, Any], wanted: bool) -> None:
+    """Add or retire the shell guard entry; an entry the project edited stays as it is."""
+    hooks = settings.get("hooks", {})
+    if not isinstance(hooks, dict):
+        raise RuntimeError("Claude settings hooks must be an object.")
+    entries = hooks.get("PreToolUse", [])
+    if not isinstance(entries, list) or not all(
+            isinstance(entry, dict) and isinstance(entry.get("hooks", []), list) for entry in entries):
+        raise RuntimeError("Existing Claude hook entries are malformed; settings were preserved.")
+    command = SHELL_GUARD_HOOK["hooks"][0]["command"]
+    present = any(isinstance(item, dict) and item.get("command") == command
+                  for entry in entries for item in entry.get("hooks") or [])
+    if wanted and not present:
+        settings.setdefault("hooks", {})["PreToolUse"] = [*entries, deepcopy(SHELL_GUARD_HOOK)]
+    elif not wanted and SHELL_GUARD_HOOK in entries:
+        hooks["PreToolUse"] = [entry for entry in entries if entry != SHELL_GUARD_HOOK]
+        if not hooks["PreToolUse"]:
+            del hooks["PreToolUse"]
+        if not hooks:
+            del settings["hooks"]

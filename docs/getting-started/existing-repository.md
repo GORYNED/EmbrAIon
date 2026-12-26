@@ -16,8 +16,8 @@ The agent inspects `.embraion/**` and host files, previews what would change, in
 pipx install embraion
 
 cd MyProject
+embraion update --check   # upgrade an outdated launcher before init
 embraion init
-embraion update --check
 embraion update
 embraion framework install
 embraion doctor
