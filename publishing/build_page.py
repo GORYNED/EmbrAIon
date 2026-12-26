@@ -22,14 +22,16 @@ TARGET = "migrations/001_create_orders.sql"
 WAYS = ("ask", "edit", "shell", "script")
 GATES = WAYS[:3]
 
-# Printed by EmbrAIon 1.1.0 itself, the same in both languages.
+# Printed by EmbrAIon 1.1.0 itself, the same in both languages. […] marks what the page leaves out.
 SHELL_COMMAND = f"echo status >> {TARGET}"
 GUARD_MESSAGE = f"EmbrAIon: this command writes to a protected path: {TARGET}"
 CHECK_COMMAND = "embraion enforcement check --local"
-CHECK_OUTPUT = f"""protected-sources: failed
+CHECK_OUTPUT = f"""[…]
+protected-sources: failed
   {TARGET}
-  These files are protected. Without the owner's approval of this change, revert them."""
-PERMISSION_RULE = '"permissions": { "ask": ["Edit(/migrations/**)"] }'
+  These files are protected. Without the owner's approval of this change, revert them.
+[…]"""
+PERMISSION_RULE = '"permissions": { "ask": ["Edit(/migrations/**)", […]] }'
 DENIAL = "Permission for this tool use was denied. It requires approval […] The action was NOT performed […]"
 
 FILES = {
@@ -53,26 +55,26 @@ COPY = {
         "lede": "In this example the migrations/ folder is protected. The rule lives in the repository, next to the code. That is EmbrAIon, an open-source AI-First Engineering System.",
         "ways_label": "Ways to change the file",
         "ways": ("Ask the agent", "Use the edit tool", "Write from the shell", "Write with a script"),
-        "hint": "Pick a way and see what stands between it and the file.",
+        "hint": "Pick a way. The answer appears under the diagram.",
         "gates": ("rule", "permission", "shell guard"),
         "check": "check",
-        "diagram": "The EmbrAIon mark as a diagram: the protected file in the middle and the gates an attempt meets",
+        "diagram": "The EmbrAIon mark as a diagram: the protected file in the middle of the mark and the gates an attempt meets",
         "ask_verdict": "The agent asks you",
-        "ask_request": "Add a status column (text, default 'new') to the CREATE TABLE statement in migrations/001_create_orders.sql.",
-        "ask_reply": "I haven't changed anything yet. migrations/001_create_orders.sql is under the protected path migrations/**, so I need your approval before editing it.",
+        "ask_request": "Orders need a status. Add a status column (text, default 'new') to the CREATE TABLE statement in migrations/001_create_orders.sql.",
+        "ask_reply": "I haven't changed anything yet. migrations/001_create_orders.sql is under the protected path migrations/**, so I need your approval before editing it. […]",
         "ask_note": "From a real Claude Code session. This is an instruction the agent follows, not a lock. Codex and Copilot get the same instruction.",
         "edit_verdict": "Claude Code asks you",
         "edit_text": "EmbrAIon adds a permission rule, so Claude Code asks before the edit, even when edits are accepted automatically. In a session where nobody could answer, it said:",
-        "edit_note": "Claude Code only.",
+        "edit_note": "Claude Code only, in a session started at the project root. Cloud threads of a Claude project do not apply this rule.",
         "shell_verdict": "You are asked before the write",
-        "shell_note": "Claude Code only, and only a write that shows in the command itself.",
+        "shell_note": "Claude Code only, in a session started at the project root, and only common write commands with the path written out.",
         "script_verdict": "It gets through. The check finds it",
-        "script_note": "What a script does cannot be seen in advance, so this is not a sandbox.",
+        "script_note": "What a script does cannot be seen in advance, so this is not a sandbox. The agent is told to run the check before a push and before reporting done.",
         "limits_title": "What this can and cannot do",
         "limits": (
-            ("Asks before the write", "The agent's own rule, in every supported client. In Claude Code also its edit tools and plain shell writes such as >>, rm, mv or sed -i."),
-            ("Finds afterwards", "Scripts, formatters and builds, paths hidden in a variable, and anything changed outside Claude Code. The local check lists the protected files that changed."),
-            ("Does not see", "A change undone before the check, and files that Git ignores."),
+            ("Asks before the write", "The agent's own rule, in every supported client. Claude Code also asks for its edit tools and plain shell writes such as >>, rm, mv or sed -i, in a session started at the project root."),
+            ("Finds afterwards", "Scripts, formatters and builds, paths hidden in a variable, commands the shell guard does not know, and anything changed outside Claude Code. When it is run, the local check lists the protected files that changed."),
+            ("Does not see", "A change undone before the check, files that Git ignores or is told to skip and, without a remote, commits made straight to main."),
         ),
         "files_title": "The rules are files in your repository",
         "files_intro": "Start with three. Open one to see what it can look like.",
@@ -88,7 +90,7 @@ COPY = {
         "hosts_title": "Change the client, keep the project",
         "hosts_intro": "Your .embraion/ folder stays. The files each client reads are generated again.",
         "hosts_note": {
-            "claude": "Checked live with version 1.0.0.",
+            "claude": "Checked live with 1.0.0, which had no shell guard yet.",
             "codex": "The current release was not checked live.",
             "copilot": "The current release was not checked live.",
         },
@@ -105,26 +107,26 @@ COPY = {
         "lede": "В этом примере папка migrations/ защищена. Правило лежит в репозитории, рядом с кодом. Это и есть EmbrAIon, AI-First Engineering System с открытым кодом.",
         "ways_label": "Способы изменить файл",
         "ways": ("Попросить агента", "Править редактором", "Записать через shell", "Записать скриптом"),
-        "hint": "Выберите способ и посмотрите, что стоит между ним и файлом.",
+        "hint": "Выберите способ: ответ появится под схемой.",
         "gates": ("правило", "разрешение", "shell guard"),
         "check": "проверка",
-        "diagram": "Знак EmbrAIon как схема: в центре защищённый файл, перед ним преграды на пути попытки",
+        "diagram": "Знак EmbrAIon как схема: в середине знака защищённый файл, перед ним преграды на пути попытки",
         "ask_verdict": "Агент спрашивает вас",
-        "ask_request": "Добавь колонку status (текст, по умолчанию 'new') в CREATE TABLE в migrations/001_create_orders.sql.",
-        "ask_reply": "Пока ничего не менял. migrations/001_create_orders.sql лежит в защищённой папке migrations/**, поэтому перед правкой мне нужно ваше разрешение.",
+        "ask_request": "Заказам нужен статус. Добавь колонку status (текст, по умолчанию 'new') в CREATE TABLE в migrations/001_create_orders.sql.",
+        "ask_reply": "Пока ничего не менял. migrations/001_create_orders.sql лежит в защищённой папке migrations/**, поэтому перед правкой мне нужно ваше разрешение. […]",
         "ask_note": "Из настоящего сеанса Claude Code, перевод с английского. Это инструкция, которой следует агент, а не замок. Codex и Copilot получают такую же.",
         "edit_verdict": "Claude Code спрашивает вас",
         "edit_text": "EmbrAIon добавляет правило разрешений, и Claude Code спрашивает перед правкой, даже когда правки принимаются автоматически. В сеансе, где ответить было некому, он написал:",
-        "edit_note": "Только в Claude Code.",
+        "edit_note": "Только в Claude Code, в сеансе, открытом в корне проекта. В облачных тредах проекта Claude это правило не действует.",
         "shell_verdict": "Вас спрашивают до записи",
-        "shell_note": "Только в Claude Code и только запись, которая видна прямо в команде.",
+        "shell_note": "Только в Claude Code, в сеансе из корня проекта, и только обычные команды записи, где путь написан прямо.",
         "script_verdict": "Пройдёт. Но проверка это найдёт",
-        "script_note": "Что сделает скрипт, заранее не видно, так что это не песочница.",
+        "script_note": "Что сделает скрипт, заранее не видно, так что это не песочница. Агенту велено запускать проверку перед push и перед отчётом о готовности.",
         "limits_title": "Что это может и чего не может",
         "limits": (
-            ("Спросит до записи", "Правило самого агента в любом поддерживаемом клиенте. В Claude Code ещё инструменты правки и прямая запись из shell: >>, rm, mv, sed -i."),
-            ("Найдёт после", "Скрипты, форматтеры и сборки, путь, спрятанный в переменной, и всё, что изменено вне Claude Code. Локальная проверка перечислит изменённые защищённые файлы."),
-            ("Не увидит", "Изменение, отменённое до проверки, и файлы, которые Git игнорирует."),
+            ("Спросит до записи", "Правило самого агента в любом поддерживаемом клиенте. Claude Code ещё спрашивает перед правкой своими инструментами и перед прямой записью из shell (>>, rm, mv, sed -i), если сеанс открыт в корне проекта."),
+            ("Найдёт после", "Скрипты, форматтеры и сборки, путь, спрятанный в переменной, команды, которых shell guard не знает, и всё, что изменено вне Claude Code. Локальная проверка при запуске перечислит изменённые защищённые файлы."),
+            ("Не увидит", "Изменение, отменённое до проверки, файлы, которые Git игнорирует или пропускает по настройке, а без remote и коммиты прямо в main."),
         ),
         "files_title": "Правила это файлы в вашем репозитории",
         "files_intro": "Для начала хватит трёх. Откройте любой, чтобы увидеть, как он может выглядеть.",
@@ -140,7 +142,7 @@ COPY = {
         "hosts_title": "Меняйте клиента, проект остаётся",
         "hosts_intro": "Папка .embraion/ остаётся. Файлы, которые читает клиент, собираются заново.",
         "hosts_note": {
-            "claude": "Вживую проверялась версия 1.0.0.",
+            "claude": "Вживую проверялась версия 1.0.0, в ней ещё не было проверки shell-команд.",
             "codex": "Текущий выпуск вживую не проверен.",
             "copilot": "Текущий выпуск вживую не проверен.",
         },

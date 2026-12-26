@@ -405,9 +405,29 @@
   justify-content: space-between;
   align-items: baseline;
   gap: 0.25rem 1rem;
+  position: relative;
   min-height: 2.75rem;
-  padding: 1rem 0;
+  padding: 1rem 2rem 1rem 0;
   cursor: pointer;
+}
+
+/* The list marker is gone, so a sign says that the row opens. */
+.embraion-page .embraion-file summary::after,
+.embraion-page .embraion-host summary::after {
+  content: "+";
+  content: "+" / "";
+  position: absolute;
+  top: 0.875rem;
+  right: 0.25rem;
+  color: var(--embraion-accent);
+  font-size: 1.25rem;
+  line-height: 1.4;
+}
+
+.embraion-page .embraion-file[open] summary::after,
+.embraion-page .embraion-host[open] summary::after {
+  content: "−";
+  content: "−" / "";
 }
 
 .embraion-file-name,
@@ -614,7 +634,8 @@
     display: revert;
   }
 
-  .embraion-page .embraion-answer--shell {
+  .embraion-page .embraion-answer--shell,
+  .embraion-page .embraion-gate-name--shell {
     visibility: visible;
   }
 }
