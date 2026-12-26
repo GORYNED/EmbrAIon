@@ -161,8 +161,20 @@
   border-color: var(--embraion-ember);
 }
 
-.embraion-page .embraion-go .embraion-arrow {
+.embraion-icon {
+  flex: none;
   color: var(--embraion-accent);
+}
+
+/* Installing is the main action. Filled with the text colour, so it does not read as a chosen way. */
+.embraion-page .embraion-go a.embraion-go__install {
+  border-color: var(--embraion-text);
+  background: var(--embraion-text);
+  color: var(--embraion-bg);
+}
+
+.embraion-page .embraion-go a.embraion-go__install .embraion-icon {
+  color: var(--embraion-bg);
 }
 
 .embraion-stage {
@@ -318,20 +330,17 @@
 
 /* The answers share one cell, so choosing does not move the page below. */
 .embraion-answers {
-  display: grid;
-  border: 1px solid var(--embraion-line);
-  border-radius: 20px;
-  background: var(--embraion-panel);
+  min-width: 0;
 }
 
 .embraion-answer {
-  grid-area: 1 / 1;
-  display: grid;
-  align-content: start;
+  display: none;
   gap: 0.875rem;
   min-width: 0;
   padding: clamp(1rem, 2.4vw, 1.875rem);
-  visibility: hidden;
+  border: 1px solid var(--embraion-line);
+  border-radius: 20px;
+  background: var(--embraion-panel);
 }
 
 .embraion-page:not(:has(.embraion-anchor:target)) .embraion-answer--shell,
@@ -339,7 +348,7 @@
 .embraion-page:has(#embraion-try-edit:target) .embraion-answer--edit,
 .embraion-page:has(#embraion-try-shell:target) .embraion-answer--shell,
 .embraion-page:has(#embraion-try-script:target) .embraion-answer--script {
-  visibility: visible;
+  display: grid;
 }
 
 .embraion-page h2.embraion-verdict {
@@ -677,7 +686,10 @@
     display: revert;
   }
 
-  .embraion-page .embraion-answer--shell,
+  .embraion-page .embraion-answer--shell {
+    display: grid;
+  }
+
   .embraion-page .embraion-gate-name--shell {
     visibility: visible;
   }
