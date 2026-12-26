@@ -618,6 +618,11 @@
     visibility: visible;
   }
 
+  /* Centred under its gate, the longest name would cross the mark. */
+  .embraion-gate-name--shell {
+    transform: translateX(-75%);
+  }
+
   .embraion-check-name,
   .embraion-target-name {
     font-size: 0.6875rem;
