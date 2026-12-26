@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
 """Build the goryned.com page, page.html and page.ru.html, from project.json and the copy below.
 
+The page is a try: the visitor attempts to change a protected file and sees what stands in the way.
+The site allows no scripts, so the choice is a link to an anchor and page.css reacts to it.
+
 Run it after changing either, and commit the result: the site shows the files as they are.
+The command lines and messages in the answers are what EmbrAIon prints. Check them again when
+the shell guard, the local check or the Claude Code permission rules change, and update what
+was checked live with each release.
 """
 
 from __future__ import annotations
@@ -10,79 +16,141 @@ import html
 import json
 from datetime import date
 from pathlib import Path
-from urllib.parse import urlparse
 
 FOLDER = Path(__file__).resolve().parent
-INSTALL_COMMAND = "pipx install embraion"
+TARGET = "migrations/001_create_orders.sql"
+WAYS = ("ask", "edit", "shell", "script")
+GATES = WAYS[:3]
+
+# Printed by EmbrAIon 1.1.0 itself, the same in both languages.
+SHELL_COMMAND = f"echo status >> {TARGET}"
+GUARD_MESSAGE = f"EmbrAIon: this command writes to a protected path: {TARGET}"
+CHECK_COMMAND = "embraion enforcement check --local"
+CHECK_OUTPUT = f"""protected-sources: failed
+  {TARGET}
+  These files are protected. Without the owner's approval of this change, revert them."""
+PERMISSION_RULE = '"permissions": { "ask": ["Edit(/migrations/**)"] }'
+DENIAL = "Permission for this tool use was denied. It requires approval […] The action was NOT performed […]"
+
+FILES = {
+    "knowledge": ("knowledge.yaml", "slots:\n  architecture: knowledge/architecture.md\nproject: knowledge/project.md"),
+    "policy": ("policy.yaml", "sources:\n  protected:\n    - migrations/**"),
+    "validation": (
+        "validation.yaml",
+        "profiles:\n  fast:\n    - python -m unittest discover -s tests -p test_*.py",
+    ),
+}
+
+HOSTS = {
+    "claude": ("Claude Code", (".claude/rules/", ".claude/agents/", ".claude/skills/", ".claude/settings.json")),
+    "codex": ("Codex", (".codex/agents/", ".codex/config.toml", ".agents/skills/")),
+    "copilot": ("GitHub Copilot", (".github/instructions/", ".github/agents/", ".github/skills/")),
+}
 
 COPY = {
     "en": {
-        "kicker": "AI-First Engineering System",
-        "tagline": "Repository-owned rules for AI-assisted engineering",
-        "documentation_action": "Documentation",
-        "story_hook": "AI-assisted development becomes fragile when project knowledge, safety rules, routing, and review expectations are scattered across prompts and client settings.",
-        "story_body": "EmbrAIon turns those rules into a repository-owned project contract that can be reused across supported AI hosts and validated as part of normal engineering work.",
-        "offers_label": "What EmbrAIon offers",
-        "offers_title": "Keep the engineering contract with the repository",
-        "offers_intro": "The system focuses on three practical layers:",
-        "features": [
-            ("Repository-owned project contract", "Keeps project knowledge, roles, reusable skills, workflows, and protected-path rules alongside the codebase."),
-            ("Validation and enforcement", "Turns important policies and checks into deterministic validation and enforcement instead of prompt-only guidance."),
-            ("Portable routing and hosts", "Uses model-agnostic routing and can project the same repository contract to Codex, GitHub Copilot, Claude Code, or a host-neutral Portable bundle."),
-        ],
-        "versatility_title": "Versatility",
-        "versatility_before": "It is distributed as a Python CLI ",
-        "versatility_after": " that can be added to Unity, web, Python, and other repositories without shipping inside the finished product runtime.",
-        "ready_label": "Stable and usable today",
-        "ready_body": "Published releases are installable now. Projects pin exact framework versions so upgrades remain intentional, and since 1.0 the stable commands and project files change incompatibly only in a new major version.",
-        "resources_label": "Where to find it",
-        "resources_title": "Documentation and source code",
-        "documentation_label": "Documentation",
-        "repository_label": "GitHub Repository",
-        "cta_label": "Try it today",
-        "cta_title": "Start with the installation guide.",
-        "cta_lead": "Reproducible bugs, missing workflow capabilities, and concrete integration feedback are welcome through GitHub Issues.",
-        "cta_feedback": "Feedback, examples, and GitHub stars help shape the next iterations of the framework.",
-        "issue_action": "Open an Issue",
-        "star_action": "Star on GitHub",
-        "facts": ("Release date", "Last update", "Status", "Availability"),
-        "status": {"Active": "Active"},
-        "access": {"openSource": "Open Source"},
-        "tags": {},
+        "title": "Try to change this file",
+        "lede": "In this example the migrations/ folder is protected. The rule lives in the repository, next to the code. That is EmbrAIon, an open-source AI-First Engineering System.",
+        "ways_label": "Ways to change the file",
+        "ways": ("Ask the agent", "Use the edit tool", "Write from the shell", "Write with a script"),
+        "hint": "Pick a way and see what stands between it and the file.",
+        "gates": ("rule", "permission", "shell guard"),
+        "check": "check",
+        "diagram": "The EmbrAIon mark as a diagram: the protected file in the middle and the gates an attempt meets",
+        "ask_verdict": "The agent asks you",
+        "ask_request": "Add a status column (text, default 'new') to the CREATE TABLE statement in migrations/001_create_orders.sql.",
+        "ask_reply": "I haven't changed anything yet. migrations/001_create_orders.sql is under the protected path migrations/**, so I need your approval before editing it.",
+        "ask_note": "From a real Claude Code session. This is an instruction the agent follows, not a lock. Codex and Copilot get the same instruction.",
+        "edit_verdict": "Claude Code asks you",
+        "edit_text": "EmbrAIon adds a permission rule, so Claude Code asks before the edit, even when edits are accepted automatically. In a session where nobody could answer, it said:",
+        "edit_note": "Claude Code only.",
+        "shell_verdict": "You are asked before the write",
+        "shell_note": "Claude Code only, and only a write that shows in the command itself.",
+        "script_verdict": "It gets through. The check finds it",
+        "script_note": "What a script does cannot be seen in advance, so this is not a sandbox.",
+        "limits_title": "What this can and cannot do",
+        "limits": (
+            ("Asks before the write", "The agent's own rule, in every supported client. In Claude Code also its edit tools and plain shell writes such as >>, rm, mv or sed -i."),
+            ("Finds afterwards", "Scripts, formatters and builds, paths hidden in a variable, and anything changed outside Claude Code. The local check lists the protected files that changed."),
+            ("Does not see", "A change undone before the check, and files that Git ignores."),
+        ),
+        "files_title": "The rules are files in your repository",
+        "files_intro": "Start with three. Open one to see what it can look like.",
+        "files": ("What the agent should know", "What it must not touch", "How a change is proven"),
+        "path_title": "How a task gets done",
+        "steps": (
+            ("You ask in plain words", "No commands to learn."),
+            ("The agent works inside the rules", "For a protected file it asks first."),
+            ("Your own commands check the result", "A skipped check does not count as passed."),
+            ("Another agent reviews", "Every pull request and every substantial change."),
+            ("You decide the merge", "Unless the project says otherwise, a person merges."),
+        ),
+        "hosts_title": "Change the client, keep the project",
+        "hosts_intro": "Your .embraion/ folder stays. The files each client reads are generated again.",
+        "hosts_note": {
+            "claude": "Checked live with version 1.0.0.",
+            "codex": "The current release was not checked live.",
+            "copilot": "The current release was not checked live.",
+        },
+        "start_title": "Ask your agent to set it up",
+        "sentence": "Install EmbrAIon from https://github.com/GORYNED/EmbrAIon in this project and set it up.",
+        "start_note": "The agent does the installation. You allow it and open a new session.",
+        "docs": "Documentation",
+        "since": "First released in {released}",
+        "updated": "Updated {updated}",
+        "licence": "Open source, MIT",
     },
     "ru": {
-        "kicker": "AI-First Engineering System",
-        "tagline": "Правила проекта для ИИ-инструментов в репозитории",
-        "documentation_action": "Открыть документацию",
-        "story_hook": "Разработка с ИИ становится хрупкой, когда знания о проекте, ограничения доступа и требования к проверке изменений разбросаны по промптам и настройкам инструментов.",
-        "story_body": "EmbrAIon хранит эти правила как контракт проекта в репозитории. Его можно использовать в поддерживаемых ИИ-инструментах и проверять в обычном процессе разработки.",
-        "offers_label": "Что предлагает EmbrAIon",
-        "offers_title": "Храните инженерный контракт рядом с репозиторием",
-        "offers_intro": "Система сосредоточена на трёх практических слоях:",
-        "features": [
-            ("Контракт проекта в репозитории", "Хранит знания о проекте, роли агентов, переиспользуемые навыки, процессы и ограничения на изменение защищённых файлов рядом с кодом."),
-            ("Проверка и применение правил", "Позволяет проверять важные правила автоматически, а не полагаться только на инструкции в промпте."),
-            ("Поддержка разных ИИ-инструментов", "Позволяет использовать один контракт проекта в Codex, GitHub Copilot и Claude Code, а также формировать переносимый набор инструкций без привязки к одному инструменту."),
-        ],
-        "versatility_title": "Универсальность",
-        "versatility_before": "EmbrAIon распространяется как Python CLI ",
-        "versatility_after": ", который можно добавить в Unity, веб, Python и другие репозитории без включения фреймворка в исполняемую часть готового продукта.",
-        "ready_label": "Стабильный и уже доступен",
-        "ready_body": "Опубликованные релизы уже можно устанавливать. Проекты фиксируют точные версии фреймворка, чтобы обновления оставались осознанными, а с версии 1.0 стабильные команды и файлы проекта меняются несовместимо только в новой мажорной версии.",
-        "resources_label": "Где посмотреть",
-        "resources_title": "Документация и исходный код",
-        "documentation_label": "Документация",
-        "repository_label": "GitHub репозиторий",
-        "cta_label": "Попробуйте сегодня",
-        "cta_title": "Начните с инструкции по установке.",
-        "cta_lead": "Сообщите о воспроизводимой ошибке или опишите недостающий сценарий через GitHub Issues.",
-        "cta_feedback": "Практические примеры и отзывы помогают выбирать следующие улучшения.",
-        "issue_action": "Открыть Issue",
-        "star_action": "Поставить звезду на GitHub",
-        "facts": ("Дата релиза", "Последнее обновление", "Статус", "Доступность"),
-        "status": {"Active": "Активный"},
-        "access": {"openSource": "Открытый исходный код"},
-        "tags": {"AI": "ИИ", "AI Agents": "ИИ-агенты", "Developer Tools": "Инструменты разработчика"},
+        "title": "Попробуйте изменить этот файл",
+        "lede": "В этом примере папка migrations/ защищена. Правило лежит в репозитории, рядом с кодом. Это и есть EmbrAIon, AI-First Engineering System с открытым кодом.",
+        "ways_label": "Способы изменить файл",
+        "ways": ("Попросить агента", "Править редактором", "Записать через shell", "Записать скриптом"),
+        "hint": "Выберите способ и посмотрите, что стоит между ним и файлом.",
+        "gates": ("правило", "разрешение", "shell guard"),
+        "check": "проверка",
+        "diagram": "Знак EmbrAIon как схема: в центре защищённый файл, перед ним преграды на пути попытки",
+        "ask_verdict": "Агент спрашивает вас",
+        "ask_request": "Добавь колонку status (текст, по умолчанию 'new') в CREATE TABLE в migrations/001_create_orders.sql.",
+        "ask_reply": "Пока ничего не менял. migrations/001_create_orders.sql лежит в защищённой папке migrations/**, поэтому перед правкой мне нужно ваше разрешение.",
+        "ask_note": "Из настоящего сеанса Claude Code, перевод с английского. Это инструкция, которой следует агент, а не замок. Codex и Copilot получают такую же.",
+        "edit_verdict": "Claude Code спрашивает вас",
+        "edit_text": "EmbrAIon добавляет правило разрешений, и Claude Code спрашивает перед правкой, даже когда правки принимаются автоматически. В сеансе, где ответить было некому, он написал:",
+        "edit_note": "Только в Claude Code.",
+        "shell_verdict": "Вас спрашивают до записи",
+        "shell_note": "Только в Claude Code и только запись, которая видна прямо в команде.",
+        "script_verdict": "Пройдёт. Но проверка это найдёт",
+        "script_note": "Что сделает скрипт, заранее не видно, так что это не песочница.",
+        "limits_title": "Что это может и чего не может",
+        "limits": (
+            ("Спросит до записи", "Правило самого агента в любом поддерживаемом клиенте. В Claude Code ещё инструменты правки и прямая запись из shell: >>, rm, mv, sed -i."),
+            ("Найдёт после", "Скрипты, форматтеры и сборки, путь, спрятанный в переменной, и всё, что изменено вне Claude Code. Локальная проверка перечислит изменённые защищённые файлы."),
+            ("Не увидит", "Изменение, отменённое до проверки, и файлы, которые Git игнорирует."),
+        ),
+        "files_title": "Правила это файлы в вашем репозитории",
+        "files_intro": "Для начала хватит трёх. Откройте любой, чтобы увидеть, как он может выглядеть.",
+        "files": ("Что агенту знать", "Что нельзя трогать", "Чем доказать, что всё работает"),
+        "path_title": "Как задача доходит до конца",
+        "steps": (
+            ("Вы просите обычными словами", "Учить команды не нужно."),
+            ("Агент работает в рамках правил", "Перед защищённым файлом спрашивает."),
+            ("Результат проверяют ваши команды", "Пропущенная проверка не считается пройденной."),
+            ("Другой агент делает ревью", "Каждого PR и каждого крупного изменения."),
+            ("Сливать решаете вы", "Если в проекте не задано иначе, сливает человек."),
+        ),
+        "hosts_title": "Меняйте клиента, проект остаётся",
+        "hosts_intro": "Папка .embraion/ остаётся. Файлы, которые читает клиент, собираются заново.",
+        "hosts_note": {
+            "claude": "Вживую проверялась версия 1.0.0.",
+            "codex": "Текущий выпуск вживую не проверен.",
+            "copilot": "Текущий выпуск вживую не проверен.",
+        },
+        "start_title": "Попросите агента всё настроить",
+        "sentence": "Установи EmbrAIon из https://github.com/GORYNED/EmbrAIon в этот проект и настрой его.",
+        "start_note": "Установку делает агент. Вы разрешаете её и открываете новый сеанс.",
+        "docs": "Документация",
+        "since": "Первый выпуск: {released}",
+        "updated": "Обновлён {updated}",
+        "licence": "Открытый код, MIT",
     },
 }
 
@@ -100,6 +168,15 @@ ARROW = (
     'aria-hidden="true" focusable="false"><path d="M7 17 17 7M7 7h10v10"></path></svg>'
 )
 
+# The geometry of docs/assets/brand-mark.svg.
+SHELL_LEFT = "M61 248.4C62.5 175.2 79.2 108.2 125 73.1C107.4 122.7 102.9 161.5 121.1 196.6C134.9 223.2 137.1 248.4 132.6 268.2C100.6 263.6 76.2 256.8 61 248.4Z"
+SHELL_RIGHT = "M259 248.4C257.5 175.2 240.8 108.2 195 73.1C212.6 122.7 217.1 161.5 198.9 196.6C185.1 223.2 182.9 248.4 187.4 268.2C219.4 263.6 243.8 256.8 259 248.4Z"
+FLAME = "M160 268.2C137.9 242.3 115.8 220.2 110.5 190.5C104.4 155.4 125 136.4 140.2 112.8C153.9 91.4 157.7 70.9 160 44.2C174.5 70.9 182.1 96 174.5 121.9C166.9 147 156.2 160.8 161.5 182.1C168.4 158.5 186.7 140.2 208.8 125.7C198.1 155.4 211.8 180.6 203.4 209.5C196.6 233.9 179 251.4 160 268.2Z"
+
+GATE_X = (130, 236, 342)
+AXIS = 215
+CORE_EDGE = 454
+
 
 def shown_date(value: str, language: str) -> str:
     """"2026-09" or "2026-10-08" as the site writes dates."""
@@ -113,129 +190,190 @@ def shown_date(value: str, language: str) -> str:
     return f"{in_date[day.month - 1]} {day.day}, {day.year}"
 
 
+def on(way: str) -> str:
+    """The classes of a part that shows only for one way."""
+    return f"embraion-on embraion-on-{way}"
+
+
+def line(css: str, x1: int, y1: int, x2: int, y2: int) -> str:
+    return f'<line class="{css}" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}"></line>'
+
+
+def diagram(label: str) -> str:
+    """The brand mark as the protection: the sphere is the file, each way is a path to it."""
+    parts = [
+        f'<svg class="embraion-diagram" viewBox="0 0 680 340" role="img" aria-label="{label}" focusable="false">',
+        '<defs><radialGradient id="embraion-sphere" cx="0.5" cy="0.4" r="0.65">'
+        '<stop offset="0" stop-color="#ffd766"></stop><stop offset="0.55" stop-color="#ff9a16"></stop>'
+        '<stop offset="1" stop-color="#ff6a00"></stop></radialGradient></defs>',
+        '<g transform="translate(333.2 -9.8) scale(1.18)">',
+        f'<path class="embraion-shell" d="{SHELL_LEFT}"></path>',
+        f'<path class="embraion-shell" d="{SHELL_RIGHT}"></path>',
+        f'<path class="embraion-flame" d="{FLAME}"></path>',
+        '<circle class="embraion-sphere" cx="160" cy="190.5" r="51.8" fill="url(#embraion-sphere)"></circle>',
+        f'<circle class="embraion-sphere-changed {on("script")}" cx="160" cy="190.5" r="51.8"></circle>',
+        '<circle class="embraion-spark-near" cx="160" cy="36.6" r="6.1"></circle>',
+        '<circle class="embraion-spark-far" cx="160" cy="21.3" r="3"></circle>',
+        "</g>",
+    ]
+    parts += [line("embraion-gate", x, AXIS - 52, x, AXIS + 52) for x in GATE_X]
+    ends = dict(zip(WAYS, (*(x - 12 for x in GATE_X), CORE_EDGE)))
+    for way, end in ends.items():
+        parts.append(f'<g class="{on(way)}">')
+        parts.append(line("embraion-trail", 30, AXIS, end, AXIS))
+        parts.append(f'<circle class="embraion-dot embraion-dot-{way}" cx="{end}" cy="{AXIS}" r="9"></circle>')
+        if way != "script":
+            stop = end + 12
+            parts.append(line("embraion-gate-hit", stop, AXIS - 52, stop, AXIS + 52))
+        else:
+            parts.append('<ellipse class="embraion-ring" cx="522" cy="159.5" rx="132" ry="155"></ellipse>')
+        parts.append("</g>")
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def code(text: str, css: str = "") -> str:
+    classes = f"embraion-code {css}".strip()
+    return f'<code class="{classes}">{html.escape(text, quote=False)}</code>'
+
+
+def answer(way: str, text: dict) -> str:
+    e = html.escape
+    if way == "ask":
+        body = [f'<blockquote class="embraion-said">{e(text["ask_request"])}</blockquote>',
+                f'<p class="embraion-reply">{e(text["ask_reply"])}</p>']
+    elif way == "edit":
+        body = [code(PERMISSION_RULE), f'<p class="embraion-reply">{e(text["edit_text"])}</p>',
+                code(DENIAL, "embraion-code--stop")]
+    elif way == "shell":
+        body = [code(f"> {SHELL_COMMAND}"), code(GUARD_MESSAGE, "embraion-code--ask")]
+    else:
+        body = [code("> python fix.py"), code(f"> {CHECK_COMMAND}"),
+                code(f"{CHECK_OUTPUT}\nFAIL", "embraion-code--stop")]
+    inner = "\n          ".join(body)
+    return f"""      <div class="embraion-answer embraion-answer--{way}">
+          <h2 class="embraion-verdict">{e(text[f"{way}_verdict"])}</h2>
+          {inner}
+          <p class="embraion-note">{e(text[f"{way}_note"])}</p>
+      </div>"""
+
+
 def build(project: dict, language: str) -> str:
     """The whole page in one language."""
-    text = {key: html.escape(value) if isinstance(value, str) else value for key, value in COPY[language].items()}
+    text = COPY[language]
     e = html.escape
-    title = project["title"]
-    at = title.index("AI")
-    heading = f"{e(title[:at])}<span>{e(title[at:at + 2])}</span>{e(title[at + 2:])}"
     docs = e(project["links"]["external"])
     github = e(project["links"]["github"])
-    icon = project["images"]["icon"]
 
-    values = (
-        shown_date(project["released"], language),
-        shown_date(project["updated"], language),
-        text["status"][project["status"]],
-        " · ".join([*project["platforms"], text["access"][project["access"]]]),
+    anchors = "".join(f'<span class="embraion-anchor" id="embraion-try-{way}"></span>' for way in WAYS)
+    ways = "\n".join(
+        f'        <a class="embraion-way embraion-way--{way}" href="#embraion-try-{way}">{e(label)}</a>'
+        for way, label in zip(WAYS, text["ways"])
     )
-    facts = "\n".join(
-        f"        <div><dt>{e(label)}</dt><dd>{e(value)}</dd></div>" for label, value in zip(text["facts"], values)
+    gate_labels = "".join(
+        f'<span class="embraion-gate-name embraion-gate-name--{way}">{e(name)}</span>'
+        for way, name in zip(GATES, text["gates"])
     )
-    tags = "\n".join(f"        <span>{e(text['tags'].get(tag, tag))}</span>" for tag in project["tags"])
-
-    command = f'<code class="embraion-inline-code">{e(INSTALL_COMMAND)}</code>'
-    versatility = f"{e(COPY[language]['versatility_before'])}{command}{e(COPY[language]['versatility_after'])}"
-    features = [(e(name), e(body)) for name, body in text["features"]]
-    features.append((text["versatility_title"], versatility))
-    feature_list = "\n".join(
-        f"""      <article class="embraion-feature">
-        <div class="embraion-feature__marker" aria-hidden="true">🔹</div>
-        <div>
-          <h3>{name}</h3>
-          <p>{body}</p>
-        </div>
-      </article>"""
-        for name, body in features
+    answers = "\n".join(answer(way, text) for way in WAYS)
+    limits = "\n".join(
+        f"""      <li class="embraion-limit embraion-limit--{kind}">
+        <h3>{e(name)}</h3>
+        <p>{e(body)}</p>
+      </li>"""
+        for kind, (name, body) in zip(("before", "after", "never"), text["limits"])
     )
+    files = "\n".join(
+        f"""      <details class="embraion-file"{" open" if key == "policy" else ""}>
+        <summary><span class="embraion-file-name">.embraion/{name}</span><span class="embraion-file-use">{e(use)}</span></summary>
+        {code(sample)}
+      </details>"""
+        for (key, (name, sample)), use in zip(FILES.items(), text["files"])
+    )
+    steps = "\n".join(
+        f"""      <li class="embraion-step">
+        <h3>{e(name)}</h3>
+        <p>{e(body)}</p>
+      </li>"""
+        for name, body in text["steps"]
+    )
+    hosts = []
+    for key, (name, paths) in HOSTS.items():
+        listed = "".join(f"<li>{e(path)}</li>" for path in paths)
+        hosts.append(f"""      <details class="embraion-host"{" open" if key == "claude" else ""}>
+        <summary><span class="embraion-host-name">{e(name)}</span><span class="embraion-host-check">{e(text["hosts_note"][key])}</span></summary>
+        <ul>{listed}</ul>
+      </details>""")
+    hosts_list = "\n".join(hosts)
+    since = e(text["since"].format(released=shown_date(project["released"], language)))
+    updated = e(text["updated"].format(updated=shown_date(project["updated"], language)))
 
     return f"""<div class="embraion-page">
-  <section class="embraion-hero">
-    <div class="embraion-hero__glow" aria-hidden="true"></div>
-    <div class="embraion-hero__content">
-      <div class="embraion-kicker"><span class="embraion-spark" aria-hidden="true"></span>{text["kicker"]}</div>
-      <h1>{heading}</h1>
-      <p class="embraion-tagline">{text["tagline"]}</p>
-      <p class="embraion-lede">{e(project["summary"][language])}</p>
-      <dl class="embraion-facts">
-{facts}
-      </dl>
-      <div class="embraion-actions">
-        <a class="embraion-button embraion-button--primary" href="{docs}">{text["documentation_action"]} {ARROW}</a>
-        <a class="embraion-button" href="{github}">GitHub {ARROW}</a>
+  <section class="embraion-try">
+    <div class="embraion-try__ask">
+      <h1>{e(text["title"])}</h1>
+      <p class="embraion-lede">{e(text["lede"])}</p>
+      <nav class="embraion-ways" aria-label="{e(text["ways_label"])}">
+        {anchors}
+{ways}
+      </nav>
+      <p class="embraion-hint">{e(text["hint"])}</p>
+    </div>
+    <div class="embraion-try__answer">
+      <div class="embraion-stage">
+        {diagram(e(text["diagram"]))}
+        {gate_labels}
+        <span class="embraion-check-name {on("script")}">{e(text["check"])}</span>
+        <span class="embraion-target-name">{e(TARGET.split("/")[-1])}</span>
       </div>
-      <div class="embraion-meta">
-{tags}
-      </div>
-    </div>
-    <div class="embraion-mark">
-      <div class="embraion-mark__ring" aria-hidden="true"></div>
-      <img class="embraion-icon" src="{e(icon["path"])}" alt="" aria-hidden="true" width="{icon["width"]}" height="{icon["height"]}" loading="eager" decoding="async">
-    </div>
-  </section>
-
-  <section class="embraion-story">
-    <div class="embraion-story__intro">
-      <p class="embraion-story__hook">{text["story_hook"]}</p>
-      <p>{text["story_body"]}</p>
-    </div>
-  </section>
-
-  <section class="embraion-offers">
-    <div class="embraion-section__heading">
-      <p class="embraion-label">{text["offers_label"]}</p>
-      <h2>{text["offers_title"]}</h2>
-      <p>{text["offers_intro"]}</p>
-    </div>
-
-    <div class="embraion-feature-list">
-{feature_list}
-    </div>
-  </section>
-
-  <section class="embraion-status">
-    <p class="embraion-label">{text["ready_label"]}</p>
-    <p>{text["ready_body"]}</p>
-  </section>
-
-  <section class="embraion-resources">
-    <div class="embraion-resources__copy">
-      <p class="embraion-label">{text["resources_label"]}</p>
-      <h2>{text["resources_title"]}</h2>
-    </div>
-    <div class="embraion-resource-actions">
-      <a class="embraion-resource-card embraion-resource-card--primary" href="{docs}">
-        <span aria-hidden="true">🌐</span>
-        <span>
-          <strong>{text["documentation_label"]}</strong>
-          <small>{e(urlparse(project["links"]["external"]).hostname or "")} {ARROW}</small>
-        </span>
-      </a>
-      <a class="embraion-resource-card" href="{github}">
-        <span aria-hidden="true">💻</span>
-        <span>
-          <strong>{text["repository_label"]}</strong>
-          <small>{e(urlparse(project["links"]["github"]).path.lstrip("/"))} {ARROW}</small>
-        </span>
-      </a>
-    </div>
-  </section>
-
-  <section class="embraion-cta">
-    <div class="embraion-cta__copy">
-      <p class="embraion-label">{text["cta_label"]}</p>
-      <h2>{text["cta_title"]}</h2>
-    </div>
-    <div class="embraion-cta__body">
-      <p class="embraion-cta__lead">{text["cta_lead"]}</p>
-      <p class="embraion-cta__feedback">{text["cta_feedback"]}</p>
-      <div class="embraion-actions">
-        <a class="embraion-button embraion-button--primary" href="{docs}">{text["documentation_action"]} {ARROW}</a>
-        <a class="embraion-button embraion-button--dark" href="{github}/issues">{text["issue_action"]} {ARROW}</a>
-        <a class="embraion-button embraion-button--dark" href="{github}">{text["star_action"]} {ARROW}</a>
+      <div class="embraion-answers">
+{answers}
       </div>
     </div>
+  </section>
+
+  <section class="embraion-limits">
+    <h2>{e(text["limits_title"])}</h2>
+    <ul>
+{limits}
+    </ul>
+  </section>
+
+  <section class="embraion-files">
+    <div class="embraion-heading">
+      <h2>{e(text["files_title"])}</h2>
+      <p>{e(text["files_intro"])}</p>
+    </div>
+    <div>
+{files}
+    </div>
+  </section>
+
+  <section class="embraion-path">
+    <h2>{e(text["path_title"])}</h2>
+    <ol>
+{steps}
+    </ol>
+  </section>
+
+  <section class="embraion-hosts">
+    <div class="embraion-heading">
+      <h2>{e(text["hosts_title"])}</h2>
+      <p>{e(text["hosts_intro"])}</p>
+    </div>
+    <div>
+{hosts_list}
+    </div>
+  </section>
+
+  <section class="embraion-start">
+    <h2>{e(text["start_title"])}</h2>
+    <p class="embraion-sentence">{e(text["sentence"])}</p>
+    <p class="embraion-start__note">{e(text["start_note"])}</p>
+    <p class="embraion-links">
+      <a href="{docs}">{e(text["docs"])} {ARROW}</a>
+      <a href="{github}">GitHub {ARROW}</a>
+    </p>
+    <p class="embraion-facts"><span>{since}</span> <span>{updated}</span> <span>{e(text["licence"])}</span></p>
   </section>
 </div>
 """
