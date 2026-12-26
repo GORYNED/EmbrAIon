@@ -60,7 +60,7 @@ FAIL</code>
     <ul>
       <li class="embraion-limit embraion-limit--before">
         <h3>Asks before the write</h3>
-        <p>The agent&#x27;s own rule, in every supported client. Claude Code also asks for its edit tools and plain shell writes such as &gt;&gt;, rm, mv or sed -i, in a session started at the project root.</p>
+        <p>The agent&#x27;s own rule, in every supported client. In a session started at the project root, Claude Code also asks before plain shell writes such as &gt;&gt;, rm, mv or sed -i and, except in cloud threads, before its edit tools change the file.</p>
       </li>
       <li class="embraion-limit embraion-limit--after">
         <h3>Finds afterwards</h3>
@@ -68,7 +68,7 @@ FAIL</code>
       </li>
       <li class="embraion-limit embraion-limit--never">
         <h3>Does not see</h3>
-        <p>A change undone before the check, files that Git ignores or is told to skip and, without a remote, commits made straight to main.</p>
+        <p>A change undone before the check, files that Git ignores or is told to skip, and commits made straight to main once they are pushed or when there is no remote.</p>
       </li>
     </ul>
   </section>

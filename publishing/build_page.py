@@ -72,9 +72,9 @@ COPY = {
         "script_note": "What a script does cannot be seen in advance, so this is not a sandbox. The agent is told to run the check before a push and before reporting done.",
         "limits_title": "What this can and cannot do",
         "limits": (
-            ("Asks before the write", "The agent's own rule, in every supported client. Claude Code also asks for its edit tools and plain shell writes such as >>, rm, mv or sed -i, in a session started at the project root."),
+            ("Asks before the write", "The agent's own rule, in every supported client. In a session started at the project root, Claude Code also asks before plain shell writes such as >>, rm, mv or sed -i and, except in cloud threads, before its edit tools change the file."),
             ("Finds afterwards", "Scripts, formatters and builds, paths hidden in a variable, commands the shell guard does not know, and anything changed outside Claude Code. When it is run, the local check lists the protected files that changed."),
-            ("Does not see", "A change undone before the check, files that Git ignores or is told to skip and, without a remote, commits made straight to main."),
+            ("Does not see", "A change undone before the check, files that Git ignores or is told to skip, and commits made straight to main once they are pushed or when there is no remote."),
         ),
         "files_title": "The rules are files in your repository",
         "files_intro": "Start with three. Open one to see what it can look like.",
@@ -124,9 +124,9 @@ COPY = {
         "script_note": "Что сделает скрипт, заранее не видно, так что это не песочница. Агенту велено запускать проверку перед push и перед отчётом о готовности.",
         "limits_title": "Что это может и чего не может",
         "limits": (
-            ("Спросит до записи", "Правило самого агента в любом поддерживаемом клиенте. Claude Code ещё спрашивает перед правкой своими инструментами и перед прямой записью из shell (>>, rm, mv, sed -i), если сеанс открыт в корне проекта."),
+            ("Спросит до записи", "Правило самого агента в любом поддерживаемом клиенте. В сеансе из корня проекта Claude Code ещё спрашивает перед прямой записью из shell (>>, rm, mv, sed -i) и, кроме облачных тредов, перед правкой своими инструментами."),
             ("Найдёт после", "Скрипты, форматтеры и сборки, путь, спрятанный в переменной, команды, которых shell guard не знает, и всё, что изменено вне Claude Code. Локальная проверка при запуске перечислит изменённые защищённые файлы."),
-            ("Не увидит", "Изменение, отменённое до проверки, файлы, которые Git игнорирует или пропускает по настройке, а без remote и коммиты прямо в main."),
+            ("Не увидит", "Изменение, отменённое до проверки, файлы, которые Git игнорирует или пропускает по настройке, и коммиты прямо в main после push или когда remote нет."),
         ),
         "files_title": "Правила это файлы в вашем репозитории",
         "files_intro": "Для начала хватит трёх. Откройте любой, чтобы увидеть, как он может выглядеть.",
