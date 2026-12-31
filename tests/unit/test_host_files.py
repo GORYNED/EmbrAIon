@@ -373,7 +373,7 @@ class SettingsAndCopyTests(_Project):
             code, output = self.run_cli("check")
             self.assertEqual(1, code, text)
             for command_output in (output, self.run_cli("status")[1], self.run_cli("doctor")[1]):
-                self.assertIn(".claude/settings.json is not valid JSON", command_output)
+                self.assertIn(".claude/settings.json does not hold one JSON object", command_output)
         settings.write_bytes(original)
         self.assertEqual([], outdated_host_files(self.project))
 
@@ -386,6 +386,8 @@ class SettingsAndCopyTests(_Project):
         path.write_text(json.dumps(record), encoding="utf-8")
         for command in ("status", "doctor", "check"):
             self.assertIn("belongs to another folder", self.run_cli(command)[1], command)
+        self.assertIsNone(json.loads(self.run_cli("status", "--json")[1])["outdated-host-files"])
+        self.assertNotIn("not compared with the pinned version", self.run_cli("status")[1])
         install("copilot", self.project)
         self.assertIsNone(relocated_records_message(self.project))
 

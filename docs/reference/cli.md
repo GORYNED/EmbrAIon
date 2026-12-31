@@ -284,7 +284,7 @@ embraion doctor --json
 
 ### `embraion status`
 
-Show launcher version, project pin, resolved runtime, cache, host projections, and host files that are out of date. The files are compared only when the launcher has the pinned version; otherwise `outdated-host-files` is `null`, and `embraion doctor` compares them.
+Show launcher version, project pin, resolved runtime, cache, host projections, and host files that are out of date. The files are compared only when the launcher has the pinned version; otherwise `outdated-host-files` is `null`, and `embraion doctor` compares them. It is also `null` when the installation record points to another folder, so the files were not compared.
 
 ```bash
 embraion status

@@ -192,6 +192,7 @@ class ShellGuardTests(unittest.TestCase):
         for command in ("Get-ChildItem migrations | Remove-Item", "gci -Path migrations -Recurse | Remove-Item -Force",
                         "ls migrations | Sort-Object Name | rm", "Get-Item migrations/001.sql |\nRemove-Item",
                         "Get-ChildItem migrations | Move-Item -Destination old",
+                        "'migrations/001.sql' | Remove-Item",
                         "cmd /c del migrations\\001.sql", "pwsh -Command 'Remove-Item migrations/001.sql'"):
             with self.subTest(command=command):
                 self.assertTrue(self.decide(command, tool="PowerShell"))

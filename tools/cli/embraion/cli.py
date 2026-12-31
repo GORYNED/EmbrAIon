@@ -1966,7 +1966,12 @@ def _cmd_status(args: argparse.Namespace) -> int:
         # Status also has to work while a project file is broken; doctor names that file.
         with contextlib.suppress(OSError, RuntimeError, ValueError, yaml.YAMLError):
             outdated = outdated_host_files(project)
-    status["outdated-host-files"] = outdated
+    # A record of another folder means these hosts were not compared, so the list must not read as empty.
+    moved = False
+    if project is not None:
+        with contextlib.suppress(OSError, RuntimeError, ValueError):
+            moved = relocated_records_message(project) is not None
+    status["outdated-host-files"] = None if moved and not outdated else outdated
 
     if args.json:
         _print_json(status)

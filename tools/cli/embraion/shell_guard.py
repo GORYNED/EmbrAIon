@@ -189,6 +189,8 @@ def protected_writes(command: str, root: Path, cwd: Path, patterns: list[str], *
                 _unix_writes(name, arguments, root, base, check, put)
             if source and boundary == "|":
                 piped = [(item, base) for item in _powershell_parameters(arguments)[1] or ["."]]
+            elif powershell and boundary == "|" and not arguments and not piped:
+                piped = [(words[0], base)]  # A path written as the first stage: `'a/b' | Remove-Item`.
             elif boundary != "|" or name not in _PIPE_FILTERS:
                 piped = []
         if boundary == "(":

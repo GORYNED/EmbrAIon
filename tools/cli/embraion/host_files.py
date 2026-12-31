@@ -110,7 +110,7 @@ def outdated_host_files(project: Path | None = None) -> list[dict[str, Any]]:
         changed = plan["create"] + plan["update"] + plan["obsolete-owned"]
         if CLAUDE_SETTINGS in plan["conflict"] and not _is_settings_object(root / row["destination"] / CLAUDE_SETTINGS):
             rows.append({**row, "files": 0, "edited-files": 0, "error": (
-                f"{CLAUDE_SETTINGS} is not valid JSON, so Claude Code does not apply the rules and hooks "
+                f"{CLAUDE_SETTINGS} does not hold one JSON object, so Claude Code does not apply the rules and hooks "
                 "in it and protected paths are not guarded. Fix the file")})
         elif changed:
             command = row["command"] + (" --prune" if plan["obsolete-owned"] else "")
