@@ -159,6 +159,24 @@ class HostFilesTests(_Project):
         self.assertEqual(1, code)
         self.assertNotIn("config-mode to merge", output)
 
+    def test_a_broken_agents_file_fails_only_its_check(self) -> None:
+        install("codex", self.project)
+        self.declare("codex", components=["config", "agents"])
+        (self.project / ".embraion/state/projections/codex/root.json").unlink()
+        (self.project / ".embraion/agents.yaml").write_text("a: [unclosed\n", encoding="utf-8")
+        code, output = self.run_cli("check")
+        self.assertEqual(1, code)
+        self.assertIn("FAIL  projection-codex", output)
+        self.assertIn("security", output)
+
+    def test_check_does_not_suggest_merge_when_merge_would_conflict(self) -> None:
+        install("codex", self.project, config_mode="merge")
+        self.declare("codex", components=["config"])
+        (self.project / ".codex/config.toml").write_text("not toml [\n", encoding="utf-8")
+        code, output = self.run_cli("check")
+        self.assertEqual(1, code)
+        self.assertNotIn("config-mode to merge", output)
+
     def test_check_names_a_host_that_cannot_be_compared_through_an_undeclared_component(self) -> None:
         from embraion.project import projection_plan
 
@@ -182,7 +200,10 @@ class HostFilesTests(_Project):
         settings = self.project / ".claude/settings.json"
         agent.write_text("scoped\n", encoding="utf-8")
         metadata.write_text("{}\n", encoding="utf-8")
-        settings.write_text(json.dumps({"hooks": managed_hooks()}), encoding="utf-8")
+        # An entry of the project's own without "hooks" does not hide EmbrAIon's.
+        hooks = managed_hooks()
+        hooks["PreToolUse"].insert(0, {"matcher": "Bash"})
+        settings.write_text(json.dumps({"hooks": hooks}), encoding="utf-8")
         for command in ("status", "doctor", "check"):
             with self.subTest(command=command):
                 output = self.run_cli(command)[1]
@@ -193,7 +214,7 @@ class HostFilesTests(_Project):
         settings.write_text("{}\n", encoding="utf-8")
         for command in ("status", "doctor", "check"):
             with self.subTest(command=command):
-                self.assertNotIn("scoped agents are still installed", self.run_cli(command)[1])
+                self.assertNotIn("are still installed", self.run_cli(command)[1])
 
     def test_scoped_files_with_their_assignments_are_not_left_over(self) -> None:
         (self.project / ".claude/agents").mkdir(parents=True)

@@ -212,7 +212,7 @@ projection:
 
 Claude Code also supports the `permissions` component; with protected paths, declare it here to have `embraion check` verify the generated rules. Declared Claude Code `scoped-agents` and `hooks` also make `embraion check` require them through `claude-native status --require`.
 
-A Codex config that holds your own settings next to the EmbrAIon block needs `config-mode: merge`; otherwise `check` fails and names this setting.
+A Codex config that holds your own settings next to the EmbrAIon block needs `config-mode: merge`; otherwise `check` fails, and when it can tell that the file was merged it names this setting.
 
 ## Check options
 

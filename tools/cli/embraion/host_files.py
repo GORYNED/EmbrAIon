@@ -8,6 +8,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 from .common import project_root, read_json
 from .claude_hooks import COMMAND, GUARD_COMMAND
 from .claude_native import METADATA_PATH
@@ -121,12 +123,13 @@ def merge_mode_hint(root: Path, components: list[str]) -> str | None:
         differing = plan["create"] + plan["update"] + plan["conflict"] + plan["obsolete-modified"]
         if CODEX_CONFIG not in plan["update"] + plan["conflict"]:
             return None
-        # Without the local record, as in CI, a file that merge mode leaves unchanged proves the same.
-        merged = any(row["config-mode"] == "merge" for row in rows) or CODEX_CONFIG in projection_plan(
-            "codex", root, components=components, config_mode="merge")["unchanged"]
-    except (OSError, RuntimeError, ValueError, AttributeError, TypeError):
+        merge = projection_plan("codex", root, components=components, config_mode="merge")
+    except (OSError, RuntimeError, ValueError, AttributeError, TypeError, yaml.YAMLError):
+        # The check itself reports what cannot be read.
         return None
-    if not merged:
+    # Without the local record, as in CI, a file that merge mode leaves unchanged proves the same.
+    merged = any(row["config-mode"] == "merge" for row in rows) or CODEX_CONFIG in merge["unchanged"]
+    if not merged or CODEX_CONFIG in merge["conflict"]:
         return None
     text = (f"{CODEX_CONFIG} holds the project's own settings, but the check compares the whole file. "
             "Set projection.codex.config-mode to merge in .embraion/policy.yaml.")
@@ -164,15 +167,17 @@ def leftover_scoped_message(project: Path | None = None) -> str | None:
         steps.append(f"delete {names}")
     if settings:
         steps.append(f"remove the 'embraion claude-native' hooks from {', '.join(settings)}")
-    return (".embraion/claude-native.yaml was removed, but Claude Code scoped agents are still installed. "
+    return (".embraion/claude-native.yaml was removed, but Claude Code scoped agents or their hooks are still installed. "
             f"No command removes them: {' and '.join(steps)}, or restore that file.")
 
 
 def _has_scoped_hooks(path: Path) -> bool:
     try:
         hooks = read_json(path)["hooks"]
-        return any(item.get("command") in (GUARD_COMMAND, COMMAND)
-                   for entries in hooks.values() for entry in entries for item in entry["hooks"])
+        # The project's own entries may have any shape; one of them must not hide EmbrAIon's.
+        return any(isinstance(item, dict) and item.get("command") in (GUARD_COMMAND, COMMAND)
+                   for entries in hooks.values() for entry in entries if isinstance(entry, dict)
+                   for item in entry.get("hooks") or [])
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return False
 
