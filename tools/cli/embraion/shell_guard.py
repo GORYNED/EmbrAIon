@@ -186,7 +186,7 @@ def protected_writes(command: str, root: Path, cwd: Path, patterns: list[str], *
                     for item, folder in piped:
                         check(item, folder, removes=True)
             else:
-                _unix_writes(name, arguments, base, check, put)
+                _unix_writes(name, arguments, root, base, check, put)
             if source and boundary == "|":
                 piped = [(item, base) for item in _powershell_parameters(arguments)[1] or ["."]]
             elif boundary != "|" or name not in _PIPE_FILTERS:
@@ -214,7 +214,7 @@ def _operands(arguments: list[str], valued: tuple[str, ...] = ()) -> list[str]:
     return found
 
 
-def _unix_writes(name: str, arguments: list[str], base: Path, check, put) -> None:
+def _unix_writes(name: str, arguments: list[str], root: Path, base: Path, check, put) -> None:
     if name in _ALL_OPERANDS:
         for word in _operands(arguments):
             check(word, base, removes=name in ("rm", "rmdir", "unlink"))
@@ -275,6 +275,16 @@ def _unix_writes(name: str, arguments: list[str], base: Path, check, put) -> Non
         if not rest:
             return
         action, arguments = rest[0], rest[1:]
+
+        def restore(word: str) -> None:
+            top = re.match(r":(?:/|\(top\))(.*)", word)  # Counted from the project root.
+            check(top[1] or ".", root, removes=True) if top else check(word, base, removes=True)
+
+        forced = any(word in ("--force", "--discard-changes") or re.fullmatch(r"-[a-zA-Z]*f[a-zA-Z]*", word)
+                     for word in arguments)
+        # A forced switch of branches throws away every uncommitted change.
+        if forced and (action == "switch" or action == "checkout" and "--" not in arguments):
+            check(".", root, removes=True)
         if action == "rm":
             for word in _operands(arguments):
                 check(word, base, removes=True)
@@ -290,16 +300,16 @@ def _unix_writes(name: str, arguments: list[str], base: Path, check, put) -> Non
             if staged and not ("--worktree" in arguments or "W" in flags):
                 return  # Only the index changes.
             for word in _operands(arguments, ("-s", "--source")):
-                check(word, base, removes=True)
+                restore(word)
         elif action == "checkout":
             if "--" in arguments:
                 for word in arguments[arguments.index("--") + 1:]:
-                    check(word, base, removes=True)
+                    restore(word)
             # With these options the operands are branches and commits, not paths.
             elif not {"-b", "-B", "--orphan", "-t", "--track", "--detach"} & set(arguments):
                 # Without `--` git takes a word that is no branch as a path.
                 for word in _operands(arguments):
-                    check(word, base, removes=True)
+                    restore(word)
 
 
 def _download_writes(name: str, arguments: list[str], base: Path, check) -> None:

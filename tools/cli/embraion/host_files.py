@@ -128,6 +128,28 @@ def _is_settings_object(path: Path) -> bool:
         return False
 
 
+def edited_declared_messages(project: Path | None = None) -> list[str]:
+    """Name edited files of the components the policy declares, which fail `embraion check`."""
+    root = _canonical_projection_destination(project_root(project))
+    policy = read_policy_config(root) if (root / ".embraion/policy.yaml").is_file() else {}
+    messages = []
+    for host, declared in (policy.get("projection") or {}).items():
+        components = list((declared or {}).get("components") or [])
+        if not components:
+            continue
+        mode = declared.get("config-mode", "replace") if host == "codex" and "config" in components else "replace"
+        try:
+            plan = projection_plan(host, root, components=components, config_mode=mode)
+        except (OSError, RuntimeError, ValueError, AttributeError, TypeError, yaml.YAMLError):
+            continue
+        edited = [name for name in plan["conflict"] + plan["obsolete-modified"] if name != CLAUDE_SETTINGS]
+        if edited:
+            names = ", ".join(edited[:5]) + (f" (+{len(edited) - 5} more)" if len(edited) > 5 else "")
+            messages.append(f"{HOST_TITLES[host]} files differ from what EmbrAIon generates: {names}. "
+                            "`embraion check` fails on them and says what to run.")
+    return messages
+
+
 def relocated_records_message(project: Path | None = None) -> str | None:
     """Name hosts whose root installation record still points to the folder the project came from.
 

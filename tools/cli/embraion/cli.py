@@ -37,6 +37,7 @@ from .enforcement import (
 from .harness import audit_harness
 from .host_files import (
     HOST_TITLES,
+    edited_declared_messages,
     installed_host_files,
     leftover_scoped_message,
     relocated_records_message,
@@ -2129,6 +2130,9 @@ def _print_doctor_report(
     project = report.get("project")
     warnings = _host_state_warnings(Path(str(project))) if project else []
     warnings += _routing_warnings(Path(str(project))) if project else []
+    if project:
+        with contextlib.suppress(OSError, RuntimeError, ValueError, AttributeError, yaml.YAMLError):
+            warnings += edited_declared_messages(Path(str(project)))
     for warning in warnings:
         print(f"[WARN] {warning}")
     slots = report.get("knowledge-slots")

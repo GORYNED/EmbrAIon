@@ -16,6 +16,8 @@
 - `embraion check` and `route --audit-authority` say what to do when the shared `.claude/settings.json` sets a model or effort, and `doctor` warns about it and other routing-authority findings.
 - A failed `projection-<host>` step of `embraion check` for edited files says which files differ and which commands to run, instead of printing its whole report.
 - `embraion install --force` also counts the files it replaced.
+- `embraion doctor` warns about edited files of components the policy declares, on which `check` fails.
+- The shell guard asks about `git restore :/`, `git checkout -f` and `git switch --discard-changes`.
 - A broken `.embraion/agents.yaml` no longer stops `embraion check` without a report when the host files were installed on this machine.
 
 ## 1.1.0 - 2026-12-25

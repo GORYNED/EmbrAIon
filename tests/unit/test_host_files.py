@@ -406,6 +406,9 @@ class SettingsAndCopyTests(_Project):
         code, output = self.run_cli("check")
         self.assertEqual(1, code)
         self.assertIn("differ from what EmbrAIon generates: .github/skills/review/SKILL.md", output)
+        doctor = self.run_cli("doctor")[1]
+        self.assertIn("GitHub Copilot files differ from what EmbrAIon generates", doctor)
+        self.assertIn("Doctor completed with warnings.", doctor)
         self.assertNotIn('"obsolete-owned"', output)
         command = output.split("To drop the edits, run: ")[1].splitlines()[0]
         self.assertIn("replaced 1.", self.run_cli(*command.split()[1:])[1])
