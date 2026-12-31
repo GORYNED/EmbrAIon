@@ -377,6 +377,38 @@ class SettingsAndCopyTests(_Project):
         settings.write_bytes(original)
         self.assertEqual([], outdated_host_files(self.project))
 
+    def test_broken_settings_fail_check_whatever_is_declared_or_recorded(self) -> None:
+        self.protect()
+        (self.project / ".claude/settings.json").write_text("{ not json", encoding="utf-8")
+        policy_path = self.project / ".embraion/policy.yaml"
+        policy = read_yaml(policy_path)
+        policy["projection"] = {"claude-code": {"components": ["agents", "skills"]}}
+        write_yaml(policy_path, policy)
+        for recorded in (True, False):
+            with self.subTest(recorded=recorded):
+                if not recorded:
+                    (self.project / ".embraion/state/projections/claude-code/root.json").unlink()
+                code, output = self.run_cli("check")
+                self.assertEqual(1, code)
+                self.assertIn("FAIL  projection-claude-code", output)
+                self.assertIn("does not hold one JSON object", output)
+                self.assertIn("does not hold one JSON object", self.run_cli("doctor")[1])
+        del policy["projection"]
+        write_yaml(policy_path, policy)
+        self.assertEqual(1, self.run_cli("check")[0])
+
+    def test_a_conflicting_codex_config_is_never_offered_a_forced_install(self) -> None:
+        install("codex", self.project, config_mode="merge")
+        policy_path = self.project / ".embraion/policy.yaml"
+        policy = read_yaml(policy_path)
+        policy["projection"] = {"codex": {"components": ["config"]}}
+        write_yaml(policy_path, policy)
+        (self.project / ".codex/config.toml").write_text("not toml [\n", encoding="utf-8")
+        code, output = self.run_cli("check")
+        self.assertEqual(1, code)
+        self.assertIn("may hold the project's own settings", output)
+        self.assertNotIn("--force", output)
+
     def test_a_copied_project_is_told_that_its_record_is_for_another_folder(self) -> None:
         install("copilot", self.project)
         self.assertIsNone(relocated_records_message(self.project))

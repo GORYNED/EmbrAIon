@@ -54,7 +54,11 @@ def planned_checks(
             continue
         row = rows.pop((host, "."), None)
         config_mode = (projection.get(host) or {}).get("config-mode", "replace") if "config" in components else None
-        if row is not None and "error" not in row:
+        unguarded = row is not None and row.get("error", "").startswith(CLAUDE_SETTINGS)
+        if unguarded:
+            # The file must be verified although the policy does not declare its component.
+            components = list(dict.fromkeys(components + row["components"]))
+        elif row is not None and "error" not in row:
             # Installed components that the policy does not declare are out of date too.
             config_mode = config_mode or row["config-mode"]
             components = row["components"]
@@ -191,7 +195,9 @@ def conflict_hint(argv: list[str], output: str) -> str | None:
         names += f" (+{len(edited + retired) - 5} more)"
     text = (f"Edited or unowned files differ from what EmbrAIon generates: {names}. "
             f"Review them: {command_line(['embraion', 'projection', 'diff', *options])}.")
-    if edited:
+    if ".codex/config.toml" in edited:
+        text += " .codex/config.toml may hold the project's own settings, so keep them."
+    elif edited:
         text += (f" To drop the edits, run: {command_line(['embraion', 'install', *options, '--force'])}")
     if retired:
         text += " Delete the files that are no longer generated after the review."

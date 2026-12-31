@@ -193,6 +193,9 @@ class ShellGuardTests(unittest.TestCase):
                         "ls migrations | Sort-Object Name | rm", "Get-Item migrations/001.sql |\nRemove-Item",
                         "Get-ChildItem migrations | Move-Item -Destination old",
                         "'migrations/001.sql' | Remove-Item",
+                        "Get-ChildItem migrations | Where-Object { $_.Length -gt 0 } | Remove-Item",
+                        "gci migrations | ? { $_.Name } | Remove-Item",
+                        "powershell -Exec Bypass -Command 'Remove-Item migrations/001.sql'",
                         "cmd /c del migrations\\001.sql", "pwsh -Command 'Remove-Item migrations/001.sql'"):
             with self.subTest(command=command):
                 self.assertTrue(self.decide(command, tool="PowerShell"))

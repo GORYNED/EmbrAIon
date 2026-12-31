@@ -15,7 +15,9 @@ from .common import project_root, read_json, yaml_error_text
 from .claude_hooks import COMMAND, GUARD_COMMAND
 from .claude_native import METADATA_PATH
 from .policy import read_policy_config
+from .protected_paths import protected_patterns
 from .project import (
+    CLAUDE_CORE_RULES,
     CLAUDE_SETTINGS,
     HOST_COMPONENTS,
     _canonical_projection_destination,
@@ -91,6 +93,11 @@ def installed_host_files(project: Path | None = None) -> list[dict[str, Any]]:
     return rows
 
 
+def _unguarded_error() -> str:
+    return (f"{CLAUDE_SETTINGS} does not hold one JSON object, so Claude Code does not apply the rules and "
+            "hooks in it and protected paths are not guarded. Fix the file")
+
+
 def outdated_host_files(project: Path | None = None) -> list[dict[str, Any]]:
     """Return the recorded projections that `embraion install` would change or that cannot be compared.
 
@@ -109,15 +116,31 @@ def outdated_host_files(project: Path | None = None) -> list[dict[str, Any]]:
             continue
         changed = plan["create"] + plan["update"] + plan["obsolete-owned"]
         if CLAUDE_SETTINGS in plan["conflict"] and not _is_settings_object(root / row["destination"] / CLAUDE_SETTINGS):
-            rows.append({**row, "files": 0, "edited-files": 0, "error": (
-                f"{CLAUDE_SETTINGS} does not hold one JSON object, so Claude Code does not apply the rules and hooks "
-                "in it and protected paths are not guarded. Fix the file")})
+            rows.append({**row, "files": 0, "edited-files": 0, "error": _unguarded_error()})
         elif changed:
             command = row["command"] + (" --prune" if plan["obsolete-owned"] else "")
             edited = len(plan["conflict"] + plan["obsolete-modified"])
             paths = [item if row["destination"] == "." else f"{row['destination']}/{item}" for item in changed]
             rows.append({**row, "files": len(changed), "paths": paths, "edited-files": edited, "command": command})
-    return rows
+    return rows + _unrecorded_unguarded_row(root, rows)
+
+
+def _unrecorded_unguarded_row(root: Path, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Report unreadable Claude settings also without a record, as in a fresh clone or a copy."""
+    settings = root / CLAUDE_SETTINGS
+    try:
+        if (any(row["host"] == "claude-code" and row["destination"] == "." and "error" in row for row in rows)
+                or not (root / CLAUDE_CORE_RULES).is_file() or not protected_patterns(root)
+                or not settings.is_file() or _is_settings_object(settings)):
+            return []
+    except (OSError, RuntimeError, ValueError, AttributeError, TypeError, yaml.YAMLError):
+        return []
+    place = "." if Path.cwd().resolve() == root.resolve() else root.as_posix()
+    options = ["--host", "claude-code", "--destination", place, "--component", "permissions"]
+    return [{"host": "claude-code", "destination": ".", "components": ["permissions"], "config-mode": "replace",
+             "command": command_line(["embraion", "install", *options]),
+             "diff-command": command_line(["embraion", "projection", "diff", *options]),
+             "files": 0, "edited-files": 0, "error": _unguarded_error()}]
 
 
 def _is_settings_object(path: Path) -> bool:
@@ -157,21 +180,25 @@ def relocated_records_message(project: Path | None = None) -> str | None:
     """
     root = _canonical_projection_destination(project_root(project))
     recorded = {host for host, destination, _ in recorded_projections(root, recovery=True) if destination == root}
-    stale: list[str] = []
+    stale: dict[str, list[str]] = {}
     for host in HOST_COMPONENTS:
         try:
-            destination = Path(read_json(root / ".embraion/state/projections" / host / "root.json")["destination"])
+            record = read_json(root / ".embraion/state/projections" / host / "root.json")
+            destination = Path(record["destination"])
             moved = _canonical_projection_destination(destination) != root
         except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
             continue
         if moved and host not in recorded:
-            stale.append(host)
+            # The recorded Codex mode, so that following the advice does not replace a merged file.
+            stale[host] = ["--host", host, "--destination", "."]
+            if record.get("config-mode") == "merge":
+                stale[host] += ["--config-mode", "merge"]
     if not stale:
         return None
-    commands = "; ".join(command_line(["embraion", "projection", "diff", "--host", host]) for host in stale)
+    commands = "; ".join(command_line(["embraion", "projection", "diff", *options]) for options in stale.values())
     return (f"The installation record of {', '.join(HOST_TITLES[host] for host in stale)} belongs to another "
             "folder, as after a project is copied or moved, so outdated host files are not noticed here. "
-            f"Compare and reinstall them: {commands}; then embraion install for the same hosts.")
+            f"Compare them with: {commands}; then run embraion install with the same options.")
 
 
 def merge_mode_hint(root: Path, components: list[str]) -> str | None:

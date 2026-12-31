@@ -38,6 +38,7 @@ _POWERSHELL_HOST_VALUES = frozenset({
 _ITEM_SOURCES = {"get-childitem": "get-childitem", "gci": "get-childitem", "ls": "get-childitem",
                  "dir": "get-childitem", "get-item": "get-item", "gi": "get-item"}
 _PIPE_FILTERS = frozenset({"where-object", "where", "?", "sort-object", "sort", "select-object", "select"})
+_FILTER_BLOCK = re.compile(r"(?i)(\|\s*(?:where-object|where|\?)\s*)\{[^{}]*\}")
 _CHANGE_DIRECTORY = frozenset({"cd", "pushd", "set-location", "push-location", "chdir", "sl"})
 # Every operand is written, created or removed.
 _ALL_OPERANDS = frozenset({"tee", "rm", "rmdir", "unlink", "shred", "truncate", "touch"})
@@ -109,10 +110,13 @@ def protected_writes(command: str, root: Path, cwd: Path, patterns: list[str], *
         if full is None:
             return
         # A write goes through links. Removing or replacing a link leaves what it points to.
-        if removes and not raw.endswith(("/", "\\")):
-            real = os.path.join(os.path.realpath(os.path.dirname(full)), os.path.basename(full))
-        else:
-            real = os.path.realpath(full)
+        try:
+            if removes and not raw.endswith(("/", "\\")):
+                real = os.path.join(os.path.realpath(os.path.dirname(full)), os.path.basename(full))
+            else:
+                real = os.path.realpath(full)
+        except (OSError, ValueError):  # A path the system cannot resolve is still checked as written.
+            real = full
         for path in (full, real):
             relative = _relative(path, root)
             if relative is None:
@@ -142,6 +146,8 @@ def protected_writes(command: str, root: Path, cwd: Path, patterns: list[str], *
     outer: list[Path] = []
     pushed: list[Path] = []
     piped: list[tuple[str, Path]] = []  # Items a PowerShell pipeline carries to the next command.
+    if powershell:  # A filter's script block only chooses items; its braces must not end the pipeline.
+        command = _FILTER_BLOCK.sub(r"\1 _", command)
     for words, redirects, boundary in _commands(command, powershell=powershell):
         for target in redirects:
             check(target, base)
@@ -189,6 +195,8 @@ def protected_writes(command: str, root: Path, cwd: Path, patterns: list[str], *
                 _unix_writes(name, arguments, root, base, check, put)
             if source and boundary == "|":
                 piped = [(item, base) for item in _powershell_parameters(arguments)[1] or ["."]]
+                if source == "get-childitem":  # What a linked folder holds is removed, not the link.
+                    piped = [(_link_target(item, base), folder) for item, folder in piped]
             elif powershell and boundary == "|" and not arguments and not piped:
                 piped = [(words[0], base)]  # A path written as the first stage: `'a/b' | Remove-Item`.
             elif boundary != "|" or name not in _PIPE_FILTERS:
@@ -198,6 +206,15 @@ def protected_writes(command: str, root: Path, cwd: Path, patterns: list[str], *
         elif boundary == ")" and outer:
             base = outer.pop()
     return list(dict.fromkeys(hits))
+
+
+def _link_target(item: str, base: Path) -> str:
+    """Return where a link leads, or the word itself when it is no link."""
+    full = _resolve(item, base)
+    try:
+        return os.path.realpath(full) if full is not None and os.path.islink(full) else item
+    except (OSError, ValueError):
+        return item
 
 
 def _operands(arguments: list[str], valued: tuple[str, ...] = ()) -> list[str]:
@@ -360,7 +377,8 @@ def _powershell_script(name: str, arguments: list[str]) -> str:
         elif len(option) > 1 and "-file".startswith(option):
             return ""
         elif option.startswith("-"):
-            skip = option in _POWERSHELL_HOST_VALUES
+            # PowerShell takes any beginning of -ExecutionPolicy.
+            skip = option in _POWERSHELL_HOST_VALUES or (len(option) > 2 and "-executionpolicy".startswith(option))
         else:  # Windows PowerShell reads a bare word as a command, pwsh as a script file.
             return " ".join(arguments[index:]) if name == "powershell" else ""
     return ""
