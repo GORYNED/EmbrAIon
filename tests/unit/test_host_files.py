@@ -17,7 +17,7 @@ from embraion.claude_guard import guard
 from embraion.claude_hooks import managed_hooks
 from embraion.cli import main
 from embraion.common import read_json, read_yaml, write_yaml, yaml_error_text
-from embraion.host_files import installed_host_files, leftover_scoped_message, outdated_host_files
+from embraion.host_files import installed_host_files, leftover_scoped_message, outdated_host_files, relocated_records_message
 from embraion.project import init_project, install, update_project
 from embraion.routing_authority import audit_routing_authority
 
@@ -351,6 +351,40 @@ class HostFilesTests(_Project):
             self.assertEqual(0, code)
             self.assertIn(expected, output)
             self.assertIn("- embraion install --host copilot --destination .", output)
+
+
+class SettingsAndCopyTests(_Project):
+    def protect(self) -> None:
+        path = self.project / ".embraion/policy.yaml"
+        policy = read_yaml(path)
+        policy["sources"]["protected"] = ["billing/**"]
+        write_yaml(path, policy)
+        install("claude-code", self.project)
+
+    def test_unreadable_claude_settings_are_named_and_fail_check(self) -> None:
+        self.protect()
+        settings = self.project / ".claude/settings.json"
+        original = settings.read_bytes()
+        for text in ("{ not json", "<<<<<<< ours\n{}\n=======\n{}\n>>>>>>> theirs\n", "[]"):
+            settings.write_text(text, encoding="utf-8")
+            code, output = self.run_cli("check")
+            self.assertEqual(1, code, text)
+            for command_output in (output, self.run_cli("status")[1], self.run_cli("doctor")[1]):
+                self.assertIn(".claude/settings.json is not valid JSON", command_output)
+        settings.write_bytes(original)
+        self.assertEqual([], outdated_host_files(self.project))
+
+    def test_a_copied_project_is_told_that_its_record_is_for_another_folder(self) -> None:
+        install("copilot", self.project)
+        self.assertIsNone(relocated_records_message(self.project))
+        path = self.project / ".embraion/state/projections/copilot/root.json"
+        record = read_json(path)
+        record["destination"] = str(self.project.parent / "original-folder")
+        path.write_text(json.dumps(record), encoding="utf-8")
+        for command in ("status", "doctor", "check"):
+            self.assertIn("belongs to another folder", self.run_cli(command)[1], command)
+        install("copilot", self.project)
+        self.assertIsNone(relocated_records_message(self.project))
 
 
 class BrokenYamlTests(_Project):

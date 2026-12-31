@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shlex
 import subprocess
@@ -104,12 +105,48 @@ def outdated_host_files(project: Path | None = None) -> list[dict[str, Any]]:
             rows.append({**row, "files": 0, "edited-files": 0, "error": str(error) or type(error).__name__})
             continue
         changed = plan["create"] + plan["update"] + plan["obsolete-owned"]
-        if changed:
+        if CLAUDE_SETTINGS in plan["conflict"] and not _is_settings_object(root / row["destination"] / CLAUDE_SETTINGS):
+            rows.append({**row, "files": 0, "edited-files": 0, "error": (
+                f"{CLAUDE_SETTINGS} is not valid JSON, so Claude Code does not apply the rules and hooks "
+                "in it and protected paths are not guarded. Fix the file")})
+        elif changed:
             command = row["command"] + (" --prune" if plan["obsolete-owned"] else "")
             edited = len(plan["conflict"] + plan["obsolete-modified"])
             paths = [item if row["destination"] == "." else f"{row['destination']}/{item}" for item in changed]
             rows.append({**row, "files": len(changed), "paths": paths, "edited-files": edited, "command": command})
     return rows
+
+
+def _is_settings_object(path: Path) -> bool:
+    """Claude Code reads the file only when it holds one JSON object."""
+    try:
+        return isinstance(json.loads(path.read_text(encoding="utf-8-sig")), dict)
+    except (OSError, ValueError):
+        return False
+
+
+def relocated_records_message(project: Path | None = None) -> str | None:
+    """Name hosts whose root installation record still points to the folder the project came from.
+
+    Such a record is not used, so outdated files of that host go unnoticed until the next installation.
+    """
+    root = _canonical_projection_destination(project_root(project))
+    recorded = {host for host, destination, _ in recorded_projections(root, recovery=True) if destination == root}
+    stale: list[str] = []
+    for host in HOST_COMPONENTS:
+        try:
+            destination = Path(read_json(root / ".embraion/state/projections" / host / "root.json")["destination"])
+            moved = _canonical_projection_destination(destination) != root
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
+            continue
+        if moved and host not in recorded:
+            stale.append(host)
+    if not stale:
+        return None
+    commands = "; ".join(_command_line(["embraion", "projection", "diff", "--host", host]) for host in stale)
+    return (f"The installation record of {', '.join(HOST_TITLES[host] for host in stale)} belongs to another "
+            "folder, as after a project is copied or moved, so outdated host files are not noticed here. "
+            f"Compare and reinstall them: {commands}; then embraion install for the same hosts.")
 
 
 def merge_mode_hint(root: Path, components: list[str]) -> str | None:

@@ -8,6 +8,9 @@
 - `embraion check` names the setting to change when it fails on a Codex config that it can tell was merged with the project's own settings while `.embraion/policy.yaml` does not set `projection.codex.config-mode: merge`.
 - `embraion check` warns about a host whose files could not be compared because of a component the policy does not declare, as `status` and `doctor` already did.
 - `embraion status`, `doctor` and `check` warn about Claude Code scoped agents and hooks that stay installed after `.embraion/claude-native.yaml` is removed, and name what to delete. The warning is in the text output only. Exit codes do not change.
+- `embraion check`, `status` and `doctor` name a `.claude/settings.json` that is not valid JSON while EmbrAIon rules or hooks belong in it, and `check` fails. Claude Code applies nothing from such a file, so protected paths were not guarded, and all three commands reported no problem.
+- `embraion status`, `doctor` and `check` warn when the installation record still points to another folder, as after a project is copied or moved. Before, outdated host files were silently not noticed there.
+- The shell guard also asks about `git checkout` of a path without `--`, `curl -o` and `wget -O`, `Get-ChildItem` piped into `Remove-Item` or `Move-Item`, and writes passed to `powershell -Command` or `cmd /c`.
 
 ## 1.1.0 - 2026-12-25
 

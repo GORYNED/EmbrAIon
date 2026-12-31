@@ -379,7 +379,7 @@ Projected host guidance ссылается на файлы Core, которых 
 
 См. [Разговорную настройку](ai-hosts.md).
 
-Projection ownership разделён по host и canonical destination: `.embraion/state/projections/<host>/<destination-id>.json` и соответствующий `<destination-id>.recovery.json`. Root projection использует `root`; alternate destinations используют SHA-256 канонического относительного пути внутри проекта либо абсолютного пути для внешнего destination. Filenames не содержат абсолютных путей. Installs, inventories, config-mode evidence и pruning независимы для каждого destination. Несовпадающее или неоднозначное evidence не присваивается другому destination. Перенесённый проект не наследует ownership автоматически от recorded absolute destination.
+Projection ownership разделён по host и canonical destination: `.embraion/state/projections/<host>/<destination-id>.json` и соответствующий `<destination-id>.recovery.json`. Root projection использует `root`; alternate destinations используют SHA-256 канонического относительного пути внутри проекта либо абсолютного пути для внешнего destination. Filenames не содержат абсолютных путей. Installs, inventories, config-mode evidence и pruning независимы для каждого destination. Несовпадающее или неоднозначное evidence не присваивается другому destination. Перенесённый проект не наследует ownership автоматически от recorded absolute destination. `status`, `doctor` и `check` предупреждают, когда корневая запись всё ещё указывает на другую папку.
 
 ## `.embraion/claude-native.yaml`
 

@@ -488,7 +488,7 @@ Projected host guidance links to Core files that do not exist in a consuming pro
 
 See [AI host examples](ai-hosts.md) for concrete workflows.
 
-Projection ownership is scoped by host and canonical destination: `.embraion/state/projections/<host>/<destination-id>.json`, with matching `<destination-id>.recovery.json` evidence. The root projection uses `root`; alternate destinations use a SHA-256 identity of the canonical project-relative path, or absolute path for external destinations. Filenames contain no absolute paths. Installs, inventories, config-mode evidence, and pruning are independent per destination. Mismatched or ambiguous evidence is never assigned to another destination. A relocated project does not automatically inherit ownership from a recorded absolute destination.
+Projection ownership is scoped by host and canonical destination: `.embraion/state/projections/<host>/<destination-id>.json`, with matching `<destination-id>.recovery.json` evidence. The root projection uses `root`; alternate destinations use a SHA-256 identity of the canonical project-relative path, or absolute path for external destinations. Filenames contain no absolute paths. Installs, inventories, config-mode evidence, and pruning are independent per destination. Mismatched or ambiguous evidence is never assigned to another destination. A relocated project does not automatically inherit ownership from a recorded absolute destination. `status`, `doctor` and `check` warn when the root record still points to another folder.
 
 ## `.embraion/claude-native.yaml`
 

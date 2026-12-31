@@ -59,6 +59,23 @@ WRITES = (
     "pushd web && npm ci && popd && rm migrations/001.sql",
     "x=$((1<<2))\nrm migrations/001.sql",
     "rsync -r -t new/ migrations/",
+    "git checkout migrations/001.sql",
+    "git checkout HEAD migrations/001.sql",
+    "powershell -Command 'Remove-Item migrations/001.sql'",
+    "pwsh -NoProfile -c 'Set-Content migrations/001.sql x'",
+    "powershell.exe -ExecutionPolicy Bypass \"Remove-Item migrations/001.sql\"",
+    "cmd /c del migrations\\001.sql",
+    "cmd //c \"del /q /f migrations\\001.sql\"",
+    "cmd /c copy /y new.sql migrations\\002.sql",
+    "curl -o migrations/001.sql https://example.com/a",
+    "curl -sSLo migrations/001.sql https://example.com/a",
+    "curl --output migrations/001.sql https://example.com/a",
+    "curl --output=migrations/001.sql https://example.com/a",
+    "curl --output-dir migrations -O https://example.com/001.sql",
+    "cd migrations && curl -O https://example.com/001.sql",
+    "wget -O migrations/001.sql https://example.com/a",
+    "wget -qOmigrations/001.sql https://example.com/a",
+    "wget --output-document=migrations/001.sql https://example.com/a",
 )
 
 READS = (
@@ -87,6 +104,18 @@ READS = (
     "mv \"$f\" .",
     "pushd migrations && popd && rm build.txt",
     "find . -name '*.pyc' -exec rm {} \\;",
+    "git checkout main",
+    "git checkout -b migrations-fix",
+    "git checkout -b migrations/fix",
+    "git checkout --track origin/migrations/fix",
+    "curl -O https://example.com/migrations/a",
+    "curl https://example.com/migrations/001.sql",
+    "curl -o out.json https://example.com/migrations/001.sql",
+    "wget -qO- https://example.com/migrations/001.sql",
+    "cmd /c dir migrations",
+    "cmd /c type migrations\\001.sql",
+    "powershell -Command 'Get-Content migrations/001.sql'",
+    "pwsh -File build.ps1 migrations/001.sql",
 )
 
 
@@ -131,6 +160,21 @@ class ShellGuardTests(unittest.TestCase):
         for command in ("Get-Content migrations\\001.sql", "Add-Content .gitignore '.claude/settings.json'",
                         "Set-Content notes.md -Value 'migrations/001.sql'", "mv dist\\app.js .",
                         "Set-Content ${env:TEMP}\\a.txt x", "@'\nrm migrations/a.sql\n'@ | Set-Content notes.md"):
+            with self.subTest(command=command):
+                self.assertEqual({}, self.decide(command, tool="PowerShell"))
+
+    def test_powershell_pipelines_and_nested_shells(self) -> None:
+        for command in ("Get-ChildItem migrations | Remove-Item", "gci -Path migrations -Recurse | Remove-Item -Force",
+                        "ls migrations | Sort-Object Name | rm", "Get-Item migrations/001.sql |\nRemove-Item",
+                        "Get-ChildItem migrations | Move-Item -Destination old",
+                        "cmd /c del migrations\\001.sql", "pwsh -Command 'Remove-Item migrations/001.sql'"):
+            with self.subTest(command=command):
+                self.assertTrue(self.decide(command, tool="PowerShell"))
+        for command in ("Get-ChildItem migrations", "Get-ChildItem migrations | Select-Object Name",
+                        "Get-ChildItem migrations; Remove-Item build.txt",
+                        "Get-ChildItem migrations | Out-String\nRemove-Item build.txt",
+                        "Get-ChildItem build | Remove-Item", "Get-ChildItem migrations | Copy-Item -Destination old",
+                        "cmd /c dir migrations", "powershell -Command 'Get-Content migrations/001.sql'"):
             with self.subTest(command=command):
                 self.assertEqual({}, self.decide(command, tool="PowerShell"))
 
