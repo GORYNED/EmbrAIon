@@ -212,6 +212,8 @@ projection:
 
 Claude Code also supports the `permissions` component; with protected paths, declare it here to have `embraion check` verify the generated rules. Declared Claude Code `scoped-agents` and `hooks` also make `embraion check` require them through `claude-native status --require`.
 
+A Codex config that holds your own settings next to the EmbrAIon block needs `config-mode: merge`; otherwise `check` fails and names this setting.
+
 ## Check options
 
 The optional `check` section chooses what [`embraion check`](../reference/cli.md#embraion-check) runs, so CI carries no project flags:

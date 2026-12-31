@@ -14,9 +14,10 @@ import yaml
 
 from embraion.check import planned_checks
 from embraion.claude_guard import guard
+from embraion.claude_hooks import managed_hooks
 from embraion.cli import main
 from embraion.common import read_json, read_yaml, write_yaml, yaml_error_text
-from embraion.host_files import installed_host_files, outdated_host_files
+from embraion.host_files import installed_host_files, leftover_scoped_message, outdated_host_files
 from embraion.project import init_project, install, update_project
 from embraion.routing_authority import audit_routing_authority
 
@@ -116,6 +117,89 @@ class HostFilesTests(_Project):
         self.make_older("claude-code", ".claude/skills/review/SKILL.md")
         self.assertEqual(["embraion install --host claude-code --destination ."],
                          [row["command"] for row in outdated_host_files(self.project)])
+
+    def declare(self, host: str, **values: object) -> None:
+        path = self.project / ".embraion/policy.yaml"
+        policy = read_yaml(path)
+        policy["projection"] = {host: values}
+        write_yaml(path, policy)
+
+    def test_check_names_the_setting_for_a_merged_codex_config(self) -> None:
+        config = self.project / ".codex/config.toml"
+        config.parent.mkdir(parents=True)
+        config.write_text('model = "example-model"\n', encoding="utf-8")
+        install("codex", self.project, config_mode="merge")
+        setting = "Set projection.codex.config-mode to merge in .embraion/policy.yaml."
+        for values in ({"components": ["config"], "config-mode": "replace"}, {"components": ["config"]}):
+            with self.subTest(values=values):
+                self.declare("codex", **values)
+                code, output = self.run_cli("check")
+                self.assertEqual(1, code)
+                self.assertIn(setting, output)
+                self.assertNotIn("Other files differ too", output)
+        # Another differing file is not hidden behind the setting.
+        self.declare("codex", components=["config", "skills"])
+        (self.project / ".agents/skills/review/SKILL.md").write_text("edited\n", encoding="utf-8")
+        self.assertIn("Other files differ too: embraion projection diff --host codex", self.run_cli("check")[1])
+        # A clean clone and CI have no installation record.
+        self.declare("codex", components=["config"])
+        (self.project / ".embraion/state/projections/codex/root.json").unlink()
+        self.assertIn(setting, self.run_cli("check")[1])
+        self.declare("codex", components=["config"], **{"config-mode": "merge"})
+        output = self.run_cli("check")[1]
+        self.assertIn("PASS  projection-codex", output)
+        self.assertNotIn(setting, output)
+
+    def test_an_edited_replaced_codex_config_does_not_suggest_merge(self) -> None:
+        install("codex", self.project)
+        self.declare("codex", components=["config"])
+        config = self.project / ".codex/config.toml"
+        config.write_text(config.read_text(encoding="utf-8").replace("= 3", "= 4"), encoding="utf-8")
+        code, output = self.run_cli("check")
+        self.assertEqual(1, code)
+        self.assertNotIn("config-mode to merge", output)
+
+    def test_check_names_a_host_that_cannot_be_compared_through_an_undeclared_component(self) -> None:
+        from embraion.project import projection_plan
+
+        install("copilot", self.project)
+        self.declare("copilot", components=["skills"])
+
+        def broken(host, destination, *, components=None, config_mode="replace"):
+            if "agents" in components:
+                raise RuntimeError("broken setting")
+            return projection_plan(host, destination, components=components, config_mode=config_mode)
+
+        with patch("embraion.host_files.projection_plan", side_effect=broken):
+            code, output = self.run_cli("check")
+        self.assertIn("PASS  projection-copilot", output)
+        self.assertIn("[WARN] GitHub Copilot files could not be compared: broken setting", output)
+
+    def test_files_left_by_removed_scoped_assignments_are_named_until_deleted(self) -> None:
+        install("claude-code", self.project)
+        agent = self.project / ".claude/agents/embraion--worker.md"
+        metadata = self.project / ".claude/embraion-native.json"
+        settings = self.project / ".claude/settings.json"
+        agent.write_text("scoped\n", encoding="utf-8")
+        metadata.write_text("{}\n", encoding="utf-8")
+        settings.write_text(json.dumps({"hooks": managed_hooks()}), encoding="utf-8")
+        for command in ("status", "doctor", "check"):
+            with self.subTest(command=command):
+                output = self.run_cli(command)[1]
+                self.assertIn("delete .claude/agents/embraion--worker.md, .claude/embraion-native.json", output)
+                self.assertIn("hooks from .claude/settings.json", output)
+        agent.unlink()
+        metadata.unlink()
+        settings.write_text("{}\n", encoding="utf-8")
+        for command in ("status", "doctor", "check"):
+            with self.subTest(command=command):
+                self.assertNotIn("scoped agents are still installed", self.run_cli(command)[1])
+
+    def test_scoped_files_with_their_assignments_are_not_left_over(self) -> None:
+        (self.project / ".claude/agents").mkdir(parents=True)
+        (self.project / ".claude/agents/embraion--worker.md").write_text("scoped\n", encoding="utf-8")
+        (self.project / ".embraion/claude-native.yaml").write_text("bindings: {}\n", encoding="utf-8")
+        self.assertIsNone(leftover_scoped_message(self.project))
 
     def test_check_names_the_folder_for_its_commands(self) -> None:
         install("copilot", self.project)

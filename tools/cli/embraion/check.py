@@ -12,7 +12,7 @@ from typing import Any
 import yaml
 
 from .common import project_root, yaml_error_text
-from .host_files import outdated_host_files, outdated_message
+from .host_files import merge_mode_hint, outdated_host_files, outdated_message
 from .policy import effective_policy, read_policy_config
 
 
@@ -61,7 +61,10 @@ def planned_checks(
             argv += ["--component", component]
         if host == "codex" and "config" in components:
             argv += ["--config-mode", config_mode]
-        checks.append({"id": f"projection-{host}", "argv": argv, **_hint(outdated_message(row) if row else None)})
+        hint = outdated_message(row) if row else None
+        if host == "codex" and config_mode == "replace":
+            hint = " ".join(filter(None, [hint, merge_mode_hint(root, components)])) or None
+        checks.append({"id": f"projection-{host}", "argv": argv, **_hint(hint)})
     # A projection the policy does not declare is still checked once its files are known to be out of date.
     for row in rows.values():
         argv = ["projection", "verify", "--host", row["host"], "--json"]
