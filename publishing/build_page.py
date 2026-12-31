@@ -90,7 +90,7 @@ COPY = {
         "hosts_title": "Change the client, keep the project",
         "hosts_intro": "Your .embraion/ folder stays. The files each client reads are generated again.",
         "hosts_note": {
-            "claude": "Checked live with 1.0.0, which had no shell guard yet.",
+            "claude": "Checked live with 1.1.0 on Windows and macOS; the defects found are fixed in 1.1.1.",
             "codex": "The current release was not checked live.",
             "copilot": "The current release was not checked live.",
         },
@@ -145,7 +145,7 @@ COPY = {
         "hosts_title": "Меняйте клиента, проект остаётся",
         "hosts_intro": "Папка .embraion/ остаётся. Файлы, которые читает клиент, собираются заново.",
         "hosts_note": {
-            "claude": "Вживую проверялась версия 1.0.0, в ней ещё не было проверки shell-команд.",
+            "claude": "Вживую проверялась версия 1.1.0 на Windows и Mac; найденное исправлено в 1.1.1.",
             "codex": "Текущий выпуск вживую не проверен.",
             "copilot": "Текущий выпуск вживую не проверен.",
         },
