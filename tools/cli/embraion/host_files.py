@@ -8,9 +8,14 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from .common import project_root
+import yaml
+
+from .common import project_root, read_json
+from .claude_hooks import COMMAND, GUARD_COMMAND
+from .claude_native import METADATA_PATH
 from .policy import read_policy_config
 from .project import (
+    CLAUDE_SETTINGS,
     HOST_COMPONENTS,
     _canonical_projection_destination,
     default_projection_components,
@@ -18,6 +23,7 @@ from .project import (
     recorded_projections,
 )
 
+CODEX_CONFIG = ".codex/config.toml"
 HOST_TITLES = {"codex": "Codex", "copilot": "GitHub Copilot", "claude-code": "Claude Code", "portable": "Portable"}
 
 
@@ -104,6 +110,76 @@ def outdated_host_files(project: Path | None = None) -> list[dict[str, Any]]:
             paths = [item if row["destination"] == "." else f"{row['destination']}/{item}" for item in changed]
             rows.append({**row, "files": len(changed), "paths": paths, "edited-files": edited, "command": command})
     return rows
+
+
+def merge_mode_hint(root: Path, components: list[str]) -> str | None:
+    """Name the setting when a merged Codex config is compared as a replaced one.
+
+    ``components`` are those the check compares. Returns None when another mode would not help.
+    """
+    rows = [row for row in installed_host_files(root) if row["host"] == "codex" and row["destination"] == "."]
+    try:
+        plan = projection_plan("codex", root, components=components)
+        differing = plan["create"] + plan["update"] + plan["conflict"] + plan["obsolete-modified"]
+        if CODEX_CONFIG not in plan["update"] + plan["conflict"]:
+            return None
+        merge = projection_plan("codex", root, components=components, config_mode="merge")
+    except (OSError, RuntimeError, ValueError, AttributeError, TypeError, yaml.YAMLError):
+        # The check itself reports what cannot be read.
+        return None
+    # Without the local record, as in CI, a file that merge mode leaves unchanged proves the same.
+    merged = any(row["config-mode"] == "merge" for row in rows) or CODEX_CONFIG in merge["unchanged"]
+    if not merged or CODEX_CONFIG in merge["conflict"]:
+        return None
+    text = (f"{CODEX_CONFIG} holds the project's own settings, but the check compares the whole file. "
+            "Set projection.codex.config-mode to merge in .embraion/policy.yaml.")
+    if set(differing) - {CODEX_CONFIG}:
+        options = _selection_options("codex", ".", components,
+                                     list(default_projection_components("codex", root)), "merge")
+        text += f" Other files differ too: {_command_line(['embraion', 'projection', 'diff', *options])}"
+    return text
+
+
+def leftover_scoped_message(project: Path | None = None) -> str | None:
+    """Name the files and hooks that stay after .embraion/claude-native.yaml is removed.
+
+    `embraion install` cannot generate or prune the scoped components without that file.
+    """
+    root = _canonical_projection_destination(project_root(project))
+    if (root / ".embraion/claude-native.yaml").exists():
+        return None
+    places = {root} | {destination for host, destination, _ in recorded_projections(root, recovery=True)
+                       if host == "claude-code"}
+    files: list[str] = []
+    settings: list[str] = []
+    for place in sorted(places):
+        prefix = place.relative_to(root)
+        found = sorted(place.glob(".claude/agents/embraion--*.md"))
+        found += [place / METADATA_PATH] if (place / METADATA_PATH).is_file() else []
+        files += [path.relative_to(root).as_posix() for path in found if path.is_file()]
+        if _has_scoped_hooks(place / CLAUDE_SETTINGS):
+            settings.append((prefix / CLAUDE_SETTINGS).as_posix())
+    if not files and not settings:
+        return None
+    steps = []
+    if files:
+        names = ", ".join(files[:5]) + (f" (+{len(files) - 5} more)" if len(files) > 5 else "")
+        steps.append(f"delete {names}")
+    if settings:
+        steps.append(f"remove the 'embraion claude-native' hooks from {', '.join(settings)}")
+    return (".embraion/claude-native.yaml was removed, but Claude Code scoped agents or their hooks are still installed. "
+            f"No command removes them: {' and '.join(steps)}, or restore that file.")
+
+
+def _has_scoped_hooks(path: Path) -> bool:
+    try:
+        hooks = read_json(path)["hooks"]
+        # The project's own entries may have any shape; one of them must not hide EmbrAIon's.
+        return any(isinstance(item, dict) and item.get("command") in (GUARD_COMMAND, COMMAND)
+                   for entries in hooks.values() for entry in entries if isinstance(entry, dict)
+                   for item in entry.get("hooks") or [])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False
 
 
 def outdated_message(row: dict[str, Any]) -> str:

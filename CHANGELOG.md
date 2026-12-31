@@ -5,6 +5,9 @@
 ### Fixed
 
 - `embraion doctor` and `embraion validate` no longer stop with "No such file or directory" on Python 3.11 when a file or folder is removed while they are checking the framework files.
+- `embraion check` names the setting to change when it fails on a Codex config that it can tell was merged with the project's own settings while `.embraion/policy.yaml` does not set `projection.codex.config-mode: merge`.
+- `embraion check` warns about a host whose files could not be compared because of a component the policy does not declare, as `status` and `doctor` already did.
+- `embraion status`, `doctor` and `check` warn about Claude Code scoped agents and hooks that stay installed after `.embraion/claude-native.yaml` is removed, and name what to delete. The warning is in the text output only. Exit codes do not change.
 
 ## 1.1.0 - 2026-12-25
 

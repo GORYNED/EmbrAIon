@@ -35,7 +35,13 @@ from .enforcement import (
     install_enforcement_surface,
 )
 from .harness import audit_harness
-from .host_files import HOST_TITLES, installed_host_files, outdated_host_files, outdated_message
+from .host_files import (
+    HOST_TITLES,
+    installed_host_files,
+    leftover_scoped_message,
+    outdated_host_files,
+    outdated_message,
+)
 from .evals import compare, create_baseline, run_case
 from .learning import observe, transition
 from .policy import effective_policy, read_knowledge_config
@@ -1724,6 +1730,11 @@ def _cmd_check(args: argparse.Namespace) -> int:
                     continue
                 for line in item["output"].rstrip().splitlines():
                     print(f"      {line}")
+            elif item.get("hint"):
+                # A declared selection passes although other installed files could not be compared.
+                print(f"      [WARN] {item['hint']}")
+        if leftover := _leftover_scoped_files(project):
+            print(f"[WARN] {leftover}")
         result = f"failed ({', '.join(failed)})" if failed else "passed"
         if failed and Path.cwd().resolve() != project:
             print(f"Run the printed commands in {project}.")
@@ -1915,6 +1926,13 @@ def _detect_host_projections(project: Path | None) -> list[str]:
     return projections
 
 
+def _leftover_scoped_files(project: Path) -> str | None:
+    """A project file that cannot be read is reported elsewhere."""
+    with contextlib.suppress(OSError, RuntimeError, ValueError):
+        return leftover_scoped_message(project)
+    return None
+
+
 def _cmd_status(args: argparse.Namespace) -> int:
     status = project_runtime_status(__version__)
     project = Path(str(status["project"])) if status["project"] else None
@@ -1956,6 +1974,8 @@ def _cmd_status(args: argparse.Namespace) -> int:
                 print(f"[WARN] {outdated_message(row)}")
         else:
             print("Host projections: none detected")
+        if leftover := _leftover_scoped_files(project):
+            print(f"[WARN] {leftover}")
 
     print(f"Cache root: {status['cache-root']}")
     print(f"Cached versions: {status['cached-versions']}")
@@ -2085,6 +2105,10 @@ def _print_doctor_report(
     outdated = report.get("outdated-host-files") or []
     for row in outdated:
         print(f"[WARN] {outdated_message(row)}")
+    project = report.get("project")
+    leftover = _leftover_scoped_files(Path(str(project))) if project else None
+    if leftover:
+        print(f"[WARN] {leftover}")
     slots = report.get("knowledge-slots")
     if slots:
         print(f"[OK] Project documents declared: {', '.join(slots)}")
@@ -2112,7 +2136,7 @@ def _print_doctor_report(
     if (validation_errors or high_security or report.get("project-control-errors")
             or any(item["severity"] == "error" for item in config_issues)):
         print("Doctor found issues that need attention.")
-    elif validation_warnings or security or config_issues or outdated or setup == "unknown":
+    elif validation_warnings or security or config_issues or outdated or leftover or setup == "unknown":
         print("Doctor completed with warnings.")
     elif unfinished:
         print("No problems found, but project setup is not finished.")
