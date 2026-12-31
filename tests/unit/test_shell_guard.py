@@ -59,6 +59,40 @@ WRITES = (
     "pushd web && npm ci && popd && rm migrations/001.sql",
     "x=$((1<<2))\nrm migrations/001.sql",
     "rsync -r -t new/ migrations/",
+    "git checkout migrations/001.sql",
+    "git checkout .",
+    "git restore :/",
+    "git checkout -- :/",
+    "git restore ':(top)'",
+    "cd web && git restore :/migrations/001.sql",
+    "git restore ':(top)migrations'",
+    "git checkout -f",
+    "git checkout -f main",
+    "git checkout --force main",
+    "git switch -f main",
+    "git switch --discard-changes main",
+    "git checkout -- .",
+    "git checkout HEAD -- .",
+    "git restore .",
+    "git restore src/..",
+    "git restore --staged --worktree .",
+    "git restore -SW .",
+    "git checkout HEAD migrations/001.sql",
+    "powershell -Command 'Remove-Item migrations/001.sql'",
+    "pwsh -NoProfile -c 'Set-Content migrations/001.sql x'",
+    "powershell.exe -ExecutionPolicy Bypass \"Remove-Item migrations/001.sql\"",
+    "cmd /c del migrations\\001.sql",
+    "cmd //c \"del /q /f migrations\\001.sql\"",
+    "cmd /c copy /y new.sql migrations\\002.sql",
+    "curl -o migrations/001.sql https://example.com/a",
+    "curl -sSLo migrations/001.sql https://example.com/a",
+    "curl --output migrations/001.sql https://example.com/a",
+    "curl --output=migrations/001.sql https://example.com/a",
+    "curl --output-dir migrations -O https://example.com/001.sql",
+    "cd migrations && curl -O https://example.com/001.sql",
+    "wget -O migrations/001.sql https://example.com/a",
+    "wget -qOmigrations/001.sql https://example.com/a",
+    "wget --output-document=migrations/001.sql https://example.com/a",
 )
 
 READS = (
@@ -87,6 +121,26 @@ READS = (
     "mv \"$f\" .",
     "pushd migrations && popd && rm build.txt",
     "find . -name '*.pyc' -exec rm {} \\;",
+    "git checkout main",
+    "git restore :/docs",
+    "git checkout -- ':(top)src'",
+    "git switch main",
+    "git checkout -b x",
+    "git restore --staged .",
+    "git restore -S migrations/001.sql",
+    "git restore src",
+    "cd docs && git checkout .",
+    "git checkout -b migrations-fix",
+    "git checkout -b migrations/fix",
+    "git checkout --track origin/migrations/fix",
+    "curl -O https://example.com/migrations/a",
+    "curl https://example.com/migrations/001.sql",
+    "curl -o out.json https://example.com/migrations/001.sql",
+    "wget -qO- https://example.com/migrations/001.sql",
+    "cmd /c dir migrations",
+    "cmd /c type migrations\\001.sql",
+    "powershell -Command 'Get-Content migrations/001.sql'",
+    "pwsh -File build.ps1 migrations/001.sql",
 )
 
 
@@ -133,6 +187,43 @@ class ShellGuardTests(unittest.TestCase):
                         "Set-Content ${env:TEMP}\\a.txt x", "@'\nrm migrations/a.sql\n'@ | Set-Content notes.md"):
             with self.subTest(command=command):
                 self.assertEqual({}, self.decide(command, tool="PowerShell"))
+
+    def test_powershell_pipelines_and_nested_shells(self) -> None:
+        for command in ("Get-ChildItem migrations | Remove-Item", "gci -Path migrations -Recurse | Remove-Item -Force",
+                        "ls migrations | Sort-Object Name | rm", "Get-Item migrations/001.sql |\nRemove-Item",
+                        "Get-ChildItem migrations | Move-Item -Destination old",
+                        "'migrations/001.sql' | Remove-Item",
+                        "Get-ChildItem migrations | Where-Object { $_.Length -gt 0 } | Remove-Item",
+                        "gci migrations | ? { $_.Name } | Remove-Item",
+                        "powershell -Exec Bypass -Command 'Remove-Item migrations/001.sql'",
+                        "cmd /c del migrations\\001.sql", "pwsh -Command 'Remove-Item migrations/001.sql'"):
+            with self.subTest(command=command):
+                self.assertTrue(self.decide(command, tool="PowerShell"))
+        for command in ("Get-ChildItem migrations", "Get-ChildItem migrations | Select-Object Name",
+                        "Get-ChildItem migrations; Remove-Item build.txt",
+                        "Get-ChildItem migrations | Out-String\nRemove-Item build.txt",
+                        "Get-ChildItem build | Remove-Item", "Get-ChildItem migrations | Copy-Item -Destination old",
+                        "cmd /c dir migrations", "powershell -Command 'Get-Content migrations/001.sql'"):
+            with self.subTest(command=command):
+                self.assertEqual({}, self.decide(command, tool="PowerShell"))
+
+    def test_links_are_followed_for_writes_but_not_for_their_removal(self) -> None:
+        (self.root / "migrations" / "001.sql").write_text("select 1;\n", encoding="utf-8")
+        (self.root / "docs").mkdir()
+        try:
+            os.symlink("migrations", self.root / "mig-dir", target_is_directory=True)
+            os.symlink(os.path.join("migrations", "001.sql"), self.root / "sql-link")
+        except (OSError, NotImplementedError) as error:
+            self.skipTest(f"links cannot be created: {error}")
+        for command in ("cp src/app.py mig-dir/002.sql", "cp src/app.py mig-dir", "echo x > sql-link",
+                        "echo x >> mig-dir/001.sql", "cd mig-dir && echo x > 002.sql", "rm mig-dir/001.sql",
+                        "rm -rf mig-dir/", "mv mig-dir/001.sql old.sql", "truncate -s 0 sql-link"):
+            with self.subTest(command=command):
+                self.assertTrue(self.decide(command))
+        for command in ("rm sql-link", "rm mig-dir", "rm -rf mig-dir", "unlink sql-link", "mv sql-link docs/",
+                        "mv mig-dir other-dir", "cat sql-link", "cp sql-link docs/copy.sql"):
+            with self.subTest(command=command):
+                self.assertEqual({}, self.decide(command))
 
     def test_non_ascii_event_is_read_as_utf8_bytes(self) -> None:
         self.policy.write_text("sources:\n  protected: [данные/**]\n", encoding="utf-8")

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shlex
 import subprocess
@@ -10,11 +11,13 @@ from typing import Any
 
 import yaml
 
-from .common import project_root, read_json
+from .common import project_root, read_json, yaml_error_text
 from .claude_hooks import COMMAND, GUARD_COMMAND
 from .claude_native import METADATA_PATH
 from .policy import read_policy_config
+from .protected_paths import protected_patterns
 from .project import (
+    CLAUDE_CORE_RULES,
     CLAUDE_SETTINGS,
     HOST_COMPONENTS,
     _canonical_projection_destination,
@@ -27,7 +30,8 @@ CODEX_CONFIG = ".codex/config.toml"
 HOST_TITLES = {"codex": "Codex", "copilot": "GitHub Copilot", "claude-code": "Claude Code", "portable": "Portable"}
 
 
-def _command_line(arguments: list[str]) -> str:
+def command_line(arguments: list[str]) -> str:
+    """Quote a command for the shell of this system."""
     # cmd.exe does not understand single quotes.
     return subprocess.list2cmdline(arguments) if os.name == "nt" else shlex.join(arguments)
 
@@ -83,10 +87,15 @@ def installed_host_files(project: Path | None = None) -> list[dict[str, Any]]:
             "destination": place,
             "components": components,
             "config-mode": config_mode,
-            "command": _command_line(["embraion", "install", *options]),
-            "diff-command": _command_line(["embraion", "projection", "diff", *options]),
+            "command": command_line(["embraion", "install", *options]),
+            "diff-command": command_line(["embraion", "projection", "diff", *options]),
         })
     return rows
+
+
+def _unguarded_error() -> str:
+    return (f"{CLAUDE_SETTINGS} does not hold one JSON object, so Claude Code does not apply the rules and "
+            "hooks in it and protected paths are not guarded. Fix the file")
 
 
 def outdated_host_files(project: Path | None = None) -> list[dict[str, Any]]:
@@ -100,16 +109,96 @@ def outdated_host_files(project: Path | None = None) -> list[dict[str, Any]]:
         try:
             plan = projection_plan(row["host"], root / row["destination"], components=row["components"],
                                    config_mode=row["config-mode"])
-        except (OSError, RuntimeError, ValueError, AttributeError, TypeError) as error:
-            rows.append({**row, "files": 0, "edited-files": 0, "error": str(error) or type(error).__name__})
+        except (OSError, RuntimeError, ValueError, AttributeError, TypeError, yaml.YAMLError) as error:
+            # A YAML error must not quote the file content.
+            text = yaml_error_text(error) if isinstance(error, yaml.YAMLError) else str(error)
+            rows.append({**row, "files": 0, "edited-files": 0, "error": text or type(error).__name__})
             continue
         changed = plan["create"] + plan["update"] + plan["obsolete-owned"]
-        if changed:
+        if CLAUDE_SETTINGS in plan["conflict"] and not _is_settings_object(root / row["destination"] / CLAUDE_SETTINGS):
+            rows.append({**row, "files": 0, "edited-files": 0, "error": _unguarded_error()})
+        elif changed:
             command = row["command"] + (" --prune" if plan["obsolete-owned"] else "")
             edited = len(plan["conflict"] + plan["obsolete-modified"])
             paths = [item if row["destination"] == "." else f"{row['destination']}/{item}" for item in changed]
             rows.append({**row, "files": len(changed), "paths": paths, "edited-files": edited, "command": command})
-    return rows
+    return rows + _unrecorded_unguarded_row(root, rows)
+
+
+def _unrecorded_unguarded_row(root: Path, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Report unreadable Claude settings also without a record, as in a fresh clone or a copy."""
+    settings = root / CLAUDE_SETTINGS
+    try:
+        if (any(row["host"] == "claude-code" and row["destination"] == "." and "error" in row for row in rows)
+                or not (root / CLAUDE_CORE_RULES).is_file() or not protected_patterns(root)
+                or not settings.is_file() or _is_settings_object(settings)):
+            return []
+    except (OSError, RuntimeError, ValueError, AttributeError, TypeError, yaml.YAMLError):
+        return []
+    place = "." if Path.cwd().resolve() == root.resolve() else root.as_posix()
+    options = ["--host", "claude-code", "--destination", place, "--component", "permissions"]
+    return [{"host": "claude-code", "destination": ".", "components": ["permissions"], "config-mode": "replace",
+             "command": command_line(["embraion", "install", *options]),
+             "diff-command": command_line(["embraion", "projection", "diff", *options]),
+             "files": 0, "edited-files": 0, "error": _unguarded_error()}]
+
+
+def _is_settings_object(path: Path) -> bool:
+    """Claude Code reads the file only when it holds one JSON object."""
+    try:
+        return isinstance(json.loads(path.read_text(encoding="utf-8-sig")), dict)
+    except (OSError, ValueError):
+        return False
+
+
+def edited_declared_messages(project: Path | None = None) -> list[str]:
+    """Name edited files of the components the policy declares, which fail `embraion check`."""
+    root = _canonical_projection_destination(project_root(project))
+    policy = read_policy_config(root) if (root / ".embraion/policy.yaml").is_file() else {}
+    messages = []
+    for host, declared in (policy.get("projection") or {}).items():
+        components = list((declared or {}).get("components") or [])
+        if not components:
+            continue
+        mode = declared.get("config-mode", "replace") if host == "codex" and "config" in components else "replace"
+        try:
+            plan = projection_plan(host, root, components=components, config_mode=mode)
+        except (OSError, RuntimeError, ValueError, AttributeError, TypeError, yaml.YAMLError):
+            continue
+        edited = [name for name in plan["conflict"] + plan["obsolete-modified"] if name != CLAUDE_SETTINGS]
+        if edited:
+            names = ", ".join(edited[:5]) + (f" (+{len(edited) - 5} more)" if len(edited) > 5 else "")
+            messages.append(f"{HOST_TITLES[host]} files differ from what EmbrAIon generates: {names}. "
+                            "`embraion check` fails on them and says what to run.")
+    return messages
+
+
+def relocated_records_message(project: Path | None = None) -> str | None:
+    """Name hosts whose root installation record still points to the folder the project came from.
+
+    Such a record is not used, so outdated files of that host go unnoticed until the next installation.
+    """
+    root = _canonical_projection_destination(project_root(project))
+    recorded = {host for host, destination, _ in recorded_projections(root, recovery=True) if destination == root}
+    stale: dict[str, list[str]] = {}
+    for host in HOST_COMPONENTS:
+        try:
+            record = read_json(root / ".embraion/state/projections" / host / "root.json")
+            destination = Path(record["destination"])
+            moved = _canonical_projection_destination(destination) != root
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
+            continue
+        if moved and host not in recorded:
+            # The recorded Codex mode, so that following the advice does not replace a merged file.
+            stale[host] = ["--host", host, "--destination", "."]
+            if record.get("config-mode") == "merge":
+                stale[host] += ["--config-mode", "merge"]
+    if not stale:
+        return None
+    commands = "; ".join(command_line(["embraion", "projection", "diff", *options]) for options in stale.values())
+    return (f"The installation record of {', '.join(HOST_TITLES[host] for host in stale)} belongs to another "
+            "folder, as after a project is copied or moved, so outdated host files are not noticed here. "
+            f"Compare them with: {commands}; then run embraion install with the same options.")
 
 
 def merge_mode_hint(root: Path, components: list[str]) -> str | None:
@@ -136,7 +225,7 @@ def merge_mode_hint(root: Path, components: list[str]) -> str | None:
     if set(differing) - {CODEX_CONFIG}:
         options = _selection_options("codex", ".", components,
                                      list(default_projection_components("codex", root)), "merge")
-        text += f" Other files differ too: {_command_line(['embraion', 'projection', 'diff', *options])}"
+        text += f" Other files differ too: {command_line(['embraion', 'projection', 'diff', *options])}"
     return text
 
 

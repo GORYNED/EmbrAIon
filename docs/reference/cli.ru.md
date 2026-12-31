@@ -262,7 +262,7 @@ embraion execution health --json
 
 ### `embraion doctor`
 
-Запустить framework/project diagnostics. Пока в проекте нет knowledge bindings, validation commands и protected paths, отчёт сообщает, что настройка не закончена, и называет оставшийся шаг (`project-setup` в JSON: `configured`, `not-configured`, `not-installed` или `unknown`, если файл проекта не удаётся прочитать); на код завершения это не влияет. Устаревшие файлы установленных хостов дают предупреждение с нужной командой `embraion install`, а хост, чьи файлы не удалось сравнить, предупреждение с причиной (`outdated-host-files`, имена файлов в `paths`). Файл `.embraion` с неверным YAML считается ошибкой, и код завершения равен 1 (`project-config-issues`).
+Запустить framework/project diagnostics. Пока в проекте нет knowledge bindings, validation commands и protected paths, отчёт сообщает, что настройка не закончена, и называет оставшийся шаг (`project-setup` в JSON: `configured`, `not-configured`, `not-installed` или `unknown`, если файл проекта не удаётся прочитать); на код завершения это не влияет. Устаревшие файлы установленных хостов дают предупреждение с нужной командой `embraion install`, а хост, чьи файлы не удалось сравнить, предупреждение с причиной (`outdated-host-files`, имена файлов в `paths`). Файл `.embraion` с неверным YAML считается ошибкой, и код завершения равен 1 (`project-config-issues`). Также предупреждает о том, на чём упал бы шаг routing-authority команды `check`.
 
 ```bash
 embraion doctor
@@ -271,7 +271,7 @@ embraion doctor --json
 
 ### `embraion status`
 
-Показать launcher version, project pin, resolved runtime, cache, host projections и устаревшие файлы хостов. Файлы сравниваются, только если версия launcher совпадает с закреплённой; иначе `outdated-host-files` равен `null`, и сравнение делает `embraion doctor`.
+Показать launcher version, project pin, resolved runtime, cache, host projections и устаревшие файлы хостов. Файлы сравниваются, только если версия launcher совпадает с закреплённой; иначе `outdated-host-files` равен `null`, и сравнение делает `embraion doctor`. `outdated-host-files` равно `null` и тогда, когда запись об установке указывает на другую папку и файлы не сравнивались.
 
 ```bash
 embraion status

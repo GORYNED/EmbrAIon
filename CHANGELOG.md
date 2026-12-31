@@ -8,6 +8,17 @@
 - `embraion check` names the setting to change when it fails on a Codex config that it can tell was merged with the project's own settings while `.embraion/policy.yaml` does not set `projection.codex.config-mode: merge`.
 - `embraion check` warns about a host whose files could not be compared because of a component the policy does not declare, as `status` and `doctor` already did.
 - `embraion status`, `doctor` and `check` warn about Claude Code scoped agents and hooks that stay installed after `.embraion/claude-native.yaml` is removed, and name what to delete. The warning is in the text output only. Exit codes do not change.
+- `embraion check`, `status` and `doctor` name a `.claude/settings.json` that is not valid JSON while EmbrAIon rules or hooks belong in it, and `check` fails. Claude Code applies nothing from such a file, so protected paths were not guarded, and all three commands reported no problem.
+- `embraion status`, `doctor` and `check` warn when the installation record still points to another folder, as after a project is copied or moved. Before, outdated host files were silently not noticed there. `status --json` then gives `null` for `outdated-host-files`, because they were not compared.
+- The shell guard also asks about `git checkout` of a path without `--`, `curl -o` and `wget -O`, `Get-ChildItem` piped into `Remove-Item` or `Move-Item`, and writes passed to `powershell -Command` or `cmd /c`, and a path piped into `Remove-Item`, also through `Where-Object`.
+- The shell guard follows symbolic links, so a write through a link into a protected folder is asked about. Removing the link itself is not.
+- The shell guard asks about `git restore .` and `git checkout -- .`, and other folders that hold protected paths.
+- `embraion check` and `route --audit-authority` say what to do when the shared `.claude/settings.json` sets a model or effort, and `doctor` warns about it and other routing-authority findings.
+- A failed `projection-<host>` step of `embraion check` for edited files says which files differ and which commands to run, instead of printing its whole report.
+- `embraion install --force` also counts the files it replaced.
+- `embraion doctor` warns about edited files of components the policy declares, on which `check` fails.
+- The shell guard asks about `git restore :/`, `git checkout -f` and `git switch --discard-changes`.
+- A broken `.embraion/agents.yaml` no longer stops `embraion check` without a report when the host files were installed on this machine.
 
 ## 1.1.0 - 2026-12-25
 

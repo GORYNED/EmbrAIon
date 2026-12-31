@@ -37,8 +37,10 @@ from .enforcement import (
 from .harness import audit_harness
 from .host_files import (
     HOST_TITLES,
+    edited_declared_messages,
     installed_host_files,
     leftover_scoped_message,
+    relocated_records_message,
     outdated_host_files,
     outdated_message,
 )
@@ -391,9 +393,10 @@ def _cmd_install(args: argparse.Namespace) -> int:
         _print_projection_plan(plan)
     else:
         print(f"Installed {args.host} projection into {Path(args.destination or '.').resolve()}")
+        replaced = f", replaced {len(plan['conflict'])}" if args.force and plan["conflict"] else ""
         print(
             f"Created {len(plan['create'])}, updated {len(plan['update'])}, "
-            f"unchanged {len(plan['unchanged'])}."
+            f"unchanged {len(plan['unchanged'])}{replaced}."
         )
         if next_step := _project_setup_hint(args.host, Path(args.destination or "."), plan["components"]):
             print()
@@ -1690,7 +1693,7 @@ def _cmd_pr_template(args: argparse.Namespace) -> int:
 
 
 def _cmd_check(args: argparse.Namespace) -> int:
-    from .check import planned_checks, run_check, run_validation_step
+    from .check import conflict_hint, planned_checks, run_check, run_validation_step
 
     project = project_root()
     checks = planned_checks(project, base_ref=args.base_ref, fail_on=args.fail_on, all_files=args.all_files)
@@ -1709,6 +1712,8 @@ def _cmd_check(args: argparse.Namespace) -> int:
                                 "evidence": evidence})
                 continue
             code, output = run_check(parser, check["argv"])
+            if code and not check.get("hint") and (hint := conflict_hint(check["argv"], output)):
+                check = {**check, "hint": hint}
             results.append({**check, "exit": code, "passed": code == 0, "output": output})
     failed = [item["id"] for item in results if item["passed"] is False]
     not_run = [item["id"] for item in results if item["passed"] is None]
@@ -1733,8 +1738,8 @@ def _cmd_check(args: argparse.Namespace) -> int:
             elif item.get("hint"):
                 # A declared selection passes although other installed files could not be compared.
                 print(f"      [WARN] {item['hint']}")
-        if leftover := _leftover_scoped_files(project):
-            print(f"[WARN] {leftover}")
+        for warning in _host_state_warnings(project):
+            print(f"[WARN] {warning}")
         result = f"failed ({', '.join(failed)})" if failed else "passed"
         if failed and Path.cwd().resolve() != project:
             print(f"Run the printed commands in {project}.")
@@ -1926,11 +1931,28 @@ def _detect_host_projections(project: Path | None) -> list[str]:
     return projections
 
 
-def _leftover_scoped_files(project: Path) -> str | None:
+def _host_state_warnings(project: Path) -> list[str]:
     """A project file that cannot be read is reported elsewhere."""
-    with contextlib.suppress(OSError, RuntimeError, ValueError):
-        return leftover_scoped_message(project)
-    return None
+    messages = []
+    for inspect in (leftover_scoped_message, relocated_records_message):
+        with contextlib.suppress(OSError, RuntimeError, ValueError):
+            if message := inspect(project):
+                messages.append(message)
+    return messages
+
+
+def _routing_warnings(project: Path) -> list[str]:
+    """Name what would fail the routing-authority step of `embraion check`."""
+    from .routing_authority import audit_routing_authority
+
+    try:
+        findings = audit_routing_authority(project)
+    except (OSError, RuntimeError, ValueError, AttributeError, TypeError, KeyError, yaml.YAMLError):
+        return []
+    lines = [f"{item['path']}:{item['line']}: {item['reason']}" for item in findings[:3]]
+    if len(findings) > 3:
+        lines.append(f"{len(findings) - 3} more: run 'embraion route --audit-authority'")
+    return lines
 
 
 def _cmd_status(args: argparse.Namespace) -> int:
@@ -1944,7 +1966,12 @@ def _cmd_status(args: argparse.Namespace) -> int:
         # Status also has to work while a project file is broken; doctor names that file.
         with contextlib.suppress(OSError, RuntimeError, ValueError, yaml.YAMLError):
             outdated = outdated_host_files(project)
-    status["outdated-host-files"] = outdated
+    # A record of another folder means these hosts were not compared, so the list must not read as empty.
+    moved = False
+    if project is not None:
+        with contextlib.suppress(OSError, RuntimeError, ValueError):
+            moved = relocated_records_message(project) is not None
+    status["outdated-host-files"] = None if moved and not outdated else outdated
 
     if args.json:
         _print_json(status)
@@ -1974,8 +2001,8 @@ def _cmd_status(args: argparse.Namespace) -> int:
                 print(f"[WARN] {outdated_message(row)}")
         else:
             print("Host projections: none detected")
-        if leftover := _leftover_scoped_files(project):
-            print(f"[WARN] {leftover}")
+        for warning in _host_state_warnings(project):
+            print(f"[WARN] {warning}")
 
     print(f"Cache root: {status['cache-root']}")
     print(f"Cached versions: {status['cached-versions']}")
@@ -2106,9 +2133,13 @@ def _print_doctor_report(
     for row in outdated:
         print(f"[WARN] {outdated_message(row)}")
     project = report.get("project")
-    leftover = _leftover_scoped_files(Path(str(project))) if project else None
-    if leftover:
-        print(f"[WARN] {leftover}")
+    warnings = _host_state_warnings(Path(str(project))) if project else []
+    warnings += _routing_warnings(Path(str(project))) if project else []
+    if project:
+        with contextlib.suppress(OSError, RuntimeError, ValueError, AttributeError, yaml.YAMLError):
+            warnings += edited_declared_messages(Path(str(project)))
+    for warning in warnings:
+        print(f"[WARN] {warning}")
     slots = report.get("knowledge-slots")
     if slots:
         print(f"[OK] Project documents declared: {', '.join(slots)}")
@@ -2136,7 +2167,7 @@ def _print_doctor_report(
     if (validation_errors or high_security or report.get("project-control-errors")
             or any(item["severity"] == "error" for item in config_issues)):
         print("Doctor found issues that need attention.")
-    elif validation_warnings or security or config_issues or outdated or leftover or setup == "unknown":
+    elif validation_warnings or security or config_issues or outdated or warnings or setup == "unknown":
         print("Doctor completed with warnings.")
     elif unfinished:
         print("No problems found, but project setup is not finished.")

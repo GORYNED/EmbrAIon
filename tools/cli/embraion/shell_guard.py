@@ -28,6 +28,17 @@ _INPUTS = frozenset({"<", "<<<", "<&"})
 # Words that run the next word as the command.
 _PREFIXES = frozenset({"sudo", "env", "command", "nohup", "time", "exec", "then", "do", "else", "if", "!", "{"})
 _SHELLS = frozenset({"bash", "sh", "zsh"})
+_POWERSHELL_SHELLS = frozenset({"powershell", "pwsh"})
+# Options of powershell.exe that take a value, so it is not read as the command.
+_POWERSHELL_HOST_VALUES = frozenset({
+    "-executionpolicy", "-ep", "-ex", "-windowstyle", "-w", "-version", "-v", "-inputformat", "-outputformat",
+    "-workingdirectory", "-wd",
+})
+# Cmdlets that hand items down a pipeline, and those that pass them on unchanged.
+_ITEM_SOURCES = {"get-childitem": "get-childitem", "gci": "get-childitem", "ls": "get-childitem",
+                 "dir": "get-childitem", "get-item": "get-item", "gi": "get-item"}
+_PIPE_FILTERS = frozenset({"where-object", "where", "?", "sort-object", "sort", "select-object", "select"})
+_FILTER_BLOCK = re.compile(r"(?i)(\|\s*(?:where-object|where|\?)\s*)\{[^{}]*\}")
 _CHANGE_DIRECTORY = frozenset({"cd", "pushd", "set-location", "push-location", "chdir", "sl"})
 # Every operand is written, created or removed.
 _ALL_OPERANDS = frozenset({"tee", "rm", "rmdir", "unlink", "shred", "truncate", "touch"})
@@ -44,7 +55,7 @@ _PATH_PARAMETERS = ("-path", "-literalpath", "-filepath")
 _VALUE_PARAMETERS = frozenset({
     *_PATH_PARAMETERS, "-destination", "-value", "-encoding", "-erroraction", "-warningaction",
     "-itemtype", "-type", "-filter", "-include", "-exclude", "-stream", "-width", "-inputobject",
-    "-delimiter", "-newname", "-name", "-variable", "-credential",
+    "-delimiter", "-newname", "-name", "-variable", "-credential", "-depth",
 })
 
 
@@ -85,7 +96,7 @@ def _project_of(start: Path) -> Path | None:
 
 
 def protected_writes(command: str, root: Path, cwd: Path, patterns: list[str], *,
-                     powershell: bool = False) -> list[str]:
+                     powershell: bool = False, dos: bool = False) -> list[str]:
     """Return the protected paths that the plain forms in one command line write to."""
     match = local_match_patterns([*patterns, *GUARD_FILES])
     insensitive = _case_insensitive_paths(root)
@@ -94,16 +105,29 @@ def protected_writes(command: str, root: Path, cwd: Path, patterns: list[str], *
     hits: list[str] = []
 
     def check(raw: str, base: Path, *, removes: bool = False) -> None:
+        """Record a write; `removes` also means the path itself is replaced, with what is under it."""
         full = _resolve(raw, base)
-        relative = None if full is None else _relative(full, root)
-        if relative is None:
+        if full is None:
             return
-        candidate = relative.casefold() if insensitive else relative
-        # A removed folder takes the protected folders under it with it.
-        parent_of_protected = removes and any(
-            pattern.startswith("" if candidate == "." else candidate + "/") for pattern in match)
-        if parent_of_protected or (candidate != "." and path_matches(candidate, match)):
-            hits.append(relative)
+        # A write goes through links. Removing or replacing a link leaves what it points to.
+        try:
+            if removes and not raw.endswith(("/", "\\")):
+                real = os.path.join(os.path.realpath(os.path.dirname(full)), os.path.basename(full))
+            else:
+                real = os.path.realpath(full)
+        except (OSError, ValueError):  # A path the system cannot resolve is still checked as written.
+            real = full
+        for path in (full, real):
+            relative = _relative(path, root)
+            if relative is None:
+                continue
+            candidate = relative.casefold() if insensitive else relative
+            # A removed folder takes the protected folders under it with it.
+            parent_of_protected = removes and any(
+                pattern.startswith("" if candidate == "." else candidate + "/") for pattern in match)
+            if parent_of_protected or (candidate != "." and path_matches(candidate, match)):
+                hits.append(relative)
+                return
 
     def put(sources: list[str], target: str, base: Path) -> None:
         """Check a copy or move target; into a folder, each file is written under its own name."""
@@ -121,6 +145,9 @@ def protected_writes(command: str, root: Path, cwd: Path, patterns: list[str], *
     base = cwd
     outer: list[Path] = []
     pushed: list[Path] = []
+    piped: list[tuple[str, Path]] = []  # Items a PowerShell pipeline carries to the next command.
+    if powershell:  # A filter's script block only chooses items; its braces must not end the pipeline.
+        command = _FILTER_BLOCK.sub(r"\1 _", command)
     for words, redirects, boundary in _commands(command, powershell=powershell):
         for target in redirects:
             check(target, base)
@@ -129,6 +156,9 @@ def protected_writes(command: str, root: Path, cwd: Path, patterns: list[str], *
         if words:
             name = words[0].replace("\\", "/").rsplit("/", 1)[-1].lower().removesuffix(".exe")
             arguments = words[1:]
+            if dos:  # `/q` and `/y` are switches of cmd commands, not paths.
+                arguments = [word for word in arguments if not re.fullmatch(r"/[A-Za-z?](:.*)?", word)]
+            source = _ITEM_SOURCES.get(name) if powershell else None
             if powershell:
                 name = _POWERSHELL_ALIASES.get(name, name)
             if name in ("popd", "pop-location"):
@@ -145,15 +175,46 @@ def protected_writes(command: str, root: Path, cwd: Path, patterns: list[str], *
                     if re.fullmatch(r"-[a-z]*c", word):
                         hits += protected_writes(arguments[index + 1], root, base, patterns)
                         break
+            elif name in _POWERSHELL_SHELLS:
+                script = _powershell_script(name, arguments)
+                if script:
+                    hits += protected_writes(script, root, base, patterns, powershell=True)
+            elif name == "cmd":
+                for index, word in enumerate(arguments):
+                    if word.lower() in ("/c", "/k", "//c", "//k"):
+                        # Backslashes are literal in cmd, as in the PowerShell reading.
+                        hits += protected_writes(" ".join(arguments[index + 1:]), root, base, patterns,
+                                                 powershell=True, dos=True)
+                        break
             elif powershell and name in _POWERSHELL_COMMANDS:
                 _powershell_writes(name, arguments, base, check, put)
+                if name in ("remove-item", "move-item") and not _powershell_parameters(arguments)[1]:
+                    for item, folder in piped:
+                        check(item, folder, removes=True)
             else:
-                _unix_writes(name, arguments, base, check, put)
+                _unix_writes(name, arguments, root, base, check, put)
+            if source and boundary == "|":
+                piped = [(item, base) for item in _powershell_parameters(arguments)[1] or ["."]]
+                if source == "get-childitem":  # What a linked folder holds is removed, not the link.
+                    piped = [(_link_target(item, base), folder) for item, folder in piped]
+            elif powershell and boundary == "|" and not arguments and not piped:
+                piped = [(words[0], base)]  # A path written as the first stage: `'a/b' | Remove-Item`.
+            elif boundary != "|" or name not in _PIPE_FILTERS:
+                piped = []
         if boundary == "(":
             outer.append(base)
         elif boundary == ")" and outer:
             base = outer.pop()
     return list(dict.fromkeys(hits))
+
+
+def _link_target(item: str, base: Path) -> str:
+    """Return where a link leads, or the word itself when it is no link."""
+    full = _resolve(item, base)
+    try:
+        return os.path.realpath(full) if full is not None and os.path.islink(full) else item
+    except (OSError, ValueError):
+        return item
 
 
 def _operands(arguments: list[str], valued: tuple[str, ...] = ()) -> list[str]:
@@ -172,10 +233,10 @@ def _operands(arguments: list[str], valued: tuple[str, ...] = ()) -> list[str]:
     return found
 
 
-def _unix_writes(name: str, arguments: list[str], base: Path, check, put) -> None:
+def _unix_writes(name: str, arguments: list[str], root: Path, base: Path, check, put) -> None:
     if name in _ALL_OPERANDS:
         for word in _operands(arguments):
-            check(word, base, removes=name in ("rm", "rmdir"))
+            check(word, base, removes=name in ("rm", "rmdir", "unlink"))
     elif name == "mv" or name in _DESTINATION:
         named = None
         # In rsync `-t`, `-m`, `-o` and `-g` are plain flags.
@@ -217,6 +278,8 @@ def _unix_writes(name: str, arguments: list[str], base: Path, check, put) -> Non
         for word in arguments:
             if word.startswith("of="):
                 check(word[3:], base)
+    elif name in ("curl", "wget"):
+        _download_writes(name, arguments, base, check)
     elif name == "git":
         rest = list(arguments)
         while rest and rest[0].startswith("-"):
@@ -231,6 +294,16 @@ def _unix_writes(name: str, arguments: list[str], base: Path, check, put) -> Non
         if not rest:
             return
         action, arguments = rest[0], rest[1:]
+
+        def restore(word: str) -> None:
+            top = re.match(r":(?:/|\(top\))(.*)", word)  # Counted from the project root.
+            check(top[1] or ".", root, removes=True) if top else check(word, base, removes=True)
+
+        forced = any(word in ("--force", "--discard-changes") or re.fullmatch(r"-[a-zA-Z]*f[a-zA-Z]*", word)
+                     for word in arguments)
+        # A forced switch of branches throws away every uncommitted change.
+        if forced and (action == "switch" or action == "checkout" and "--" not in arguments):
+            check(".", root, removes=True)
         if action == "rm":
             for word in _operands(arguments):
                 check(word, base, removes=True)
@@ -241,14 +314,78 @@ def _unix_writes(name: str, arguments: list[str], base: Path, check, put) -> Non
             if len(operands) > 1:
                 put(operands[:-1], operands[-1], base)
         elif action == "restore":
+            flags = {letter for word in arguments if re.fullmatch(r"-[SWqpm23]+", word) for letter in word}
+            staged = "--staged" in arguments or "S" in flags
+            if staged and not ("--worktree" in arguments or "W" in flags):
+                return  # Only the index changes.
             for word in _operands(arguments, ("-s", "--source")):
-                check(word, base)
-        elif action == "checkout" and "--" in arguments:
-            for word in arguments[arguments.index("--") + 1:]:
-                check(word, base)
+                restore(word)
+        elif action == "checkout":
+            if "--" in arguments:
+                for word in arguments[arguments.index("--") + 1:]:
+                    restore(word)
+            # With these options the operands are branches and commits, not paths.
+            elif not {"-b", "-B", "--orphan", "-t", "--track", "--detach"} & set(arguments):
+                # Without `--` git takes a word that is no branch as a path.
+                for word in _operands(arguments):
+                    restore(word)
 
 
-def _powershell_writes(name: str, arguments: list[str], base: Path, check, put) -> None:
+def _download_writes(name: str, arguments: list[str], base: Path, check) -> None:
+    """Check the files curl and wget are told to write."""
+    if name == "curl":
+        long, short = ("--output",), r"-[sSLfkvgiIqn#O]*o(.*)"
+    else:  # `-o` is wget's log file.
+        long, short = ("--output-document", "--output-file"), r"-[qcNvbxr]*[Oo](.*)"
+    targets: list[str] = []
+    folder = ""
+    remote_name = False
+    for index, word in enumerate(arguments):
+        following = arguments[index + 1] if index + 1 < len(arguments) else ""
+        option, _, value = word.partition("=")
+        attached = re.fullmatch(short, word)
+        if option in long:
+            targets.append(value or following)
+        elif name == "curl" and option == "--output-dir":
+            folder = value or following
+        elif attached:
+            targets.append(attached[1] or following)
+        if name == "curl" and (word in ("--remote-name", "--remote-name-all")
+                               or re.fullmatch(r"-[sSLfkvgiIqn#]*O[sSLfkvgiIqn#O]*", word)):
+            remote_name = True
+    if remote_name:  # `-O` saves under the last part of the URL, in the current folder.
+        for word in arguments:
+            address = word.split("://", 1)
+            if len(address) == 2:
+                path = re.split(r"[?#]", address[1])[0]
+                if "/" in path:
+                    targets.append(path.rsplit("/", 1)[1])
+    for target in targets:
+        if target and target != "-":
+            check(os.path.join(folder, target), base)
+
+
+def _powershell_script(name: str, arguments: list[str]) -> str:
+    """Return the command text that `powershell` or `pwsh` is given, or nothing."""
+    skip = False
+    for index, word in enumerate(arguments):
+        option = word.lower()
+        if skip:
+            skip = False
+        elif len(option) > 1 and "-command".startswith(option):
+            return " ".join(arguments[index + 1:])
+        elif len(option) > 1 and "-file".startswith(option):
+            return ""
+        elif option.startswith("-"):
+            # PowerShell takes any beginning of -ExecutionPolicy.
+            skip = option in _POWERSHELL_HOST_VALUES or (len(option) > 2 and "-executionpolicy".startswith(option))
+        else:  # Windows PowerShell reads a bare word as a command, pwsh as a script file.
+            return " ".join(arguments[index:]) if name == "powershell" else ""
+    return ""
+
+
+def _powershell_parameters(arguments: list[str]) -> tuple[dict[str, list[str]], list[str], list[str]]:
+    """Return the named parameters, the paths, and the positional words after the path."""
     named: dict[str, list[str]] = {}
     positional: list[str] = []
     parameter = None
@@ -267,6 +404,11 @@ def _powershell_writes(name: str, arguments: list[str], base: Path, check, put) 
     paths = [item for key in _PATH_PARAMETERS for item in named.get(key, [])]
     if not paths and positional:
         paths, positional = positional[0].split(","), positional[1:]
+    return named, paths, positional
+
+
+def _powershell_writes(name: str, arguments: list[str], base: Path, check, put) -> None:
+    named, paths, positional = _powershell_parameters(arguments)
     if name == "remove-item":
         for word in [*paths, *(item for word in positional for item in word.split(","))]:
             check(word, base, removes=True)
@@ -351,9 +493,10 @@ def _tokens(command: str, *, powershell: bool):
     heredocs: list[str] = []
     expect_delimiter = False
     quoted = False
+    for_cmd = False  # The words belong to `cmd`, where a backslash separates folders.
     while index < length:
         char = command[index]
-        if char == escape and index + 1 < length:
+        if char == escape and index + 1 < length and not (for_cmd and not powershell and command[index + 1].isalnum()):
             if command[index + 1] not in "\r\n":
                 word.append(command[index + 1])
                 started = True
@@ -401,8 +544,11 @@ def _tokens(command: str, *, powershell: bool):
                 elif text in ("{", "}") and not quoted:
                     yield "operator", ";"
                 else:
+                    for_cmd = for_cmd or text.lower() in ("cmd", "cmd.exe")
                     yield "word", text
             word, started, quoted = [], False, False
+        if operator in (";", "&", "&&", "||", "|") or char == "\n":
+            for_cmd = False
         if operator in ("<<", "<<-"):
             expect_delimiter = True
             index += len(operator)

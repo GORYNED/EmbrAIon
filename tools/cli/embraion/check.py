@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import json
 import subprocess
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -12,8 +13,9 @@ from typing import Any
 import yaml
 
 from .common import project_root, yaml_error_text
-from .host_files import merge_mode_hint, outdated_host_files, outdated_message
+from .host_files import command_line, merge_mode_hint, outdated_host_files, outdated_message
 from .policy import effective_policy, read_policy_config
+from .project import CLAUDE_SETTINGS
 
 
 def _error_line(error: Exception) -> str:
@@ -52,7 +54,11 @@ def planned_checks(
             continue
         row = rows.pop((host, "."), None)
         config_mode = (projection.get(host) or {}).get("config-mode", "replace") if "config" in components else None
-        if row is not None and "error" not in row:
+        unguarded = row is not None and row.get("error", "").startswith(CLAUDE_SETTINGS)
+        if unguarded:
+            # The file must be verified although the policy does not declare its component.
+            components = list(dict.fromkeys(components + row["components"]))
+        elif row is not None and "error" not in row:
             # Installed components that the policy does not declare are out of date too.
             config_mode = config_mode or row["config-mode"]
             components = row["components"]
@@ -165,6 +171,39 @@ def run_validation_step(project: Path, profile: str) -> tuple[int, str, dict[str
         lines.append(f"A declared validation profile must pass, and '{profile}' did not.")
     evidence = {"profile": profile, "status": status, "evidence-path": record.get("evidence-path")}
     return (0 if status == "passed" else 1), "\n".join(lines) + "\n", evidence
+
+
+def conflict_hint(argv: list[str], output: str) -> str | None:
+    """Say what to do about edited files of a failed `projection verify`, instead of its whole report."""
+    if argv[:2] != ["projection", "verify"]:
+        return None
+    try:
+        plan = json.loads(output)
+        edited = [name for name in plan["conflict"] if name != CLAUDE_SETTINGS]
+        retired = list(plan["obsolete-modified"])
+        # Other failures need the report itself.
+        if plan["conflict"] != edited or plan.get("root-findings") or not edited + retired:
+            return None
+        other = len(plan["create"]) + len(plan["update"]) + len(plan["obsolete-owned"])
+    except (ValueError, KeyError, TypeError):
+        return None
+    options = [item for item in argv[2:] if item != "--json"]
+    if "--destination" not in options:
+        options += ["--destination", "."]
+    names = ", ".join((edited + retired)[:5])
+    if len(edited + retired) > 5:
+        names += f" (+{len(edited + retired) - 5} more)"
+    text = (f"Edited or unowned files differ from what EmbrAIon generates: {names}. "
+            f"Review them: {command_line(['embraion', 'projection', 'diff', *options])}.")
+    if ".codex/config.toml" in edited:
+        text += " .codex/config.toml may hold the project's own settings, so keep them."
+    elif edited:
+        text += (f" To drop the edits, run: {command_line(['embraion', 'install', *options, '--force'])}")
+    if retired:
+        text += " Delete the files that are no longer generated after the review."
+    if other:
+        text += f" {other} more file(s) are out of date."
+    return text
 
 
 def run_check(parser: argparse.ArgumentParser, argv: list[str]) -> tuple[int, str]:
