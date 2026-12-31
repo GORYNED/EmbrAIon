@@ -315,6 +315,12 @@ def audit_routing_authority(project: Path | None = None, *,
             if _is_concrete_line(line, path.suffix.lower(), markers, in_fence):
                 findings.append({"path": relative, "line": str(number),
                                  "reason": "duplicate concrete routing fact"})
+    for finding in findings:
+        if finding["path"] == CLAUDE_SETTINGS:
+            # The key is the project's own, so say where the choice belongs.
+            finding["reason"] += (
+                f"; the shared {CLAUDE_SETTINGS} chooses a model or effort. Remove that key, keep a personal "
+                "choice in .claude/settings.local.json outside Git, and project routing in .embraion/")
     differing = _differing_projection_files(root) if findings else {}
     explained: dict[str, dict[str, str]] = {}
     for finding in findings:

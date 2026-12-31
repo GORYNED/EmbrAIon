@@ -104,16 +104,26 @@ def protected_writes(command: str, root: Path, cwd: Path, patterns: list[str], *
     hits: list[str] = []
 
     def check(raw: str, base: Path, *, removes: bool = False) -> None:
+        """Record a write; `removes` also means the path itself is replaced, with what is under it."""
         full = _resolve(raw, base)
-        relative = None if full is None else _relative(full, root)
-        if relative is None:
+        if full is None:
             return
-        candidate = relative.casefold() if insensitive else relative
-        # A removed folder takes the protected folders under it with it.
-        parent_of_protected = removes and any(
-            pattern.startswith("" if candidate == "." else candidate + "/") for pattern in match)
-        if parent_of_protected or (candidate != "." and path_matches(candidate, match)):
-            hits.append(relative)
+        # A write goes through links. Removing or replacing a link leaves what it points to.
+        if removes and not raw.endswith(("/", "\\")):
+            real = os.path.join(os.path.realpath(os.path.dirname(full)), os.path.basename(full))
+        else:
+            real = os.path.realpath(full)
+        for path in (full, real):
+            relative = _relative(path, root)
+            if relative is None:
+                continue
+            candidate = relative.casefold() if insensitive else relative
+            # A removed folder takes the protected folders under it with it.
+            parent_of_protected = removes and any(
+                pattern.startswith("" if candidate == "." else candidate + "/") for pattern in match)
+            if parent_of_protected or (candidate != "." and path_matches(candidate, match)):
+                hits.append(relative)
+                return
 
     def put(sources: list[str], target: str, base: Path) -> None:
         """Check a copy or move target; into a folder, each file is written under its own name."""
@@ -207,7 +217,7 @@ def _operands(arguments: list[str], valued: tuple[str, ...] = ()) -> list[str]:
 def _unix_writes(name: str, arguments: list[str], base: Path, check, put) -> None:
     if name in _ALL_OPERANDS:
         for word in _operands(arguments):
-            check(word, base, removes=name in ("rm", "rmdir"))
+            check(word, base, removes=name in ("rm", "rmdir", "unlink"))
     elif name == "mv" or name in _DESTINATION:
         named = None
         # In rsync `-t`, `-m`, `-o` and `-g` are plain flags.
@@ -275,17 +285,21 @@ def _unix_writes(name: str, arguments: list[str], base: Path, check, put) -> Non
             if len(operands) > 1:
                 put(operands[:-1], operands[-1], base)
         elif action == "restore":
+            flags = {letter for word in arguments if re.fullmatch(r"-[SWqpm23]+", word) for letter in word}
+            staged = "--staged" in arguments or "S" in flags
+            if staged and not ("--worktree" in arguments or "W" in flags):
+                return  # Only the index changes.
             for word in _operands(arguments, ("-s", "--source")):
-                check(word, base)
+                check(word, base, removes=True)
         elif action == "checkout":
             if "--" in arguments:
                 for word in arguments[arguments.index("--") + 1:]:
-                    check(word, base)
+                    check(word, base, removes=True)
             # With these options the operands are branches and commits, not paths.
             elif not {"-b", "-B", "--orphan", "-t", "--track", "--detach"} & set(arguments):
                 # Without `--` git takes a word that is no branch as a path.
                 for word in _operands(arguments):
-                    check(word, base)
+                    check(word, base, removes=True)
 
 
 def _download_writes(name: str, arguments: list[str], base: Path, check) -> None:

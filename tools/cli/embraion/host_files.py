@@ -11,7 +11,7 @@ from typing import Any
 
 import yaml
 
-from .common import project_root, read_json
+from .common import project_root, read_json, yaml_error_text
 from .claude_hooks import COMMAND, GUARD_COMMAND
 from .claude_native import METADATA_PATH
 from .policy import read_policy_config
@@ -28,7 +28,8 @@ CODEX_CONFIG = ".codex/config.toml"
 HOST_TITLES = {"codex": "Codex", "copilot": "GitHub Copilot", "claude-code": "Claude Code", "portable": "Portable"}
 
 
-def _command_line(arguments: list[str]) -> str:
+def command_line(arguments: list[str]) -> str:
+    """Quote a command for the shell of this system."""
     # cmd.exe does not understand single quotes.
     return subprocess.list2cmdline(arguments) if os.name == "nt" else shlex.join(arguments)
 
@@ -84,8 +85,8 @@ def installed_host_files(project: Path | None = None) -> list[dict[str, Any]]:
             "destination": place,
             "components": components,
             "config-mode": config_mode,
-            "command": _command_line(["embraion", "install", *options]),
-            "diff-command": _command_line(["embraion", "projection", "diff", *options]),
+            "command": command_line(["embraion", "install", *options]),
+            "diff-command": command_line(["embraion", "projection", "diff", *options]),
         })
     return rows
 
@@ -101,8 +102,10 @@ def outdated_host_files(project: Path | None = None) -> list[dict[str, Any]]:
         try:
             plan = projection_plan(row["host"], root / row["destination"], components=row["components"],
                                    config_mode=row["config-mode"])
-        except (OSError, RuntimeError, ValueError, AttributeError, TypeError) as error:
-            rows.append({**row, "files": 0, "edited-files": 0, "error": str(error) or type(error).__name__})
+        except (OSError, RuntimeError, ValueError, AttributeError, TypeError, yaml.YAMLError) as error:
+            # A YAML error must not quote the file content.
+            text = yaml_error_text(error) if isinstance(error, yaml.YAMLError) else str(error)
+            rows.append({**row, "files": 0, "edited-files": 0, "error": text or type(error).__name__})
             continue
         changed = plan["create"] + plan["update"] + plan["obsolete-owned"]
         if CLAUDE_SETTINGS in plan["conflict"] and not _is_settings_object(root / row["destination"] / CLAUDE_SETTINGS):
@@ -143,7 +146,7 @@ def relocated_records_message(project: Path | None = None) -> str | None:
             stale.append(host)
     if not stale:
         return None
-    commands = "; ".join(_command_line(["embraion", "projection", "diff", "--host", host]) for host in stale)
+    commands = "; ".join(command_line(["embraion", "projection", "diff", "--host", host]) for host in stale)
     return (f"The installation record of {', '.join(HOST_TITLES[host] for host in stale)} belongs to another "
             "folder, as after a project is copied or moved, so outdated host files are not noticed here. "
             f"Compare and reinstall them: {commands}; then embraion install for the same hosts.")
@@ -173,7 +176,7 @@ def merge_mode_hint(root: Path, components: list[str]) -> str | None:
     if set(differing) - {CODEX_CONFIG}:
         options = _selection_options("codex", ".", components,
                                      list(default_projection_components("codex", root)), "merge")
-        text += f" Other files differ too: {_command_line(['embraion', 'projection', 'diff', *options])}"
+        text += f" Other files differ too: {command_line(['embraion', 'projection', 'diff', *options])}"
     return text
 
 

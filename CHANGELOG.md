@@ -11,6 +11,12 @@
 - `embraion check`, `status` and `doctor` name a `.claude/settings.json` that is not valid JSON while EmbrAIon rules or hooks belong in it, and `check` fails. Claude Code applies nothing from such a file, so protected paths were not guarded, and all three commands reported no problem.
 - `embraion status`, `doctor` and `check` warn when the installation record still points to another folder, as after a project is copied or moved. Before, outdated host files were silently not noticed there.
 - The shell guard also asks about `git checkout` of a path without `--`, `curl -o` and `wget -O`, `Get-ChildItem` piped into `Remove-Item` or `Move-Item`, and writes passed to `powershell -Command` or `cmd /c`.
+- The shell guard follows symbolic links, so a write through a link into a protected folder is asked about. Removing the link itself is not.
+- The shell guard asks about `git restore .` and `git checkout -- .`, and other folders that hold protected paths.
+- `embraion check` and `route --audit-authority` say what to do when the shared `.claude/settings.json` sets a model or effort, and `doctor` warns about it and other routing-authority findings.
+- A failed `projection-<host>` step of `embraion check` for edited files says which files differ and which commands to run, instead of printing its whole report.
+- `embraion install --force` also counts the files it replaced.
+- A broken `.embraion/agents.yaml` no longer stops `embraion check` without a report when the host files were installed on this machine.
 
 ## 1.1.0 - 2026-12-25
 

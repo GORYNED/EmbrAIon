@@ -275,7 +275,7 @@ embraion execution health --json
 
 ### `embraion doctor`
 
-Run framework and project diagnostics. While the project has no knowledge bindings, validation commands, or protected paths, the report says that project setup is not finished and names the remaining step (`project-setup` in JSON: `configured`, `not-configured`, `not-installed`, or `unknown` when a project file cannot be read); this does not change the exit code. Installed host files that are out of date are a warning with the `embraion install` command to run, and so is a host whose files could not be compared, with the reason (`outdated-host-files`, with the file names in `paths`). A `.embraion` file that is not valid YAML is an error, and the exit code is 1 (`project-config-issues`).
+Run framework and project diagnostics. While the project has no knowledge bindings, validation commands, or protected paths, the report says that project setup is not finished and names the remaining step (`project-setup` in JSON: `configured`, `not-configured`, `not-installed`, or `unknown` when a project file cannot be read); this does not change the exit code. Installed host files that are out of date are a warning with the `embraion install` command to run, and so is a host whose files could not be compared, with the reason (`outdated-host-files`, with the file names in `paths`). A `.embraion` file that is not valid YAML is an error, and the exit code is 1 (`project-config-issues`). It also warns about what would fail the routing-authority step of `check`.
 
 ```bash
 embraion doctor

@@ -162,12 +162,15 @@ class HostFilesTests(_Project):
     def test_a_broken_agents_file_fails_only_its_check(self) -> None:
         install("codex", self.project)
         self.declare("codex", components=["config", "agents"])
-        (self.project / ".embraion/state/projections/codex/root.json").unlink()
         (self.project / ".embraion/agents.yaml").write_text("a: [unclosed\n", encoding="utf-8")
-        code, output = self.run_cli("check")
-        self.assertEqual(1, code)
-        self.assertIn("FAIL  projection-codex", output)
-        self.assertIn("security", output)
+        for recorded in (True, False):
+            with self.subTest(recorded=recorded):
+                if not recorded:
+                    (self.project / ".embraion/state/projections/codex/root.json").unlink()
+                code, output = self.run_cli("check")
+                self.assertEqual(1, code)
+                self.assertIn("FAIL  projection-codex", output)
+                self.assertIn("security", output)
 
     def test_check_does_not_suggest_merge_when_merge_would_conflict(self) -> None:
         install("codex", self.project, config_mode="merge")
@@ -385,6 +388,34 @@ class SettingsAndCopyTests(_Project):
             self.assertIn("belongs to another folder", self.run_cli(command)[1], command)
         install("copilot", self.project)
         self.assertIsNone(relocated_records_message(self.project))
+
+
+    def test_a_model_in_the_shared_claude_settings_is_explained_and_doctor_warns(self) -> None:
+        install("claude-code", self.project)
+        settings = self.project / ".claude/settings.json"
+        settings.write_text(json.dumps({"model": "sonnet"}, indent=2), encoding="utf-8")
+        for command in ("check", "doctor"):
+            output = self.run_cli(command)[1]
+            self.assertIn("settings.local.json", output, command)
+        self.assertIn("Doctor completed with warnings.", self.run_cli("doctor")[1])
+
+    def test_check_gives_one_next_step_for_edited_files_of_a_declared_host(self) -> None:
+        install("copilot", self.project)
+        self.declare_skills()
+        (self.project / ".github/skills/review/SKILL.md").write_text("edited\n", encoding="utf-8")
+        code, output = self.run_cli("check")
+        self.assertEqual(1, code)
+        self.assertIn("differ from what EmbrAIon generates: .github/skills/review/SKILL.md", output)
+        self.assertNotIn('"obsolete-owned"', output)
+        command = output.split("To drop the edits, run: ")[1].splitlines()[0]
+        self.assertIn("replaced 1.", self.run_cli(*command.split()[1:])[1])
+        self.assertEqual(0, self.run_cli("check")[0])
+
+    def declare_skills(self) -> None:
+        path = self.project / ".embraion/policy.yaml"
+        policy = read_yaml(path)
+        policy["projection"] = {"copilot": {"components": ["agents", "skills"]}}
+        write_yaml(path, policy)
 
 
 class BrokenYamlTests(_Project):

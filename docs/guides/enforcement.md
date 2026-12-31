@@ -23,7 +23,7 @@ What happens to a change in a protected path:
 
 | When | Changes |
 | --- | --- |
-| Asked about before it happens | Claude Code's editing tools. In Bash and PowerShell: redirections (`>`, `>>`), `tee`, `rm`, `mv`, the destination of `cp`, `sed -i`, `perl -i`, `dd of=`, `git rm`, `mv`, `restore` and `checkout` of a path, `curl -o` and `wget -O`, PowerShell's content and item commands (also with `Get-ChildItem` piped into them), and the same forms passed to `powershell -Command` or `cmd /c`, when the path is written out in the command. |
+| Asked about before it happens | Claude Code's editing tools. In Bash and PowerShell: redirections (`>`, `>>`), `tee`, `rm`, `mv`, the destination of `cp`, `sed -i`, `perl -i`, `dd of=`, `git rm`, `mv`, `restore` and `checkout` of a path, `curl -o` and `wget -O`, PowerShell's content and item commands (also with `Get-ChildItem` piped into them), and the same forms passed to `powershell -Command` or `cmd /c`, when the path is written out in the command. Links are followed. |
 | Found afterwards by the local check or the gate | Scripts and programs that open files themselves (`python fix.py`, a formatter, a build), a path held in a variable or produced by a glob or another command (`xargs`, `find -delete`), other commands the guard does not know, and everything done outside Claude Code. |
 | Not found | A change that is undone before the check, and files that Git ignores or that are marked `assume-unchanged` or `skip-worktree`. |
 

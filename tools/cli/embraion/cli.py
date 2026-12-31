@@ -392,9 +392,10 @@ def _cmd_install(args: argparse.Namespace) -> int:
         _print_projection_plan(plan)
     else:
         print(f"Installed {args.host} projection into {Path(args.destination or '.').resolve()}")
+        replaced = f", replaced {len(plan['conflict'])}" if args.force and plan["conflict"] else ""
         print(
             f"Created {len(plan['create'])}, updated {len(plan['update'])}, "
-            f"unchanged {len(plan['unchanged'])}."
+            f"unchanged {len(plan['unchanged'])}{replaced}."
         )
         if next_step := _project_setup_hint(args.host, Path(args.destination or "."), plan["components"]):
             print()
@@ -1691,7 +1692,7 @@ def _cmd_pr_template(args: argparse.Namespace) -> int:
 
 
 def _cmd_check(args: argparse.Namespace) -> int:
-    from .check import planned_checks, run_check, run_validation_step
+    from .check import conflict_hint, planned_checks, run_check, run_validation_step
 
     project = project_root()
     checks = planned_checks(project, base_ref=args.base_ref, fail_on=args.fail_on, all_files=args.all_files)
@@ -1710,6 +1711,8 @@ def _cmd_check(args: argparse.Namespace) -> int:
                                 "evidence": evidence})
                 continue
             code, output = run_check(parser, check["argv"])
+            if code and not check.get("hint") and (hint := conflict_hint(check["argv"], output)):
+                check = {**check, "hint": hint}
             results.append({**check, "exit": code, "passed": code == 0, "output": output})
     failed = [item["id"] for item in results if item["passed"] is False]
     not_run = [item["id"] for item in results if item["passed"] is None]
@@ -1937,6 +1940,20 @@ def _host_state_warnings(project: Path) -> list[str]:
     return messages
 
 
+def _routing_warnings(project: Path) -> list[str]:
+    """Name what would fail the routing-authority step of `embraion check`."""
+    from .routing_authority import audit_routing_authority
+
+    try:
+        findings = audit_routing_authority(project)
+    except (OSError, RuntimeError, ValueError, AttributeError, TypeError, KeyError, yaml.YAMLError):
+        return []
+    lines = [f"{item['path']}:{item['line']}: {item['reason']}" for item in findings[:3]]
+    if len(findings) > 3:
+        lines.append(f"{len(findings) - 3} more: run 'embraion route --audit-authority'")
+    return lines
+
+
 def _cmd_status(args: argparse.Namespace) -> int:
     status = project_runtime_status(__version__)
     project = Path(str(status["project"])) if status["project"] else None
@@ -2111,6 +2128,7 @@ def _print_doctor_report(
         print(f"[WARN] {outdated_message(row)}")
     project = report.get("project")
     warnings = _host_state_warnings(Path(str(project))) if project else []
+    warnings += _routing_warnings(Path(str(project))) if project else []
     for warning in warnings:
         print(f"[WARN] {warning}")
     slots = report.get("knowledge-slots")

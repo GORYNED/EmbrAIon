@@ -60,6 +60,13 @@ WRITES = (
     "x=$((1<<2))\nrm migrations/001.sql",
     "rsync -r -t new/ migrations/",
     "git checkout migrations/001.sql",
+    "git checkout .",
+    "git checkout -- .",
+    "git checkout HEAD -- .",
+    "git restore .",
+    "git restore src/..",
+    "git restore --staged --worktree .",
+    "git restore -SW .",
     "git checkout HEAD migrations/001.sql",
     "powershell -Command 'Remove-Item migrations/001.sql'",
     "pwsh -NoProfile -c 'Set-Content migrations/001.sql x'",
@@ -105,6 +112,11 @@ READS = (
     "pushd migrations && popd && rm build.txt",
     "find . -name '*.pyc' -exec rm {} \\;",
     "git checkout main",
+    "git checkout -b x",
+    "git restore --staged .",
+    "git restore -S migrations/001.sql",
+    "git restore src",
+    "cd docs && git checkout .",
     "git checkout -b migrations-fix",
     "git checkout -b migrations/fix",
     "git checkout --track origin/migrations/fix",
@@ -177,6 +189,24 @@ class ShellGuardTests(unittest.TestCase):
                         "cmd /c dir migrations", "powershell -Command 'Get-Content migrations/001.sql'"):
             with self.subTest(command=command):
                 self.assertEqual({}, self.decide(command, tool="PowerShell"))
+
+    def test_links_are_followed_for_writes_but_not_for_their_removal(self) -> None:
+        (self.root / "migrations" / "001.sql").write_text("select 1;\n", encoding="utf-8")
+        (self.root / "docs").mkdir()
+        try:
+            os.symlink("migrations", self.root / "mig-dir", target_is_directory=True)
+            os.symlink(os.path.join("migrations", "001.sql"), self.root / "sql-link")
+        except (OSError, NotImplementedError) as error:
+            self.skipTest(f"links cannot be created: {error}")
+        for command in ("cp src/app.py mig-dir/002.sql", "cp src/app.py mig-dir", "echo x > sql-link",
+                        "echo x >> mig-dir/001.sql", "cd mig-dir && echo x > 002.sql", "rm mig-dir/001.sql",
+                        "rm -rf mig-dir/", "mv mig-dir/001.sql old.sql", "truncate -s 0 sql-link"):
+            with self.subTest(command=command):
+                self.assertTrue(self.decide(command))
+        for command in ("rm sql-link", "rm mig-dir", "rm -rf mig-dir", "unlink sql-link", "mv sql-link docs/",
+                        "mv mig-dir other-dir", "cat sql-link", "cp sql-link docs/copy.sql"):
+            with self.subTest(command=command):
+                self.assertEqual({}, self.decide(command))
 
     def test_non_ascii_event_is_read_as_utf8_bytes(self) -> None:
         self.policy.write_text("sources:\n  protected: [данные/**]\n", encoding="utf-8")
