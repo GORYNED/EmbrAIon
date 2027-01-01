@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- `embraion check` fails when a host file that EmbrAIon generated was changed by hand, also for hosts and components that `.embraion/policy.yaml` does not declare under `projection`, and names the files and the commands that compare and restore them. `embraion doctor` warns about the same files. Before, such an edit passed unnoticed unless the component was declared. With the local installation record every recorded file is compared. Without it, as in a fresh CI checkout, a component counts as installed when at least one of its files is identical to the generated one, so a project's own files are not reported for their names alone, and a deleted file or a component whose files were all changed is not noticed there; declare the components to verify them in full. Line-ending differences alone are not edits. Without the record, the portable bundle and installations outside the project root are not compared. `doctor --json` does not list these files. A generated file replaced by a link is not followed, so it is not noticed without the record.
+
 ## 1.1.1 - 2026-12-31
 
 Findings of a live check of 1.1.0 in Claude Code on Windows and macOS, and three minor findings of the last review before 1.1.0.

@@ -18,7 +18,7 @@ Changed incompatibly only in a new major version:
 - the catalog ids of roles, skills, workflows and rules;
 - the GitHub actions `actions/setup` and `actions/check` with their inputs.
 
-A minor version may add commands, keys and JSON fields.
+A minor version may add commands, keys and JSON fields. A check that starts to report a real problem it missed before is a fix, not an incompatible change, even when a project that passed now fails.
 
 ### Not promised
 

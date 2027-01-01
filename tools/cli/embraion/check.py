@@ -13,7 +13,14 @@ from typing import Any
 import yaml
 
 from .common import project_root, yaml_error_text
-from .host_files import command_line, merge_mode_hint, outdated_host_files, outdated_message
+from .host_files import (
+    command_line,
+    edited_host_files,
+    edited_message,
+    merge_mode_hint,
+    outdated_host_files,
+    outdated_message,
+)
 from .policy import effective_policy, read_policy_config
 from .project import CLAUDE_SETTINGS
 
@@ -83,6 +90,12 @@ def planned_checks(
             argv += ["--destination", row["destination"]]
             suffix = f":{row['destination']}"
         checks.append({"id": f"projection-{row['host']}{suffix}", "argv": argv, "hint": outdated_message(row)})
+    # Hand edits fail also where the policy declares no components.
+    for row in edited_host_files(root):
+        name = f"projection-{row['host']}" + ("" if row["destination"] == "." else f":{row['destination']}")
+        if any(check["id"] == name for check in checks):
+            name += ":edited"
+        checks.append({"id": name, "argv": None, "failed": edited_message(row)})
     claude = list((projection.get("claude-code") or {}).get("components") or [])
     required = [name for name, component in (("installed", "scoped-agents"), ("hooks", "hooks"))
                 if component in claude]
