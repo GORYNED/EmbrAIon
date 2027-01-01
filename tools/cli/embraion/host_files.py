@@ -229,6 +229,8 @@ def edited_host_files(project: Path | None = None) -> list[dict[str, Any]]:
             found = None
             # An invalid scoped assignment must not hide edits of the other components.
             for names in (components, [name for name in components if name != "scoped-agents"]):
+                if not names:
+                    break  # An empty selection would generate the default components.
                 try:
                     found = _edited_files(root, host, destination, names, record, partial,
                                           row["config-mode"] if row else "replace")
