@@ -222,7 +222,7 @@ def edited_host_files(project: Path | None = None) -> list[dict[str, Any]]:
             if not components:
                 continue
             try:
-                edited, config_mode = _edited_files(
+                edited, retired, config_mode = _edited_files(
                     root, host, destination, components, record, row["config-mode"] if row else "replace")
             except (OSError, RuntimeError, ValueError, AttributeError, TypeError, yaml.YAMLError):
                 # The other checks report what cannot be generated or read.
@@ -241,6 +241,8 @@ def edited_host_files(project: Path | None = None) -> list[dict[str, Any]]:
                 "paths": [item if place == "." else f"{place}/{item}" for item in edited],
                 "command": command_line(["embraion", "install", *options, "--force"]),
                 "diff-command": command_line(["embraion", "projection", "diff", *options]),
+                # Installation never overwrites or removes a changed file that is no longer generated.
+                "retired": [item if place == "." else f"{place}/{item}" for item in retired],
             })
     return rows
 
@@ -249,8 +251,16 @@ def _unix_text(path: Path) -> bytes:
     return path.read_bytes().replace(b"\r\n", b"\n")
 
 
+def _as_recorded(path: Path, digest: str) -> bool:
+    """Compare with the installation record, which was written with this system's line endings."""
+    text = _unix_text(path)
+    return any(hashlib.sha256(data).hexdigest() == digest
+               for data in (path.read_bytes(), text, text.replace(b"\n", b"\r\n")))
+
+
 def _edited_files(root: Path, host: str, destination: Path, components: list[str],
-                  record: dict[str, Any] | None, config_mode: str) -> tuple[list[str], str]:
+                  record: dict[str, Any] | None,
+                  config_mode: str) -> tuple[list[str], list[str], str]:
     recorded = (record or {}).get("files") or {}
     with tempfile.TemporaryDirectory(prefix="embraion-edits-") as temporary:
         generated = Path(temporary)
@@ -274,13 +284,12 @@ def _edited_files(root: Path, host: str, destination: Path, components: list[str
             differing = [name for name in differing if _component_for_path(host, name) in identical]
         else:
             differing = [name for name in differing
-                         if name in recorded and hashlib.sha256(_unix_text(destination / name)).hexdigest()
-                         != recorded[name]]
+                         if name in recorded and not _as_recorded(destination / name, recorded[name])]
         # Files that are no longer generated: recorded ones, and reserved names that only EmbrAIon writes.
         retired = {name for name in recorded
                    if name not in names and _component_for_path(host, name) in components
                    and (destination / name).is_file()
-                   and hashlib.sha256(_unix_text(destination / name)).hexdigest() != recorded[name]}
+                   and not _as_recorded(destination / name, recorded[name])}
         for component, (directory, pattern) in RESERVED_PROJECTION_FILES.get(host, {}).items():
             if component in identical:
                 retired |= {f"{directory}/{path.name}" for path in (destination / directory).glob(pattern)
@@ -297,9 +306,9 @@ def _edited_files(root: Path, host: str, destination: Path, components: list[str
                 differing.append(CODEX_CONFIG)
                 config_mode = "merge"
         elif record is not None and CODEX_CONFIG in recorded:
-            if hashlib.sha256(_unix_text(destination / CODEX_CONFIG)).hexdigest() != recorded[CODEX_CONFIG]:
+            if not _as_recorded(destination / CODEX_CONFIG, recorded[CODEX_CONFIG]):
                 differing.append(CODEX_CONFIG)
-    return sorted(set(differing) | retired), config_mode
+    return sorted(set(differing) | retired), sorted(retired), config_mode
 
 
 def edited_message(row: dict[str, Any]) -> str:
@@ -312,6 +321,8 @@ def edited_message(row: dict[str, Any]) -> str:
     if any(path.endswith(CODEX_CONFIG) for path in row["paths"]) and "--config-mode merge" not in row["command"]:
         text += (f". {CODEX_CONFIG} may hold your own settings; to keep them, add --config-mode merge "
                  "instead of restoring the whole file")
+    if row["retired"]:
+        text += f". Delete these after the review, they are no longer generated: {', '.join(row['retired'][:5])}"
     return text
 
 

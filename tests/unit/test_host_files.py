@@ -157,6 +157,22 @@ class HostFilesTests(_Project):
         shutil.rmtree(self.project / ".embraion/state")
         self.assertEqual([], edited_host_files(self.project))
 
+    def test_an_edited_file_that_is_no_longer_generated_is_to_be_deleted(self) -> None:
+        install("copilot", self.project)
+        old = self.project / ".github/skills/old-skill/SKILL.md"
+        old.parent.mkdir()
+        old.write_bytes(b"retired\r\n")
+        path = self.project / ".embraion/state/projections/copilot/root.json"
+        record = read_json(path)
+        record["files"][".github/skills/old-skill/SKILL.md"] = hashlib.sha256(old.read_bytes()).hexdigest()
+        path.write_text(json.dumps(record), encoding="utf-8")
+        self.assertEqual([], edited_host_files(self.project))
+        old.write_text("changed\n", encoding="utf-8")
+        code, output = self.run_cli("check")
+        self.assertEqual(1, code)
+        self.assertIn("Delete these after the review, they are no longer generated: .github/skills/old-skill/SKILL.md",
+                      output)
+
     def test_a_merged_codex_config_fails_only_for_an_edited_managed_block(self) -> None:
         config = self.project / ".codex/config.toml"
         config.parent.mkdir(parents=True)
