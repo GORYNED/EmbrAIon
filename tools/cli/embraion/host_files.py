@@ -8,6 +8,7 @@ import os
 import shlex
 import subprocess
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -174,7 +175,8 @@ def edited_declared_messages(project: Path | None = None) -> list[str]:
         edited = [name for name in plan["conflict"] + plan["obsolete-modified"] if name != CLAUDE_SETTINGS]
         if edited:
             names = ", ".join(edited[:5]) + (f" (+{len(edited) - 5} more)" if len(edited) > 5 else "")
-            options = _selection_options(host, ".", components,
+            place = "." if Path.cwd().resolve() == project_root(project) else root.as_posix()
+            options = _selection_options(host, place, components,
                                          list(default_projection_components(host, root)), mode)
             text = (f"{HOST_TITLES[host]} files differ from what EmbrAIon generates: {names}. "
                     f"`embraion check` fails on them. Review them: "
@@ -199,6 +201,8 @@ def edited_host_files(project: Path | None = None) -> list[dict[str, Any]]:
         policy = read_policy_config(root) if (root / ".embraion/policy.yaml").is_file() else {}
         records = {(host, destination): record
                    for host, destination, record in recorded_projections(root, recovery=True)}
+        # Evidence kept by `update` covers only the files that still matched then.
+        owned = {(host, destination) for host, destination, _ in recorded_projections(root)}
         installed = installed_host_files(root)
     except (OSError, RuntimeError, ValueError, AttributeError, TypeError, yaml.YAMLError):
         return []
@@ -221,30 +225,54 @@ def edited_host_files(project: Path | None = None) -> list[dict[str, Any]]:
             components = [name for name in wanted if name not in skipped]
             if not components:
                 continue
-            try:
-                edited, retired, config_mode = _edited_files(
-                    root, host, destination, components, record, row["config-mode"] if row else "replace")
-            except (OSError, RuntimeError, ValueError, AttributeError, TypeError, yaml.YAMLError):
-                # The other checks report what cannot be generated or read.
-                continue
-            if not edited:
+            partial = record is not None and (host, destination) not in owned
+            found = None
+            # An invalid scoped assignment must not hide edits of the other components.
+            for names in (components, [name for name in components if name != "scoped-agents"]):
+                try:
+                    found = _edited_files(root, host, destination, names, record, partial,
+                                          row["config-mode"] if row else "replace")
+                    break
+                except (OSError, RuntimeError, ValueError, AttributeError, TypeError, yaml.YAMLError):
+                    # The other checks report what cannot be generated or read.
+                    continue
+            if found is None or not found.edited:
                 continue
             place = destination.relative_to(root).as_posix()
-            selected = [name for name in HOST_COMPONENTS[host]
-                        if name in {_component_for_path(host, item) for item in edited}]
+            touched = {_component_for_path(host, item) for item in found.edited}
+            selected = [name for name in HOST_COMPONENTS[host] if name in touched]
+            # Installation accepts the merge mode only together with the Codex config.
+            config_mode = found.config_mode if "config" in selected else "replace"
             options = _selection_options(
                 host, place if relative_commands else destination.as_posix(), selected,
                 list(default_projection_components(host, destination)), config_mode)
+
+            def located(items: list[str]) -> list[str]:
+                return [item if place == "." else f"{place}/{item}" for item in items]
+
             rows.append({
                 "host": host,
                 "destination": place,
-                "paths": [item if place == "." else f"{place}/{item}" for item in edited],
+                "paths": located(found.edited),
                 "command": command_line(["embraion", "install", *options, "--force"]),
                 "diff-command": command_line(["embraion", "projection", "diff", *options]),
                 # Installation never overwrites or removes a changed file that is no longer generated.
-                "retired": [item if place == "." else f"{place}/{item}" for item in retired],
+                "retired": located(found.retired),
+                # The command would replace these too, although the record does not name them.
+                "unrecorded": located([name for name in found.unrecorded
+                                       if _component_for_path(host, name) in touched]),
+                "broken-config": found.broken_config,
             })
     return rows
+
+
+@dataclass
+class _Edits:
+    edited: list[str]
+    retired: list[str]
+    unrecorded: list[str]
+    config_mode: str
+    broken_config: bool
 
 
 def _unix_text(path: Path) -> bytes:
@@ -259,9 +287,12 @@ def _as_recorded(path: Path, digest: str) -> bool:
 
 
 def _edited_files(root: Path, host: str, destination: Path, components: list[str],
-                  record: dict[str, Any] | None,
-                  config_mode: str) -> tuple[list[str], list[str], str]:
+                  record: dict[str, Any] | None, partial: bool, config_mode: str) -> _Edits:
     recorded = (record or {}).get("files") or {}
+
+    def unchanged(name: str) -> bool:
+        return name in recorded and _as_recorded(destination / name, recorded[name])
+
     with tempfile.TemporaryDirectory(prefix="embraion-edits-") as temporary:
         generated = Path(temporary)
         generate_host(framework_root(), host, generated, tuple(components), project=root)
@@ -271,7 +302,8 @@ def _edited_files(root: Path, host: str, destination: Path, components: list[str
         config = None
         for name in sorted(names):
             target = destination / name
-            if name == CLAUDE_SETTINGS or not target.is_file():
+            # A link can lead into the files of another host.
+            if name == CLAUDE_SETTINGS or not target.is_file() or target.resolve() != target:
                 continue
             current = _unix_text(target)
             if current == _unix_text(generated / name):
@@ -280,49 +312,58 @@ def _edited_files(root: Path, host: str, destination: Path, components: list[str
                 config = (current.decode("utf-8", "replace"), (generated / name).read_text(encoding="utf-8"))
             else:
                 differing.append(name)
-        if record is None:
-            differing = [name for name in differing if _component_for_path(host, name) in identical]
-        else:
-            differing = [name for name in differing
-                         if name in recorded and not _as_recorded(destination / name, recorded[name])]
-        # Files that are no longer generated: recorded ones, and reserved names that only EmbrAIon writes.
-        retired = {name for name in recorded
-                   if name not in names and _component_for_path(host, name) in components
-                   and (destination / name).is_file()
-                   and not _as_recorded(destination / name, recorded[name])}
-        for component, (directory, pattern) in RESERVED_PROJECTION_FILES.get(host, {}).items():
-            if component in identical:
-                retired |= {f"{directory}/{path.name}" for path in (destination / directory).glob(pattern)
-                            if f"{directory}/{path.name}" not in names}
+    unrecorded: list[str] = []
+    if record is None or partial:
+        differing = [name for name in differing
+                     if _component_for_path(host, name) in identical and not unchanged(name)]
+    else:
+        unrecorded = [name for name in differing if name not in recorded]
+        differing = [name for name in differing if name in recorded and not unchanged(name)]
+    # Files that are no longer generated: recorded ones, and reserved names that only EmbrAIon writes.
+    retired = {name for name in recorded
+               if name not in names and _component_for_path(host, name) in components
+               and (destination / name).is_file() and not unchanged(name)}
+    for component, (directory, pattern) in RESERVED_PROJECTION_FILES.get(host, {}).items():
+        if component in identical:
+            reserved = (f"{directory}/{path.name}" for path in (destination / directory).glob(pattern))
+            retired |= {name for name in reserved if name not in names and name not in recorded}
+    broken = False
     if config is not None:
         current, expected = config
         # A file with the managed block may also hold the project's own settings.
-        if config_mode == "merge" or (record is None and ORCHESTRATION_BEGIN in current):
+        if config_mode == "merge" or ((record is None or partial) and ORCHESTRATION_BEGIN in current):
             try:
-                if merge_codex_config(current, expected) != current:
+                if merge_codex_config(current, expected) != current and not unchanged(CODEX_CONFIG):
                     differing.append(CODEX_CONFIG)
                     config_mode = "merge"
             except RuntimeError:
                 differing.append(CODEX_CONFIG)
-                config_mode = "merge"
-        elif record is not None and CODEX_CONFIG in recorded:
-            if not _as_recorded(destination / CODEX_CONFIG, recorded[CODEX_CONFIG]):
-                differing.append(CODEX_CONFIG)
-    return sorted(set(differing) | retired), sorted(retired), config_mode
+                config_mode, broken = "merge", True
+        elif CODEX_CONFIG in recorded and not unchanged(CODEX_CONFIG):
+            differing.append(CODEX_CONFIG)
+    return _Edits(sorted(set(differing) | retired), sorted(retired), unrecorded, config_mode, broken)
 
 
 def edited_message(row: dict[str, Any]) -> str:
     """Name the hand-edited files and the commands that compare and restore them."""
-    names = ", ".join(row["paths"][:5])
-    if len(row["paths"]) > 5:
-        names += f" (+{len(row['paths']) - 5} more)"
-    text = (f"{HOST_TITLES[row['host']]} files were changed by hand: {names}. "
-            f"Review them: {row['diff-command']}. To restore them, run: {row['command']}")
-    if any(path.endswith(CODEX_CONFIG) for path in row["paths"]) and "--config-mode merge" not in row["command"]:
-        text += (f". {CODEX_CONFIG} may hold your own settings; to keep them, add --config-mode merge "
-                 "instead of restoring the whole file")
+    def listed(items: list[str]) -> str:
+        return ", ".join(items[:5]) + (f" (+{len(items) - 5} more)" if len(items) > 5 else "")
+
+    text = (f"{HOST_TITLES[row['host']]} files were changed by hand: {listed(row['paths'])}. "
+            f"Review them: {row['diff-command']}")
+    config = any(path.endswith(CODEX_CONFIG) for path in row["paths"])
+    if config and row["broken-config"]:
+        text += (f". The EmbrAIon block in {CODEX_CONFIG} or its TOML is damaged, which no command repairs: "
+                 "fix it by hand, then run check again")
+    elif set(row["paths"]) - set(row["retired"]):
+        text += f". To restore them, run: {row['command']}"
+        if row["unrecorded"]:
+            text += f". It also replaces files that EmbrAIon did not record: {listed(row['unrecorded'])}"
+        if config and "--config-mode merge" not in row["command"]:
+            text += (f". {CODEX_CONFIG} may hold your own settings; to keep them, add --config-mode merge "
+                     "instead of restoring the whole file")
     if row["retired"]:
-        text += f". Delete these after the review, they are no longer generated: {', '.join(row['retired'][:5])}"
+        text += f". Delete these after the review, they are no longer generated: {listed(row['retired'])}"
     return text
 
 

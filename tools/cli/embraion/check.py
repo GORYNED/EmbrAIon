@@ -94,8 +94,6 @@ def planned_checks(
     for row in edited_host_files(root):
         name = f"projection-{row['host']}" + ("" if row["destination"] == "." else f":{row['destination']}")
         if any(check["id"] == name for check in checks):
-            if not (projection.get(row["host"]) or {}).get("components"):
-                continue  # The outdated selection is verified as a whole.
             name += ":edited"
         checks.append({"id": name, "argv": None, "failed": edited_message(row)})
     claude = list((projection.get("claude-code") or {}).get("components") or [])

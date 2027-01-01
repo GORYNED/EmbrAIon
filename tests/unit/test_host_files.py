@@ -18,7 +18,7 @@ from embraion.claude_guard import guard
 from embraion.claude_hooks import managed_hooks
 from embraion.cli import main
 from embraion.common import read_json, read_yaml, write_yaml, yaml_error_text
-from embraion.host_files import edited_host_files, installed_host_files, leftover_scoped_message, outdated_host_files, relocated_records_message
+from embraion.host_files import edited_host_files, edited_message, installed_host_files, leftover_scoped_message, outdated_host_files, relocated_records_message
 from embraion.project import init_project, install, update_project
 from embraion.routing_authority import audit_routing_authority
 
@@ -172,6 +172,59 @@ class HostFilesTests(_Project):
         self.assertEqual(1, code)
         self.assertIn("Delete these after the review, they are no longer generated: .github/skills/old-skill/SKILL.md",
                       output)
+
+    def test_the_commands_for_an_edited_skill_of_a_merged_codex_install_work(self) -> None:
+        install("codex", self.project, config_mode="merge")
+        skill = self.project / ".agents/skills/review/SKILL.md"
+        skill.write_text("changed\n", encoding="utf-8")
+        row = edited_host_files(self.project)[0]
+        self.assertNotIn("--config-mode", row["command"])
+        # `projection diff` exits 1 while files differ, and restoring exits 0.
+        for command, code in ((row["diff-command"], 1), (row["command"], 0)):
+            self.assertIn(command, edited_message(row))
+            self.assertEqual(code, self.run_cli(*command.split()[1:])[0], command)
+        self.assertEqual([], edited_host_files(self.project))
+
+    def test_a_damaged_codex_block_gets_no_command_that_cannot_work(self) -> None:
+        install("codex", self.project, config_mode="merge")
+        config = self.project / ".codex/config.toml"
+        config.write_text(config.read_text(encoding="utf-8").replace("# <<< EmbrAIon managed: orchestration", ""),
+                          encoding="utf-8")
+        message = edited_message(edited_host_files(self.project)[0])
+        self.assertIn("fix it by hand", message)
+        self.assertNotIn("To restore them", message)
+
+    def test_an_outdated_merged_codex_config_is_not_an_edit(self) -> None:
+        install("codex", self.project, config_mode="merge")
+        config = self.project / ".codex/config.toml"
+        config.write_text(config.read_text(encoding="utf-8").replace("EmbrAIon", "EmbrAIon ", 2).replace(
+            "EmbrAIon  managed", "EmbrAIon managed"), encoding="utf-8")
+        path = self.project / ".embraion/state/projections/codex/root.json"
+        record = read_json(path)
+        record["files"][".codex/config.toml"] = hashlib.sha256(config.read_bytes()).hexdigest()
+        path.write_text(json.dumps(record), encoding="utf-8")
+        self.assertEqual([], edited_host_files(self.project))
+
+    def test_check_names_an_edited_file_beside_outdated_ones(self) -> None:
+        install("copilot", self.project)
+        (self.project / ".github/skills/review/SKILL.md").write_text("changed\n", encoding="utf-8")
+        (self.project / ".github/skills/debugging/SKILL.md").unlink()
+        code, output = self.run_cli("check")
+        self.assertEqual(1, code)
+        self.assertIn("FAIL  projection-copilot:edited", output)
+        self.assertIn("files were changed by hand: .github/skills/review/SKILL.md", output)
+
+    def test_a_restore_command_warns_about_unrecorded_files_it_replaces(self) -> None:
+        install("copilot", self.project)
+        path = self.project / ".embraion/state/projections/copilot/root.json"
+        record = read_json(path)
+        del record["files"][".github/skills/debugging/SKILL.md"]
+        path.write_text(json.dumps(record), encoding="utf-8")
+        for name in ("debugging", "review"):
+            (self.project / f".github/skills/{name}/SKILL.md").write_text("own\n", encoding="utf-8")
+        row = edited_host_files(self.project)[0]
+        self.assertEqual([".github/skills/review/SKILL.md"], row["paths"])
+        self.assertIn("did not record: .github/skills/debugging/SKILL.md", edited_message(row))
 
     def test_a_merged_codex_config_fails_only_for_an_edited_managed_block(self) -> None:
         config = self.project / ".codex/config.toml"
