@@ -197,7 +197,9 @@ projection:
 - Root `developer_instructions` text outside the managed orchestration block is always reported.
 - `strict-root: true` turns these findings into verification failures, the same as `--strict-root`. Without it they are warnings and verification still depends only on projection drift.
 
-`components` declares which installed projection components [`embraion check`](../reference/cli.md#embraion-check) verifies for each host; a host without `components` is verified there only when the local installation record shows that its files are out of date. Codex also takes `config-mode` (`replace`, the default, or `merge`) for its `config` component:
+`components` declares which installed projection components [`embraion check`](../reference/cli.md#embraion-check) verifies for each host; a host without `components` is verified there when the local installation record shows that its files are out of date.
+
+Hand edits fail `check` without any declaration, and `doctor` warns about them; both name the files and the command that restores them. With the local installation record, every recorded file is compared. Without it, as in a fresh CI checkout, a component counts as installed when at least one of its files is identical to the generated one. That keeps a project's own files from being reported for their names, but it does not notice a deleted file, or a component whose files were all changed. Declare `components` to verify them in full. Line-ending differences alone are not edits. Codex also takes `config-mode` (`replace`, the default, or `merge`) for its `config` component:
 
 ```yaml
 projection:

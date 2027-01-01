@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -17,7 +18,7 @@ from embraion.claude_guard import guard
 from embraion.claude_hooks import managed_hooks
 from embraion.cli import main
 from embraion.common import read_json, read_yaml, write_yaml, yaml_error_text
-from embraion.host_files import installed_host_files, leftover_scoped_message, outdated_host_files, relocated_records_message
+from embraion.host_files import edited_host_files, installed_host_files, leftover_scoped_message, outdated_host_files, relocated_records_message
 from embraion.project import init_project, install, update_project
 from embraion.routing_authority import audit_routing_authority
 
@@ -117,6 +118,61 @@ class HostFilesTests(_Project):
         self.make_older("claude-code", ".claude/skills/review/SKILL.md")
         self.assertEqual(["embraion install --host claude-code --destination ."],
                          [row["command"] for row in outdated_host_files(self.project)])
+
+    def test_hand_edits_fail_check_and_warn_in_doctor_without_declared_components(self) -> None:
+        cases = {"claude-code": ".claude/rules/embraion-core.md", "copilot": ".github/skills/review/SKILL.md",
+                 "codex": ".codex/agents/reviewer.toml"}
+        for host, relative in cases.items():
+            install(host, self.project)
+            with (self.project / relative).open("a", encoding="utf-8") as stream:
+                stream.write("hand edit\n")
+        # A fresh checkout, as in CI, has no installation record.
+        for record in ("local record", "no record"):
+            if record == "no record":
+                shutil.rmtree(self.project / ".embraion/state")
+            for host, relative in cases.items():
+                with self.subTest(record=record, host=host):
+                    row = {item["host"]: item for item in edited_host_files(self.project)}[host]
+                    self.assertEqual([relative], row["paths"])
+                    self.assertTrue(row["command"].endswith("--force"))
+                    code, output = self.run_cli("check")
+                    self.assertEqual(1, code)
+                    self.assertIn(f"FAIL  projection-{host}", output)
+                    self.assertIn(relative, output)
+                    self.assertIn(row["command"], output)
+                    self.assertIn(row["command"], self.run_cli("doctor")[1])
+        for row in edited_host_files(self.project):
+            self.assertEqual(0, self.run_cli(*row["command"].split()[1:])[0])
+        self.assertEqual([], edited_host_files(self.project))
+
+    def test_own_files_and_line_endings_are_not_hand_edits(self) -> None:
+        own = self.project / ".claude/skills/review/SKILL.md"
+        own.parent.mkdir(parents=True)
+        own.write_text("the project's own skill\n", encoding="utf-8")
+        self.assertEqual([], edited_host_files(self.project))
+        own.unlink()
+        install("claude-code", self.project)
+        own.write_bytes(own.read_bytes().replace(b"\n", b"\r\n"))
+        self.assertEqual([], edited_host_files(self.project))
+        shutil.rmtree(self.project / ".embraion/state")
+        self.assertEqual([], edited_host_files(self.project))
+
+    def test_a_merged_codex_config_fails_only_for_an_edited_managed_block(self) -> None:
+        config = self.project / ".codex/config.toml"
+        config.parent.mkdir(parents=True)
+        config.write_text('model = "example-model"\n', encoding="utf-8")
+        install("codex", self.project, config_mode="merge")
+        shutil.rmtree(self.project / ".embraion/state")
+        self.assertEqual([], edited_host_files(self.project))
+        text = config.read_text(encoding="utf-8")
+        config.write_text(text.replace("# >>> EmbrAIon managed: orchestration",
+                                       "# >>> EmbrAIon managed: orchestration\nhand edit"), encoding="utf-8")
+        rows = edited_host_files(self.project)
+        self.assertEqual([".codex/config.toml"], rows[0]["paths"])
+        self.assertIn("--config-mode merge", rows[0]["command"])
+        self.assertEqual(0, self.run_cli(*rows[0]["command"].split()[1:])[0])
+        self.assertEqual([], edited_host_files(self.project))
+        self.assertIn('model = "example-model"', config.read_text(encoding="utf-8"))
 
     def declare(self, host: str, **values: object) -> None:
         path = self.project / ".embraion/policy.yaml"

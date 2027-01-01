@@ -38,6 +38,8 @@ from .harness import audit_harness
 from .host_files import (
     HOST_TITLES,
     edited_declared_messages,
+    edited_host_files,
+    edited_message,
     installed_host_files,
     leftover_scoped_message,
     relocated_records_message,
@@ -1701,6 +1703,9 @@ def _cmd_check(args: argparse.Namespace) -> int:
     results = []
     with contextlib.chdir(project):
         for check in checks:
+            if "failed" in check:
+                results.append({**check, "exit": 1, "passed": False, "output": check["failed"]})
+                continue
             if check["argv"] is None:
                 required = args.require_base_ref and check.get("base-required", False)
                 results.append({**check, "exit": 1 if required else None,
@@ -2138,6 +2143,7 @@ def _print_doctor_report(
     if project:
         with contextlib.suppress(OSError, RuntimeError, ValueError, AttributeError, yaml.YAMLError):
             warnings += edited_declared_messages(Path(str(project)))
+            warnings += [edited_message(row) for row in edited_host_files(Path(str(project)))]
     for warning in warnings:
         print(f"[WARN] {warning}")
     slots = report.get("knowledge-slots")

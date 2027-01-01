@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shlex
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from .common import project_root, read_json, yaml_error_text
+from .codex_config import ORCHESTRATION_BEGIN, merge_codex_config
+from .common import framework_root, project_root, read_json, yaml_error_text
 from .claude_hooks import COMMAND, GUARD_COMMAND
 from .claude_native import METADATA_PATH
 from .policy import read_policy_config
@@ -20,8 +23,11 @@ from .project import (
     CLAUDE_CORE_RULES,
     CLAUDE_SETTINGS,
     HOST_COMPONENTS,
+    RESERVED_PROJECTION_FILES,
     _canonical_projection_destination,
+    _component_for_path,
     default_projection_components,
+    generate_host,
     projection_plan,
     recorded_projections,
 )
@@ -168,9 +174,145 @@ def edited_declared_messages(project: Path | None = None) -> list[str]:
         edited = [name for name in plan["conflict"] + plan["obsolete-modified"] if name != CLAUDE_SETTINGS]
         if edited:
             names = ", ".join(edited[:5]) + (f" (+{len(edited) - 5} more)" if len(edited) > 5 else "")
-            messages.append(f"{HOST_TITLES[host]} files differ from what EmbrAIon generates: {names}. "
-                            "`embraion check` fails on them and says what to run.")
+            options = _selection_options(host, ".", components,
+                                         list(default_projection_components(host, root)), mode)
+            text = (f"{HOST_TITLES[host]} files differ from what EmbrAIon generates: {names}. "
+                    f"`embraion check` fails on them. Review them: "
+                    f"{command_line(['embraion', 'projection', 'diff', *options])}.")
+            if CODEX_CONFIG not in edited:
+                text += f" To restore them, run: {command_line(['embraion', 'install', *options, '--force'])}"
+            messages.append(text)
     return messages
+
+
+def edited_host_files(project: Path | None = None) -> list[dict[str, Any]]:
+    """Return hand-edited host files of the components the policy does not declare.
+
+    Declared components are verified in full by `embraion projection verify`. With a local
+    installation record, a file is edited when it differs from both the recorded and the generated
+    text. Without one, as in CI, a component counts as installed when at least one of its files is
+    identical to the generated one, so that a project's own files are never reported for their names.
+    Line-ending differences alone are not edits.
+    """
+    root = _canonical_projection_destination(project_root(project))
+    try:
+        policy = read_policy_config(root) if (root / ".embraion/policy.yaml").is_file() else {}
+        records = {(host, destination): record
+                   for host, destination, record in recorded_projections(root, recovery=True)}
+        installed = installed_host_files(root)
+    except (OSError, RuntimeError, ValueError, AttributeError, TypeError, yaml.YAMLError):
+        return []
+    declared = {host: set((entry or {}).get("components") or [])
+                for host, entry in (policy.get("projection") or {}).items()}
+    relative_commands = Path.cwd().resolve() == project_root(project)
+    rows: list[dict[str, Any]] = []
+    for host in HOST_COMPONENTS:
+        places = [(root / row["destination"], row) for row in installed if row["host"] == host]
+        if host != "portable" and not any(place == root for place, _ in places):
+            places.append((root, None))
+        for destination, row in places:
+            destination = _canonical_projection_destination(destination)
+            skipped = declared.get(host, set()) if destination == root else set()
+            record = records.get((host, destination)) if row else None
+            wanted = row["components"] if row else [name for name in HOST_COMPONENTS[host]
+                                                    if name not in ("hooks", "permissions")]
+            if not (root / ".embraion/claude-native.yaml").is_file():
+                wanted = [name for name in wanted if name != "scoped-agents"]
+            components = [name for name in wanted if name not in skipped]
+            if not components:
+                continue
+            try:
+                edited, config_mode = _edited_files(
+                    root, host, destination, components, record, row["config-mode"] if row else "replace")
+            except (OSError, RuntimeError, ValueError, AttributeError, TypeError, yaml.YAMLError):
+                # The other checks report what cannot be generated or read.
+                continue
+            if not edited:
+                continue
+            place = destination.relative_to(root).as_posix()
+            selected = [name for name in HOST_COMPONENTS[host]
+                        if name in {_component_for_path(host, item) for item in edited}]
+            options = _selection_options(
+                host, place if relative_commands else destination.as_posix(), selected,
+                list(default_projection_components(host, destination)), config_mode)
+            rows.append({
+                "host": host,
+                "destination": place,
+                "paths": [item if place == "." else f"{place}/{item}" for item in edited],
+                "command": command_line(["embraion", "install", *options, "--force"]),
+                "diff-command": command_line(["embraion", "projection", "diff", *options]),
+            })
+    return rows
+
+
+def _unix_text(path: Path) -> bytes:
+    return path.read_bytes().replace(b"\r\n", b"\n")
+
+
+def _edited_files(root: Path, host: str, destination: Path, components: list[str],
+                  record: dict[str, Any] | None, config_mode: str) -> tuple[list[str], str]:
+    recorded = (record or {}).get("files") or {}
+    with tempfile.TemporaryDirectory(prefix="embraion-edits-") as temporary:
+        generated = Path(temporary)
+        generate_host(framework_root(), host, generated, tuple(components), project=root)
+        names = {path.relative_to(generated).as_posix() for path in generated.rglob("*") if path.is_file()}
+        identical: set[str | None] = set()
+        differing: list[str] = []
+        config = None
+        for name in sorted(names):
+            target = destination / name
+            if name == CLAUDE_SETTINGS or not target.is_file():
+                continue
+            current = _unix_text(target)
+            if current == _unix_text(generated / name):
+                identical.add(_component_for_path(host, name))
+            elif name == CODEX_CONFIG:
+                config = (current.decode("utf-8", "replace"), (generated / name).read_text(encoding="utf-8"))
+            else:
+                differing.append(name)
+        if record is None:
+            differing = [name for name in differing if _component_for_path(host, name) in identical]
+        else:
+            differing = [name for name in differing
+                         if name in recorded and hashlib.sha256(_unix_text(destination / name)).hexdigest()
+                         != recorded[name]]
+        # Files that are no longer generated: recorded ones, and reserved names that only EmbrAIon writes.
+        retired = {name for name in recorded
+                   if name not in names and _component_for_path(host, name) in components
+                   and (destination / name).is_file()
+                   and hashlib.sha256(_unix_text(destination / name)).hexdigest() != recorded[name]}
+        for component, (directory, pattern) in RESERVED_PROJECTION_FILES.get(host, {}).items():
+            if component in identical:
+                retired |= {f"{directory}/{path.name}" for path in (destination / directory).glob(pattern)
+                            if f"{directory}/{path.name}" not in names}
+    if config is not None:
+        current, expected = config
+        # A file with the managed block may also hold the project's own settings.
+        if config_mode == "merge" or (record is None and ORCHESTRATION_BEGIN in current):
+            try:
+                if merge_codex_config(current, expected) != current:
+                    differing.append(CODEX_CONFIG)
+                    config_mode = "merge"
+            except RuntimeError:
+                differing.append(CODEX_CONFIG)
+                config_mode = "merge"
+        elif record is not None and CODEX_CONFIG in recorded:
+            if hashlib.sha256(_unix_text(destination / CODEX_CONFIG)).hexdigest() != recorded[CODEX_CONFIG]:
+                differing.append(CODEX_CONFIG)
+    return sorted(set(differing) | retired), config_mode
+
+
+def edited_message(row: dict[str, Any]) -> str:
+    """Name the hand-edited files and the commands that compare and restore them."""
+    names = ", ".join(row["paths"][:5])
+    if len(row["paths"]) > 5:
+        names += f" (+{len(row['paths']) - 5} more)"
+    text = (f"{HOST_TITLES[row['host']]} files were changed by hand: {names}. "
+            f"Review them: {row['diff-command']}. To restore them, run: {row['command']}")
+    if any(path.endswith(CODEX_CONFIG) for path in row["paths"]) and "--config-mode merge" not in row["command"]:
+        text += (f". {CODEX_CONFIG} may hold your own settings; to keep them, add --config-mode merge "
+                 "instead of restoring the whole file")
+    return text
 
 
 def relocated_records_message(project: Path | None = None) -> str | None:
